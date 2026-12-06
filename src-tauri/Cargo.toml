@@ -1,0 +1,37 @@
+[package]
+name = "lumen"
+version = "0.1.0"
+description = "Lumen — An Agentic Learning Lab built on Relate by Neo4j"
+authors = ["Lumen Team"]
+edition = "2021"
+rust-version = "1.88"
+default-run = "lumen"
+
+[lib]
+name = "lumen_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "lumen"
+path = "src/main.rs"
+
+[[bin]]
+name = "lumen-cli"
+path = "src/bin/lumen_cli.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+relate = "=1.2.0"
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+futures-util = "0.3"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+keyring = "3"
+thiserror = "2"
+anyhow = "1"

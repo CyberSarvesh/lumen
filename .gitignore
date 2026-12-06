@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+/target/
+src-tauri/target/
+src-tauri/gen/
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Logs & local env
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
+
+# Note: data/learner.rl IS intentionally tracked for judges!
