@@ -337,25 +337,39 @@ export const App: React.FC = () => {
   );
 
   const handleSubmitCheck = useCallback(
-    async (card: CheckCardData, answer: string, correct: boolean) => {
+    async (card: CheckCardData, answer: string): Promise<AssessorOutcome | null> => {
+      // Grading happens in the Rust Assessor; the UI only displays its verdict.
+      let outcome: AssessorOutcome | null = null;
       try {
-        await api.submitCheckAnswer({
+        outcome = await api.submitCheckAnswer({
           concept_id: card.concept_id,
           prompt: card.prompt,
           kind: card.kind,
+          options: card.options,
           expected_answer: card.expected_answer,
           answer_given: answer,
-          correct,
           misconception_hint: card.misconception_hint,
         });
       } catch (err) {
         console.error("Assessor submission failed:", err);
       }
-      await handleSendMessage(
-        `My answer to the check on \`${card.concept_id}\` is: "${answer}" (${
-          correct ? "Assessor marked correct" : "Assessor marked incorrect"
-        }).`
+      // Tell the tutor exactly what the Assessor already wrote, so it doesn't record it twice.
+      const mastery = outcome ? `${Math.round(outcome.new_mastery * 100)}%` : "";
+      const verdict = !outcome
+        ? "the Assessor could not record it, so nothing was saved in Relate"
+        : !outcome.graded
+          ? `not auto-graded: the Check is logged but mastery is unchanged at ${mastery}; please judge it yourself`
+          : outcome.correct
+            ? `Assessor marked correct and already updated mastery to ${mastery}`
+            : `Assessor marked incorrect and already updated mastery to ${mastery}${
+                outcome.misconception_recorded
+                  ? ` and recorded misconception \`${outcome.misconception_recorded}\``
+                  : ""
+              }`;
+      void handleSendMessage(
+        `My answer to the check on \`${card.concept_id}\` is: "${answer}" (${verdict}).`
       );
+      return outcome;
     },
     [handleSendMessage]
   );

@@ -363,77 +363,7 @@ impl GraphStore {
         delta: f64,
         evidence: &str,
     ) -> Result<ConceptNode> {
-        let cid = concept_id.to_string();
-        let ev = evidence.to_string();
-
-        self.with_transaction(|conn| {
-            let mut p = BTreeMap::new();
-            p.insert("id".to_string(), v_str(cid.as_str()));
-            let cur = conn
-                .query_with_params(
-                    "MATCH (c:Concept {id: $id}) RETURN c.mastery, c.confidence",
-                    p,
-                )
-                .map_err(|e| anyhow!("{}", e))?;
-            if cur.rows.is_empty() {
-                return Err(anyhow!("Concept '{}' not found", cid));
-            }
-            let old_mastery = val_f64(&cur.rows[0][0]);
-            let old_conf = val_f64(&cur.rows[0][1]);
-            let new_mastery = (old_mastery + delta).clamp(0.0, 1.0);
-            let new_conf = (old_conf + delta.abs() * 0.35).clamp(0.1, 1.0);
-            let days_until_review = if new_mastery >= 0.8 {
-                14
-            } else if new_mastery >= 0.6 {
-                7
-            } else {
-                2
-            };
-            let today = today_iso();
-            let next_rev = (Utc::now() + Duration::days(days_until_review))
-                .format("%Y-%m-%d")
-                .to_string();
-
-            let mut up = BTreeMap::new();
-            up.insert("id".to_string(), v_str(cid.as_str()));
-            up.insert("mastery".to_string(), Value::Float(new_mastery));
-            up.insert("confidence".to_string(), Value::Float(new_conf));
-            up.insert("last_reviewed".to_string(), v_str(today.as_str()));
-            up.insert("next_review".to_string(), v_str(next_rev.as_str()));
-            up.insert("evidence".to_string(), v_str(ev.as_str()));
-
-            let res = conn
-                .query_with_params(
-                    "MATCH (c:Concept {id: $id})
-                     SET c.mastery = $mastery,
-                         c.confidence = $confidence,
-                         c.last_reviewed = $last_reviewed,
-                         c.next_review = $next_review,
-                         c.last_evidence = $evidence
-                     WITH c
-                     OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
-                     RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)",
-                    up,
-                )
-                .map_err(|e| anyhow!("{}", e))?;
-
-            let row = &res.rows[0];
-            let nr = val_str(&row[8]);
-            Ok(ConceptNode {
-                id: val_str(&row[0]),
-                name: val_str(&row[1]),
-                subject: val_str(&row[2]),
-                description: val_str(&row[3]),
-                mastery: val_f64(&row[4]),
-                confidence: val_f64(&row[5]),
-                importance: val_f64(&row[6]),
-                last_reviewed: val_str(&row[7]),
-                due_for_review: is_due(&nr),
-                next_review: nr,
-                unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
-            })
-        })
+        self.with_transaction(|conn| tx_update_mastery(conn, concept_id, delta, evidence))
     }
 
     /// `record_misconception(concept_id, statement)` — creates or links a Misconception node.
@@ -442,48 +372,52 @@ impl GraphStore {
         concept_id: &str,
         statement: &str,
     ) -> Result<MisconceptionNode> {
-        let cid = concept_id.to_string();
-        let stmt = statement.trim().to_string();
+        self.with_transaction(|conn| tx_record_misconception(conn, concept_id, statement))
+    }
 
+    /// Assessor write: record the misconception (if any), the Check node and the
+    /// mastery update inside ONE Relate transaction, so either all of it commits
+    /// or none of it does.
+    ///
+    /// `correct == None` means the answer could not be graded automatically: the
+    /// Check is still logged (with `graded: false`) but mastery is left unchanged
+    /// and no misconception is recorded.
+    pub fn assess_check(
+        &self,
+        concept_id: &str,
+        prompt: &str,
+        kind: &str,
+        answer: &str,
+        correct: Option<bool>,
+        misconception_hint: Option<&str>,
+        mastery_delta: f64,
+        evidence: &str,
+    ) -> Result<AssessedCheck> {
         self.with_transaction(|conn| {
-            let mut check_p = BTreeMap::new();
-            check_p.insert("cid".to_string(), v_str(cid.as_str()));
-            let c_res = conn
-                .query_with_params("MATCH (c:Concept {id: $cid}) RETURN c.name", check_p)
-                .map_err(|e| anyhow!("{}", e))?;
-            if c_res.rows.is_empty() {
-                return Err(anyhow!("Concept '{}' not found", cid));
-            }
-            let cname = val_str(&c_res.rows[0][0]);
-
-            let mid = format!("misc-{}", &Uuid::new_v4().to_string()[..8]);
-            let now = now_iso();
-            let mut p = BTreeMap::new();
-            p.insert("cid".to_string(), v_str(cid.as_str()));
-            p.insert("mid".to_string(), v_str(mid.as_str()));
-            p.insert("statement".to_string(), v_str(stmt.as_str()));
-            p.insert("first_seen".to_string(), v_str(now.as_str()));
-
-            conn.query_with_params(
-                "MATCH (c:Concept {id: $cid})
-                 CREATE (m:Misconception {
-                   id: $mid,
-                   statement: $statement,
-                   first_seen: $first_seen,
-                   resolved: false
-                 })
-                 CREATE (c)-[:HAS_MISCONCEPTION]->(m)",
-                p,
-            )
-            .map_err(|e| anyhow!("{}", e))?;
-
-            Ok(MisconceptionNode {
-                id: mid,
-                concept_id: cid.clone(),
-                concept_name: cname,
-                statement: stmt.clone(),
-                first_seen: now,
-                resolved: false,
+            let misconception = match (correct, misconception_hint.map(str::trim)) {
+                (Some(false), Some(hint)) if !hint.is_empty() => {
+                    Some(tx_record_misconception(conn, concept_id, hint)?)
+                }
+                _ => None,
+            };
+            let check = tx_log_check(
+                conn,
+                concept_id,
+                prompt,
+                kind,
+                answer,
+                correct,
+                misconception.as_ref().map(|m| m.id.as_str()),
+            )?;
+            let concept = if correct.is_some() {
+                tx_update_mastery(conn, concept_id, mastery_delta, evidence)?
+            } else {
+                tx_read_concept(conn, concept_id)?
+            };
+            Ok(AssessedCheck {
+                check,
+                misconception,
+                concept,
             })
         })
     }
@@ -639,66 +573,16 @@ impl GraphStore {
         correct: bool,
         misconception_id: Option<&str>,
     ) -> Result<CheckNode> {
-        let check_id = format!("chk-{}", &Uuid::new_v4().to_string()[..8]);
-        let now = now_iso();
-        let cid = concept_id.to_string();
-        let pr = prompt.to_string();
-        let kd = kind.to_string();
-        let ans = answer.to_string();
-        let mid_opt = misconception_id.map(|s| s.to_string());
-
         self.with_transaction(|conn| {
-            let mut p = BTreeMap::new();
-            p.insert("cid".to_string(), v_str(cid.as_str()));
-            p.insert("id".to_string(), v_str(check_id.as_str()));
-            p.insert("prompt".to_string(), v_str(pr.as_str()));
-            p.insert("kind".to_string(), v_str(kd.as_str()));
-            p.insert("answer".to_string(), v_str(ans.as_str()));
-            p.insert("correct".to_string(), Value::Bool(correct));
-            p.insert("at".to_string(), v_str(now.as_str()));
-
-            let res = conn
-                .query_with_params(
-                    "MATCH (c:Concept {id: $cid})
-                     CREATE (k:Check {
-                       id: $id,
-                       prompt: $prompt,
-                       kind: $kind,
-                       answer_given: $answer,
-                       correct: $correct,
-                       at: $at
-                     })
-                     CREATE (k)-[:TESTED]->(c)
-                     RETURN k.id",
-                    p,
-                )
-                .map_err(|e| anyhow!("{}", e))?;
-
-            if res.rows.is_empty() {
-                return Err(anyhow!("Concept '{}' not found for check", cid));
-            }
-
-            if let Some(ref mid) = mid_opt {
-                let mut mp = BTreeMap::new();
-                mp.insert("kid".to_string(), v_str(check_id.as_str()));
-                mp.insert("mid".to_string(), v_str(mid.as_str()));
-                conn.query_with_params(
-                    "MATCH (k:Check {id: $kid}), (m:Misconception {id: $mid})
-                     CREATE (k)-[:REVEALED]->(m)",
-                    mp,
-                )
-                .map_err(|e| anyhow!("{}", e))?;
-            }
-
-            Ok(CheckNode {
-                id: check_id.clone(),
-                concept_id: cid.clone(),
-                prompt: pr.clone(),
-                kind: kd.clone(),
-                answer_given: ans.clone(),
-                correct,
-                at: now.clone(),
-            })
+            tx_log_check(
+                conn,
+                concept_id,
+                prompt,
+                kind,
+                answer,
+                Some(correct),
+                misconception_id,
+            )
         })
     }
 
@@ -799,7 +683,7 @@ impl GraphStore {
 
         let k_res = self.query_params(
             "MATCH (k:Check)-[:TESTED]->(c:Concept {id: $id})
-             RETURN k.id, c.id, k.prompt, k.kind, k.answer_given, k.correct, k.at
+             RETURN k.id, c.id, k.prompt, k.kind, k.answer_given, k.correct, k.at, k.graded
              ORDER BY k.at DESC",
             p.clone(),
         )?;
@@ -814,6 +698,8 @@ impl GraphStore {
                 answer_given: val_str(&r[4]),
                 correct: val_bool(&r[5]),
                 at: val_str(&r[6]),
+                // Checks written before `graded` existed were always graded.
+                graded: !matches!(r[7], Value::Bool(false)),
             })
             .collect();
 
@@ -979,6 +865,233 @@ impl GraphStore {
             due_concepts,
         })
     }
+}
+
+// ---------------------------------------------------------------------------
+// Connection-level write helpers.
+//
+// Each runs on a connection that already has a transaction open, so the public
+// tools can wrap one of them in `with_transaction`, and the Assessor can wrap
+// several in a single transaction (see `GraphStore::assess_check`).
+// ---------------------------------------------------------------------------
+
+/// Columns: id, name, subject, description, mastery, confidence, importance,
+/// last_reviewed, next_review, unresolved misconception count.
+const CONCEPT_RETURN: &str = "WITH c
+     OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+     RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
+            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)";
+
+fn concept_from_row(row: &[Value]) -> ConceptNode {
+    let nr = val_str(&row[8]);
+    ConceptNode {
+        id: val_str(&row[0]),
+        name: val_str(&row[1]),
+        subject: val_str(&row[2]),
+        description: val_str(&row[3]),
+        mastery: val_f64(&row[4]),
+        confidence: val_f64(&row[5]),
+        importance: val_f64(&row[6]),
+        last_reviewed: val_str(&row[7]),
+        due_for_review: is_due(&nr),
+        next_review: nr,
+        unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+    }
+}
+
+pub(crate) fn tx_read_concept(conn: &mut relate::Connection, concept_id: &str) -> Result<ConceptNode> {
+    let mut p = BTreeMap::new();
+    p.insert("id".to_string(), v_str(concept_id));
+    let res = conn
+        .query_with_params(&format!("MATCH (c:Concept {{id: $id}}) {CONCEPT_RETURN}"), p)
+        .map_err(|e| anyhow!("{}", e))?;
+    let row = res
+        .rows
+        .first()
+        .ok_or_else(|| anyhow!("Concept '{}' not found", concept_id))?;
+    Ok(concept_from_row(row))
+}
+
+pub(crate) fn tx_update_mastery(
+    conn: &mut relate::Connection,
+    concept_id: &str,
+    delta: f64,
+    evidence: &str,
+) -> Result<ConceptNode> {
+    let mut p = BTreeMap::new();
+    p.insert("id".to_string(), v_str(concept_id));
+    let cur = conn
+        .query_with_params(
+            "MATCH (c:Concept {id: $id}) RETURN c.mastery, c.confidence",
+            p,
+        )
+        .map_err(|e| anyhow!("{}", e))?;
+    if cur.rows.is_empty() {
+        return Err(anyhow!("Concept '{}' not found", concept_id));
+    }
+    let old_mastery = val_f64(&cur.rows[0][0]);
+    let old_conf = val_f64(&cur.rows[0][1]);
+    let new_mastery = (old_mastery + delta).clamp(0.0, 1.0);
+    let new_conf = (old_conf + delta.abs() * 0.35).clamp(0.1, 1.0);
+    let days_until_review = if new_mastery >= 0.8 {
+        14
+    } else if new_mastery >= 0.6 {
+        7
+    } else {
+        2
+    };
+    let today = today_iso();
+    let next_rev = (Utc::now() + Duration::days(days_until_review))
+        .format("%Y-%m-%d")
+        .to_string();
+
+    let mut up = BTreeMap::new();
+    up.insert("id".to_string(), v_str(concept_id));
+    up.insert("mastery".to_string(), Value::Float(new_mastery));
+    up.insert("confidence".to_string(), Value::Float(new_conf));
+    up.insert("last_reviewed".to_string(), v_str(today.as_str()));
+    up.insert("next_review".to_string(), v_str(next_rev.as_str()));
+    up.insert("evidence".to_string(), v_str(evidence));
+
+    let res = conn
+        .query_with_params(
+            &format!(
+                "MATCH (c:Concept {{id: $id}})
+                 SET c.mastery = $mastery,
+                     c.confidence = $confidence,
+                     c.last_reviewed = $last_reviewed,
+                     c.next_review = $next_review,
+                     c.last_evidence = $evidence
+                 {CONCEPT_RETURN}"
+            ),
+            up,
+        )
+        .map_err(|e| anyhow!("{}", e))?;
+    let row = res
+        .rows
+        .first()
+        .ok_or_else(|| anyhow!("Concept '{}' not found", concept_id))?;
+    Ok(concept_from_row(row))
+}
+
+pub(crate) fn tx_record_misconception(
+    conn: &mut relate::Connection,
+    concept_id: &str,
+    statement: &str,
+) -> Result<MisconceptionNode> {
+    let stmt = statement.trim();
+    let mut check_p = BTreeMap::new();
+    check_p.insert("cid".to_string(), v_str(concept_id));
+    let c_res = conn
+        .query_with_params("MATCH (c:Concept {id: $cid}) RETURN c.name", check_p)
+        .map_err(|e| anyhow!("{}", e))?;
+    if c_res.rows.is_empty() {
+        return Err(anyhow!("Concept '{}' not found", concept_id));
+    }
+    let cname = val_str(&c_res.rows[0][0]);
+
+    let mid = format!("misc-{}", &Uuid::new_v4().to_string()[..8]);
+    let now = now_iso();
+    let mut p = BTreeMap::new();
+    p.insert("cid".to_string(), v_str(concept_id));
+    p.insert("mid".to_string(), v_str(mid.as_str()));
+    p.insert("statement".to_string(), v_str(stmt));
+    p.insert("first_seen".to_string(), v_str(now.as_str()));
+
+    conn.query_with_params(
+        "MATCH (c:Concept {id: $cid})
+         CREATE (m:Misconception {
+           id: $mid,
+           statement: $statement,
+           first_seen: $first_seen,
+           resolved: false
+         })
+         CREATE (c)-[:HAS_MISCONCEPTION]->(m)",
+        p,
+    )
+    .map_err(|e| anyhow!("{}", e))?;
+
+    Ok(MisconceptionNode {
+        id: mid,
+        concept_id: concept_id.to_string(),
+        concept_name: cname,
+        statement: stmt.to_string(),
+        first_seen: now,
+        resolved: false,
+    })
+}
+
+/// `correct == None` logs an ungraded check (`graded: false, correct: false`).
+pub(crate) fn tx_log_check(
+    conn: &mut relate::Connection,
+    concept_id: &str,
+    prompt: &str,
+    kind: &str,
+    answer: &str,
+    correct: Option<bool>,
+    misconception_id: Option<&str>,
+) -> Result<CheckNode> {
+    let check_id = format!("chk-{}", &Uuid::new_v4().to_string()[..8]);
+    let now = now_iso();
+    let mut p = BTreeMap::new();
+    p.insert("cid".to_string(), v_str(concept_id));
+    p.insert("id".to_string(), v_str(check_id.as_str()));
+    p.insert("prompt".to_string(), v_str(prompt));
+    p.insert("kind".to_string(), v_str(kind));
+    p.insert("answer".to_string(), v_str(answer));
+    p.insert("correct".to_string(), Value::Bool(correct.unwrap_or(false)));
+    p.insert("graded".to_string(), Value::Bool(correct.is_some()));
+    p.insert("at".to_string(), v_str(now.as_str()));
+
+    let res = conn
+        .query_with_params(
+            "MATCH (c:Concept {id: $cid})
+             CREATE (k:Check {
+               id: $id,
+               prompt: $prompt,
+               kind: $kind,
+               answer_given: $answer,
+               correct: $correct,
+               graded: $graded,
+               at: $at
+             })
+             CREATE (k)-[:TESTED]->(c)
+             RETURN k.id",
+            p,
+        )
+        .map_err(|e| anyhow!("{}", e))?;
+
+    if res.rows.is_empty() {
+        return Err(anyhow!("Concept '{}' not found for check", concept_id));
+    }
+
+    if let Some(mid) = misconception_id {
+        let mut mp = BTreeMap::new();
+        mp.insert("kid".to_string(), v_str(check_id.as_str()));
+        mp.insert("mid".to_string(), v_str(mid));
+        let linked = conn
+            .query_with_params(
+                "MATCH (k:Check {id: $kid}), (m:Misconception {id: $mid})
+                 CREATE (k)-[:REVEALED]->(m)
+                 RETURN k.id",
+                mp,
+            )
+            .map_err(|e| anyhow!("{}", e))?;
+        if linked.rows.is_empty() {
+            return Err(anyhow!("Misconception '{}' not found", mid));
+        }
+    }
+
+    Ok(CheckNode {
+        id: check_id,
+        concept_id: concept_id.to_string(),
+        prompt: prompt.to_string(),
+        kind: kind.to_string(),
+        answer_given: answer.to_string(),
+        correct: correct.unwrap_or(false),
+        at: now,
+        graded: correct.is_some(),
+    })
 }
 
 #[cfg(test)]

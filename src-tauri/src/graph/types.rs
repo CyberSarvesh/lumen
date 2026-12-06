@@ -43,6 +43,17 @@ pub struct CheckNode {
     pub answer_given: String,
     pub correct: bool,
     pub at: String,
+    /// `false` when the answer could not be graded automatically
+    /// (then `correct` is `false` and carries no meaning).
+    pub graded: bool,
+}
+
+/// Result of the Assessor's single-transaction write.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssessedCheck {
+    pub check: CheckNode,
+    pub misconception: Option<MisconceptionNode>,
+    pub concept: ConceptNode,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -92,7 +92,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
         }),
         json!({
             "name": "update_mastery",
-            "description": "Adjust a concept's mastery (0..1) in Relate inside a transaction and record evidence.",
+            "description": "Adjust a concept's mastery (0..1) in Relate inside a transaction and record evidence. Do NOT use for answers to ask_check_question cards: the Assessor already updated mastery for those (except when the result says the answer was not auto-graded).",
             "input_schema": {
                 "type": "object",
                 "properties": {
@@ -105,7 +105,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
         }),
         json!({
             "name": "record_misconception",
-            "description": "Create a new unresolved Misconception node linked to concept_id in Relate (appears live in the Knowledge Graph).",
+            "description": "Create a new unresolved Misconception node linked to concept_id in Relate (appears live in the Knowledge Graph). Do NOT use for a wrong answer to an ask_check_question card: the Assessor already recorded its misconception_hint.",
             "input_schema": {
                 "type": "object",
                 "properties": {
@@ -158,7 +158,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
         }),
         json!({
             "name": "log_check",
-            "description": "Log a comprehension check node in Relate linked to the concept (and optionally a revealed misconception).",
+            "description": "Log a comprehension check you asked in conversation (not via a card) in Relate, linked to the concept and optionally a revealed misconception. Never use for ask_check_question answers: the Assessor already logged those.",
             "input_schema": {
                 "type": "object",
                 "properties": {
@@ -229,7 +229,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
         }),
         json!({
             "name": "ask_check_question",
-            "description": "Render an interactive comprehension check card (MCQ, numeric, or predict-the-outcome) in the tutor panel. The learner's answer is assessed and logged to Relate.",
+            "description": "Render an interactive comprehension check card (MCQ, numeric, or predict-the-outcome) in the tutor panel. The Assessor grades the learner's answer and records the Check, mastery change and any misconception in Relate itself, so do not record them again.",
             "input_schema": {
                 "type": "object",
                 "properties": {
@@ -237,7 +237,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                     "kind": { "type": "string", "enum": ["mcq", "numeric", "predict"] },
                     "prompt": { "type": "string" },
                     "options": { "type": "array", "items": { "type": "string" }, "description": "Choices for mcq or predict" },
-                    "expected_answer": { "type": "string", "description": "Correct choice or numeric value for Assessor verification" },
+                    "expected_answer": { "type": "string", "description": "Always provide. For mcq/predict with options: the exact text of the correct option. For numeric: a plain number (e.g. 0.5). Without it the answer cannot be auto-graded." },
                     "misconception_hint": { "type": "string", "description": "Likely misconception statement if the learner answers incorrectly" }
                 },
                 "required": ["concept_id", "kind", "prompt"]

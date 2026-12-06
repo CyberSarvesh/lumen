@@ -37,6 +37,8 @@ export interface CheckNode {
   answer_given: string;
   correct: boolean;
   at: string;
+  /** false when the answer could not be graded automatically */
+  graded: boolean;
 }
 
 export interface GraphEdge {
@@ -137,6 +139,8 @@ export interface CheckCardData {
 
 export interface AssessorOutcome {
   concept_id: string;
+  /** false when there was no expected answer to grade against */
+  graded: boolean;
   correct: boolean;
   mastery_delta: number;
   new_mastery: number;

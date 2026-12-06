@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Send, Database, Sliders, LayoutGrid, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
-import type { CheckCardData, TutorTurn } from "../types/lumen";
+import type { AssessorOutcome, CheckCardData, TutorTurn } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { CheckCard } from "./CheckCard";
 
@@ -8,7 +8,7 @@ interface TutorPanelProps {
   turns: TutorTurn[];
   isStreaming: boolean;
   onSendMessage: (text: string) => void;
-  onSubmitCheck: (card: CheckCardData, answer: string, correct: boolean) => void;
+  onSubmitCheck: (card: CheckCardData, answer: string) => Promise<AssessorOutcome | null>;
 }
 
 const DEMO_PROMPTS = [

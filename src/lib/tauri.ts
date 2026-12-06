@@ -54,9 +54,9 @@ export const api = {
     concept_id: string;
     prompt: string;
     kind: string;
+    options?: string[];
     expected_answer?: string;
     answer_given: string;
-    correct: boolean;
     misconception_hint?: string;
   }) => invoke<AssessorOutcome>("submit_check_answer", { submission }),
 

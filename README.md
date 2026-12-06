@@ -27,7 +27,7 @@ Lumen models the learner as a **connected property graph** in Relate so the tuto
 - **Why this mode:**
   - **Zero server, zero setup:** Relate runs in-process inside the Tauri Rust backend as a native library (`relate` crate). Judges clone the repo and immediately have a populated learner graph with no Docker or external database.
   - **Portable & inspectable:** The entire learner model lives in one self-contained `.rl` file (combining WAL + snapshot) committed to the repo at [`data/learner.rl`](data/learner.rl) and reproducible from [`data/seed.cypher`](data/seed.cypher).
-  - **In-process ACID transactions:** Both the **Tutor agent** and the background **Assessor agent** share the embedded `Arc<Database>` and write via explicit Relate transactions (`BEGIN` / `COMMIT` / `ROLLBACK` with conflict retry).
+  - **In-process ACID transactions:** The **Tutor agent** and the **Assessor** share the embedded `Arc<Database>` and write via explicit Relate transactions (`BEGIN` / `COMMIT` / `ROLLBACK` with conflict retry). The Assessor grades each check answer in Rust and writes the `Misconception`, `Check` and mastery update in **one** transaction, so a failure never leaves a half-recorded answer.
 - **What the graph models:**
   - **Nodes:** `Concept` (48 seeded across Maths, Physics, AI/ML), `Misconception` (first-class unresolved/resolved nodes), `Session`, `Check`, and `Component` (auto-registered from frontend manifests).
   - **Edges:** `PREREQUISITE_OF`, `PART_OF`, `RELATED_TO`, `APPLIES_TO`, `CONTRASTS_WITH`, `HAS_MISCONCEPTION`, `COVERED`, `TESTED`, `REVEALED`, `TEACHES`.
@@ -129,7 +129,7 @@ npm run build        # Type-check and build the frontend bundle
 ## What I built during the hackathon
 
 1. **Embedded Relate Rust Graph Layer (`src-tauri/src/graph/`)**: Single-file `.rl` persistence, `LUMEN_STORE` override, reproducible `seed`/`reset` CLI, 12+ parameterized openCypher graph tools, and full Rust unit tests including concurrent transaction tests.
-2. **Graph-First Agent Harness & Concurrent Assessor (`src-tauri/src/agent/`)**: Streaming Claude Messages API tool loop, dynamic `<componentId>__<action>` tool generation from component manifests, OS keychain API key management, and a background **Assessor agent** writing check/mastery/misconception updates in explicit Relate ACID transactions.
+2. **Graph-First Agent Harness & Assessor (`src-tauri/src/agent/`)**: Streaming Claude Messages API tool loop, dynamic `<componentId>__<action>` tool generation from component manifests, OS keychain API key management, and a backend **Assessor** that grades check answers (strict matching, numeric tolerance, MCQ labels) and writes check/mastery/misconception updates atomically in a single Relate transaction.
 3. **Auto-Discovered Interactive Components (`components/`)**:
    - **Function Plotter (Maths)**: 60fps Canvas curve plotting, draggable $x_0$, animated tangent line & rise/run triangle, height $f(x_0)$ vs. slope $f'(x_0)$ readout, tutor cursor badge.
    - **Gradient Descent Visualizer (AI/ML)**: 1D loss curve + tangent bridge & 2D contour surface, learning rate slider (convergence / oscillation / divergence), step-by-step and continuous play modes.
