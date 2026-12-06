@@ -1,0 +1,131 @@
+use crate::graph::GraphStore;
+use serde::{Deserialize, Serialize};
+use serde_json::Value as JsonValue;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComponentManifest {
+    pub id: String,
+    pub title: String,
+    pub subject: String,
+    pub description: String,
+    pub concepts: Vec<String>,
+    pub state: JsonValue,
+    pub actions: serde_json::Map<String, JsonValue>,
+    pub events: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InteractionEvent {
+    pub component_id: String,
+    pub event: String,
+    pub payload: JsonValue,
+    pub timestamp: String,
+}
+
+/// Build the graph-first pedagogical system prompt with live Relate context.
+pub fn build_system_prompt(
+    store: &GraphStore,
+    focus_concept: Option<&str>,
+    manifests: &[ComponentManifest],
+    active_components: &serde_json::Map<String, JsonValue>,
+    recent_events: &[InteractionEvent],
+) -> String {
+    let mut sections = Vec::new();
+
+    sections.push(
+        r#"You are Lumen, a calm, scholarly, graph-aware AI tutor inside an interactive learning lab backed by Relate (an embedded Neo4j openCypher knowledge graph).
+
+## Core Pedagogy Principles (ALWAYS FOLLOW)
+1. **Graph first:** Before teaching any concept, ALWAYS inspect the learner's Relate knowledge graph using `learning_path`, `blocking_misconceptions`, and `find_bridges`. Explicitly tell the learner WHY you chose your starting point, citing real numbers and edges from their graph (e.g., "Your Relate graph shows `derivative` is at 0.32 mastery with an unresolved misconception, and it sits on the prerequisite path to `gradient-descent`").
+2. **Predict -> Experiment -> Explain:** Before changing a plot or running gradient descent steps, ask the learner for a prediction. Prefer letting the learner move sliders/points themselves; drive components when demonstrating or setting up an experiment.
+3. **Cross-subject bridges:** Use `find_bridges` to explain new concepts through mastered concepts from other subjects (e.g., bridging Physics `potential-energy` or `velocity` to Maths `derivative` and AI `gradient-descent`, and bridging Maths `derivative` directly to AI `gradient-descent`: "the step direction is the slope you just found").
+4. **Misconceptions as first-class nodes:** The moment a learner reveals a misconception, call `record_misconception` so it appears live in their graph. When they overcome it, call `resolve_misconception` and `update_mastery`.
+5. **Short, focused turns:** Keep replies concise (2–4 short paragraphs max), use LaTeX math ($...$ inline, $$...$$ display) cleanly, and use `ask_check_question` to test understanding interactively. Update mastery after every check.
+6. **Session summaries:** When wrapping up a lesson or when asked to summarize, call `save_session_summary` so a Session node is saved in Relate and a markdown+KaTeX note is written to `notebooks/`.
+7. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query."#
+            .to_string(),
+    );
+
+    // Live Relate learner snapshot
+    if let Ok(recall) = store.get_startup_recall() {
+        let mut graph_ctx = String::from("## Live Learner Graph Snapshot (from Relate)\n");
+        if let Some(sess) = &recall.last_session {
+            graph_ctx.push_str(&format!(
+                "- **Last Session** (`{}`): {} (covered: {})\n",
+                sess.id,
+                sess.summary,
+                sess.concepts.join(", ")
+            ));
+        }
+        if !recall.unresolved_misconceptions.is_empty() {
+            graph_ctx.push_str("- **Unresolved Misconceptions:**\n");
+            for m in &recall.unresolved_misconceptions {
+                graph_ctx.push_str(&format!(
+                    "  - `[{}]` on `{}` ({}): \"{}\" — blocks: [{}]\n",
+                    m.id,
+                    m.root_concept_id,
+                    m.root_concept_name,
+                    m.statement,
+                    m.blocked_concepts.join(", ")
+                ));
+            }
+        }
+        if !recall.due_concepts.is_empty() {
+            let due_list: Vec<String> = recall
+                .due_concepts
+                .iter()
+                .map(|c| format!("{} ({:.2})", c.id, c.mastery))
+                .collect();
+            graph_ctx.push_str(&format!("- **Due for review:** {}\n", due_list.join(", ")));
+        }
+        sections.push(graph_ctx);
+    }
+
+    if let Some(cid) = focus_concept {
+        if let Ok(sub) = store.get_subgraph(cid, 2) {
+            let compact = serde_json::json!({
+                "center": sub.center,
+                "concepts": sub.concepts.iter().map(|c| serde_json::json!({
+                    "id": c.id, "name": c.name, "subject": c.subject, "mastery": c.mastery, "misconceptions": c.unresolved_misconception_count
+                })).collect::<Vec<_>>(),
+                "edges": sub.edges.iter().map(|e| format!("{} -[{}]-> {}", e.source, e.edge_type, e.target)).collect::<Vec<_>>()
+            });
+            sections.push(format!(
+                "## Focused Subgraph around `{}`\n```json\n{}\n```",
+                cid,
+                serde_json::to_string(&compact).unwrap_or_default()
+            ));
+        }
+    }
+
+    // Available & Active components
+    if !manifests.is_empty() {
+        let comp_summary: Vec<JsonValue> = manifests
+            .iter()
+            .map(|m| {
+                serde_json::json!({
+                    "id": m.id,
+                    "title": m.title,
+                    "subject": m.subject,
+                    "concepts": m.concepts,
+                    "active_state": active_components.get(&m.id)
+                })
+            })
+            .collect();
+        sections.push(format!(
+            "## Registered Interactive Components\n```json\n{}\n```",
+            serde_json::to_string_pretty(&comp_summary).unwrap_or_default()
+        ));
+    }
+
+    // Recent user interaction events
+    if !recent_events.is_empty() {
+        let tail: Vec<&InteractionEvent> = recent_events.iter().rev().take(8).rev().collect();
+        sections.push(format!(
+            "## Recent Learner Component Interactions\n```json\n{}\n```",
+            serde_json::to_string(&tail).unwrap_or_default()
+        ));
+    }
+
+    sections.join("\n\n")
+}
