@@ -1,0 +1,1117 @@
+use crate::graph::types::*;
+use crate::graph::{v_list, v_str, val_bool, val_f64, val_i64, val_str, val_str_list, GraphStore};
+use anyhow::{anyhow, Result};
+use chrono::{Duration, Utc};
+use relate::Value;
+use std::collections::{BTreeMap, HashSet};
+use uuid::Uuid;
+
+fn today_iso() -> String {
+    Utc::now().format("%Y-%m-%d").to_string()
+}
+
+fn now_iso() -> String {
+    Utc::now().to_rfc3339()
+}
+
+fn is_due(next_review: &str) -> bool {
+    if next_review.is_empty() {
+        return false;
+    }
+    next_review <= today_iso().as_str()
+}
+
+impl GraphStore {
+    /// Return the complete graph for visualization and sidebar navigation.
+    pub fn get_full_graph(&self, subject_filter: Option<&str>) -> Result<FullGraphResponse> {
+        let mut params = BTreeMap::new();
+        let concept_cypher = if let Some(subj) = subject_filter {
+            params.insert("subject".to_string(), v_str(subj));
+            "MATCH (c:Concept {subject: $subject})
+             OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count
+             ORDER BY c.subject, c.name"
+        } else {
+            "MATCH (c:Concept)
+             OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count
+             ORDER BY c.subject, c.name"
+        };
+
+        let c_res = self.query_params(concept_cypher, params)?;
+        let mut concept_ids = HashSet::new();
+        let mut concepts = Vec::with_capacity(c_res.rows.len());
+        for row in &c_res.rows {
+            let id = val_str(&row[0]);
+            let next_review = val_str(&row[8]);
+            concept_ids.insert(id.clone());
+            concepts.push(ConceptNode {
+                id,
+                name: val_str(&row[1]),
+                subject: val_str(&row[2]),
+                description: val_str(&row[3]),
+                mastery: val_f64(&row[4]),
+                confidence: val_f64(&row[5]),
+                importance: val_f64(&row[6]),
+                last_reviewed: val_str(&row[7]),
+                due_for_review: is_due(&next_review),
+                next_review,
+                unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+            });
+        }
+
+        let m_res = self.query(
+            "MATCH (c:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception)
+             RETURN m.id, c.id, c.name, m.statement, m.first_seen, m.resolved
+             ORDER BY m.first_seen DESC",
+        )?;
+        let mut misconceptions = Vec::new();
+        for row in &m_res.rows {
+            let cid = val_str(&row[1]);
+            if subject_filter.is_some() && !concept_ids.contains(&cid) {
+                continue;
+            }
+            misconceptions.push(MisconceptionNode {
+                id: val_str(&row[0]),
+                concept_id: cid,
+                concept_name: val_str(&row[2]),
+                statement: val_str(&row[3]),
+                first_seen: val_str(&row[4]),
+                resolved: val_bool(&row[5]),
+            });
+        }
+
+        let e_res = self.query(
+            "MATCH (a:Concept)-[r:PREREQUISITE_OF|PART_OF|RELATED_TO|APPLIES_TO|CONTRASTS_WITH]->(b:Concept)
+             RETURN a.id, b.id, type(r)",
+        )?;
+        let mut edges = Vec::new();
+        for (idx, row) in e_res.rows.iter().enumerate() {
+            let src = val_str(&row[0]);
+            let dst = val_str(&row[1]);
+            if subject_filter.is_some()
+                && (!concept_ids.contains(&src) || !concept_ids.contains(&dst))
+            {
+                continue;
+            }
+            let etype = val_str(&row[2]);
+            edges.push(GraphEdge {
+                id: format!("e-{}-{}-{}-{}", src, etype, dst, idx),
+                source: src,
+                target: dst,
+                edge_type: etype,
+            });
+        }
+
+        let s_res = self.query(
+            "MATCH (s:Session)
+             OPTIONAL MATCH (s)-[:COVERED]->(c:Concept)
+             RETURN s.id, s.started_at, s.ended_at, s.summary, collect(DISTINCT c.id)
+             ORDER BY s.started_at DESC",
+        )?;
+        let mut sessions = Vec::new();
+        for row in &s_res.rows {
+            sessions.push(SessionNode {
+                id: val_str(&row[0]),
+                started_at: val_str(&row[1]),
+                ended_at: val_str(&row[2]),
+                summary: val_str(&row[3]),
+                concepts: val_str_list(&row[4]),
+            });
+        }
+
+        Ok(FullGraphResponse {
+            concepts,
+            misconceptions,
+            edges,
+            sessions,
+            store_path: self.store_path_string(),
+        })
+    }
+
+    /// `get_subgraph(concept_id, depth)` — nodes and edges around a concept.
+    pub fn get_subgraph(&self, concept_id: &str, depth: usize) -> Result<SubgraphResponse> {
+        let d = depth.clamp(1, 3);
+        let mut params = BTreeMap::new();
+        params.insert("id".to_string(), v_str(concept_id));
+
+        let cypher = format!(
+            "MATCH (center:Concept {{id: $id}})
+             OPTIONAL MATCH (center)-[:PREREQUISITE_OF|PART_OF|RELATED_TO|APPLIES_TO|CONTRASTS_WITH*1..{d}]-(n:Concept)
+             WITH collect(DISTINCT center) + collect(DISTINCT n) AS all_nodes
+             UNWIND all_nodes AS c
+             WITH DISTINCT c
+             OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {{resolved: false}})
+             RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)"
+        );
+        let c_res = self.query_params(&cypher, params)?;
+        let mut ids = HashSet::new();
+        let mut concepts = Vec::new();
+        for row in &c_res.rows {
+            let id = val_str(&row[0]);
+            if id.is_empty() {
+                continue;
+            }
+            let next_review = val_str(&row[8]);
+            ids.insert(id.clone());
+            concepts.push(ConceptNode {
+                id,
+                name: val_str(&row[1]),
+                subject: val_str(&row[2]),
+                description: val_str(&row[3]),
+                mastery: val_f64(&row[4]),
+                confidence: val_f64(&row[5]),
+                importance: val_f64(&row[6]),
+                last_reviewed: val_str(&row[7]),
+                due_for_review: is_due(&next_review),
+                next_review,
+                unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+            });
+        }
+
+        if concepts.is_empty() {
+            return Err(anyhow!("Concept '{}' not found in Relate store", concept_id));
+        }
+
+        let id_list: Vec<Value> = ids.iter().map(|s| v_str(s.as_str())).collect();
+        let mut e_params = BTreeMap::new();
+        e_params.insert("ids".to_string(), v_list(id_list.clone()));
+        let e_res = self.query_params(
+            "MATCH (a:Concept)-[r:PREREQUISITE_OF|PART_OF|RELATED_TO|APPLIES_TO|CONTRASTS_WITH]->(b:Concept)
+             WHERE a.id IN $ids AND b.id IN $ids
+             RETURN a.id, b.id, type(r)",
+            e_params,
+        )?;
+        let mut edges = Vec::new();
+        for (idx, row) in e_res.rows.iter().enumerate() {
+            let src = val_str(&row[0]);
+            let dst = val_str(&row[1]);
+            let etype = val_str(&row[2]);
+            edges.push(GraphEdge {
+                id: format!("sub-{}-{}-{}-{}", src, etype, dst, idx),
+                source: src,
+                target: dst,
+                edge_type: etype,
+            });
+        }
+
+        let mut m_params = BTreeMap::new();
+        m_params.insert("ids".to_string(), v_list(id_list));
+        let m_res = self.query_params(
+            "MATCH (c:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception)
+             WHERE c.id IN $ids
+             RETURN m.id, c.id, c.name, m.statement, m.first_seen, m.resolved",
+            m_params,
+        )?;
+        let mut misconceptions = Vec::new();
+        for row in &m_res.rows {
+            misconceptions.push(MisconceptionNode {
+                id: val_str(&row[0]),
+                concept_id: val_str(&row[1]),
+                concept_name: val_str(&row[2]),
+                statement: val_str(&row[3]),
+                first_seen: val_str(&row[4]),
+                resolved: val_bool(&row[5]),
+            });
+        }
+
+        Ok(SubgraphResponse {
+            center: concept_id.to_string(),
+            depth: d,
+            concepts,
+            misconceptions,
+            edges,
+        })
+    }
+
+    /// `learning_path(target_id)` — ordered unmastered prerequisites on the path to target.
+    pub fn learning_path(&self, target_id: &str) -> Result<LearningPathResponse> {
+        let mut t_params = BTreeMap::new();
+        t_params.insert("target".to_string(), v_str(target_id));
+        let t_res = self.query_params(
+            "MATCH (t:Concept {id: $target}) RETURN t.id, t.name, t.mastery",
+            t_params.clone(),
+        )?;
+        if t_res.rows.is_empty() {
+            return Err(anyhow!("Target concept '{}' not found", target_id));
+        }
+        let target_name = val_str(&t_res.rows[0][1]);
+        let target_mastery = val_f64(&t_res.rows[0][2]);
+
+        let p_res = self.query_params(
+            "MATCH path = (c:Concept)-[:PREREQUISITE_OF*1..5]->(t:Concept {id: $target})
+             WHERE c.mastery < 0.6
+             OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             RETURN c.id, c.name, c.subject, c.mastery, min(length(path)) AS distance,
+                    collect(DISTINCT m.statement) AS misconceptions
+             ORDER BY distance DESC, c.mastery ASC",
+            t_params,
+        )?;
+
+        let mut steps = Vec::new();
+        let mut highlighted_node_ids = Vec::new();
+        for row in &p_res.rows {
+            let id = val_str(&row[0]);
+            highlighted_node_ids.push(id.clone());
+            steps.push(LearningPathStep {
+                id,
+                name: val_str(&row[1]),
+                subject: val_str(&row[2]),
+                mastery: val_f64(&row[3]),
+                distance: val_i64(&row[4]),
+                unresolved_misconceptions: val_str_list(&row[5]),
+            });
+        }
+        highlighted_node_ids.push(target_id.to_string());
+
+        let id_vals: Vec<Value> = highlighted_node_ids
+            .iter()
+            .map(|s| v_str(s.as_str()))
+            .collect();
+        let mut e_params = BTreeMap::new();
+        e_params.insert("ids".to_string(), v_list(id_vals));
+        let e_res = self.query_params(
+            "MATCH (a:Concept)-[:PREREQUISITE_OF]->(b:Concept)
+             WHERE a.id IN $ids AND b.id IN $ids
+             RETURN a.id, b.id",
+            e_params,
+        )?;
+        let highlighted_edges = e_res
+            .rows
+            .iter()
+            .map(|r| (val_str(&r[0]), val_str(&r[1])))
+            .collect();
+
+        Ok(LearningPathResponse {
+            target_id: target_id.to_string(),
+            target_name,
+            target_mastery,
+            steps,
+            highlighted_node_ids,
+            highlighted_edges,
+        })
+    }
+
+    /// `find_bridges(target_id)` — mastered concepts connected to target for analogies.
+    pub fn find_bridges(&self, target_id: &str) -> Result<Vec<BridgeConcept>> {
+        let mut params = BTreeMap::new();
+        params.insert("target".to_string(), v_str(target_id));
+        let res = self.query_params(
+            "MATCH (known:Concept)-[r:APPLIES_TO|RELATED_TO|PREREQUISITE_OF]-(new:Concept {id: $target})
+             WHERE known.mastery >= 0.7 AND known.id <> $target
+             RETURN DISTINCT known.id, known.name, known.subject, known.mastery, type(r)
+             ORDER BY known.mastery DESC",
+            params,
+        )?;
+        let mut bridges = Vec::new();
+        let mut seen = HashSet::new();
+        for row in &res.rows {
+            let id = val_str(&row[0]);
+            if seen.insert(id.clone()) {
+                bridges.push(BridgeConcept {
+                    id,
+                    name: val_str(&row[1]),
+                    subject: val_str(&row[2]),
+                    mastery: val_f64(&row[3]),
+                    relation: val_str(&row[4]),
+                });
+            }
+        }
+        Ok(bridges)
+    }
+
+    /// `blocking_misconceptions(target_id?)` — unresolved misconceptions and downstream blocked concepts.
+    pub fn blocking_misconceptions(
+        &self,
+        target_id: Option<&str>,
+    ) -> Result<Vec<BlockingMisconception>> {
+        let mut params = BTreeMap::new();
+        let cypher = if let Some(tid) = target_id {
+            params.insert("target".to_string(), v_str(tid));
+            "MATCH (root:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             WHERE root.id = $target
+                OR EXISTS { MATCH (root)-[:PREREQUISITE_OF*1..5]->(:Concept {id: $target}) }
+             OPTIONAL MATCH (root)-[:PREREQUISITE_OF*1..4]->(blocked:Concept)
+             RETURN m.id, m.statement, root.id, root.name, collect(DISTINCT blocked.name)"
+        } else {
+            "MATCH (root:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             OPTIONAL MATCH (root)-[:PREREQUISITE_OF*1..4]->(blocked:Concept)
+             RETURN m.id, m.statement, root.id, root.name, collect(DISTINCT blocked.name)"
+        };
+
+        let res = self.query_params(cypher, params)?;
+        let mut out = Vec::new();
+        for row in &res.rows {
+            out.push(BlockingMisconception {
+                id: val_str(&row[0]),
+                statement: val_str(&row[1]),
+                root_concept_id: val_str(&row[2]),
+                root_concept_name: val_str(&row[3]),
+                blocked_concepts: val_str_list(&row[4]),
+            });
+        }
+        Ok(out)
+    }
+
+    /// `update_mastery(concept_id, delta, evidence)` — transactional mastery update.
+    pub fn update_mastery(
+        &self,
+        concept_id: &str,
+        delta: f64,
+        evidence: &str,
+    ) -> Result<ConceptNode> {
+        let cid = concept_id.to_string();
+        let ev = evidence.to_string();
+
+        self.with_transaction(|conn| {
+            let mut p = BTreeMap::new();
+            p.insert("id".to_string(), v_str(cid.as_str()));
+            let cur = conn
+                .query_with_params(
+                    "MATCH (c:Concept {id: $id}) RETURN c.mastery, c.confidence",
+                    p,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+            if cur.rows.is_empty() {
+                return Err(anyhow!("Concept '{}' not found", cid));
+            }
+            let old_mastery = val_f64(&cur.rows[0][0]);
+            let old_conf = val_f64(&cur.rows[0][1]);
+            let new_mastery = (old_mastery + delta).clamp(0.0, 1.0);
+            let new_conf = (old_conf + delta.abs() * 0.35).clamp(0.1, 1.0);
+            let days_until_review = if new_mastery >= 0.8 {
+                14
+            } else if new_mastery >= 0.6 {
+                7
+            } else {
+                2
+            };
+            let today = today_iso();
+            let next_rev = (Utc::now() + Duration::days(days_until_review))
+                .format("%Y-%m-%d")
+                .to_string();
+
+            let mut up = BTreeMap::new();
+            up.insert("id".to_string(), v_str(cid.as_str()));
+            up.insert("mastery".to_string(), Value::Float(new_mastery));
+            up.insert("confidence".to_string(), Value::Float(new_conf));
+            up.insert("last_reviewed".to_string(), v_str(today.as_str()));
+            up.insert("next_review".to_string(), v_str(next_rev.as_str()));
+            up.insert("evidence".to_string(), v_str(ev.as_str()));
+
+            let res = conn
+                .query_with_params(
+                    "MATCH (c:Concept {id: $id})
+                     SET c.mastery = $mastery,
+                         c.confidence = $confidence,
+                         c.last_reviewed = $last_reviewed,
+                         c.next_review = $next_review,
+                         c.last_evidence = $evidence
+                     WITH c
+                     OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+                     RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
+                            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)",
+                    up,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+
+            let row = &res.rows[0];
+            let nr = val_str(&row[8]);
+            Ok(ConceptNode {
+                id: val_str(&row[0]),
+                name: val_str(&row[1]),
+                subject: val_str(&row[2]),
+                description: val_str(&row[3]),
+                mastery: val_f64(&row[4]),
+                confidence: val_f64(&row[5]),
+                importance: val_f64(&row[6]),
+                last_reviewed: val_str(&row[7]),
+                due_for_review: is_due(&nr),
+                next_review: nr,
+                unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+            })
+        })
+    }
+
+    /// `record_misconception(concept_id, statement)` — creates or links a Misconception node.
+    pub fn record_misconception(
+        &self,
+        concept_id: &str,
+        statement: &str,
+    ) -> Result<MisconceptionNode> {
+        let cid = concept_id.to_string();
+        let stmt = statement.trim().to_string();
+
+        self.with_transaction(|conn| {
+            let mut check_p = BTreeMap::new();
+            check_p.insert("cid".to_string(), v_str(cid.as_str()));
+            let c_res = conn
+                .query_with_params("MATCH (c:Concept {id: $cid}) RETURN c.name", check_p)
+                .map_err(|e| anyhow!("{}", e))?;
+            if c_res.rows.is_empty() {
+                return Err(anyhow!("Concept '{}' not found", cid));
+            }
+            let cname = val_str(&c_res.rows[0][0]);
+
+            let mid = format!("misc-{}", &Uuid::new_v4().to_string()[..8]);
+            let now = now_iso();
+            let mut p = BTreeMap::new();
+            p.insert("cid".to_string(), v_str(cid.as_str()));
+            p.insert("mid".to_string(), v_str(mid.as_str()));
+            p.insert("statement".to_string(), v_str(stmt.as_str()));
+            p.insert("first_seen".to_string(), v_str(now.as_str()));
+
+            conn.query_with_params(
+                "MATCH (c:Concept {id: $cid})
+                 CREATE (m:Misconception {
+                   id: $mid,
+                   statement: $statement,
+                   first_seen: $first_seen,
+                   resolved: false
+                 })
+                 CREATE (c)-[:HAS_MISCONCEPTION]->(m)",
+                p,
+            )
+            .map_err(|e| anyhow!("{}", e))?;
+
+            Ok(MisconceptionNode {
+                id: mid,
+                concept_id: cid.clone(),
+                concept_name: cname,
+                statement: stmt.clone(),
+                first_seen: now,
+                resolved: false,
+            })
+        })
+    }
+
+    /// `resolve_misconception(misconception_id, evidence)` — marks resolved = true.
+    pub fn resolve_misconception(
+        &self,
+        misconception_id: &str,
+        evidence: &str,
+    ) -> Result<MisconceptionNode> {
+        let mid = misconception_id.to_string();
+        let ev = evidence.to_string();
+        let now = now_iso();
+
+        self.with_transaction(|conn| {
+            let mut p = BTreeMap::new();
+            p.insert("mid".to_string(), v_str(mid.as_str()));
+            p.insert("evidence".to_string(), v_str(ev.as_str()));
+            p.insert("resolved_at".to_string(), v_str(now.as_str()));
+
+            let res = conn
+                .query_with_params(
+                    "MATCH (c:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception {id: $mid})
+                     SET m.resolved = true,
+                         m.resolution_evidence = $evidence,
+                         m.resolved_at = $resolved_at
+                     RETURN m.id, c.id, c.name, m.statement, m.first_seen, m.resolved",
+                    p,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+
+            if res.rows.is_empty() {
+                return Err(anyhow!("Misconception '{}' not found", mid));
+            }
+            let row = &res.rows[0];
+            Ok(MisconceptionNode {
+                id: val_str(&row[0]),
+                concept_id: val_str(&row[1]),
+                concept_name: val_str(&row[2]),
+                statement: val_str(&row[3]),
+                first_seen: val_str(&row[4]),
+                resolved: val_bool(&row[5]),
+            })
+        })
+    }
+
+    /// `add_concept(...)` — grow the graph when new ideas come up.
+    pub fn add_concept(
+        &self,
+        id: &str,
+        name: &str,
+        subject: &str,
+        description: &str,
+        mastery: f64,
+        importance: f64,
+    ) -> Result<ConceptNode> {
+        let today = today_iso();
+        let next_rev = (Utc::now() + Duration::days(3))
+            .format("%Y-%m-%d")
+            .to_string();
+        let mut p = BTreeMap::new();
+        p.insert("id".to_string(), v_str(id));
+        p.insert("name".to_string(), v_str(name));
+        p.insert("subject".to_string(), v_str(subject));
+        p.insert("description".to_string(), v_str(description));
+        p.insert("mastery".to_string(), Value::Float(mastery.clamp(0.0, 1.0)));
+        p.insert("confidence".to_string(), Value::Float(0.4));
+        p.insert(
+            "importance".to_string(),
+            Value::Float(importance.clamp(0.1, 1.0)),
+        );
+        p.insert("last_reviewed".to_string(), v_str(today.as_str()));
+        p.insert("next_review".to_string(), v_str(next_rev.as_str()));
+
+        self.query_params(
+            "MERGE (c:Concept {id: $id})
+             SET c.name = $name,
+                 c.subject = $subject,
+                 c.description = $description,
+                 c.mastery = $mastery,
+                 c.confidence = $confidence,
+                 c.importance = $importance,
+                 c.last_reviewed = $last_reviewed,
+                 c.next_review = $next_review",
+            p,
+        )?;
+
+        Ok(ConceptNode {
+            id: id.to_string(),
+            name: name.to_string(),
+            subject: subject.to_string(),
+            description: description.to_string(),
+            mastery: mastery.clamp(0.0, 1.0),
+            confidence: 0.4,
+            importance: importance.clamp(0.1, 1.0),
+            last_reviewed: today,
+            due_for_review: is_due(&next_rev),
+            next_review: next_rev,
+            unresolved_misconception_count: 0,
+        })
+    }
+
+    /// `add_edge(from, edge_type, to)` — connect two concepts.
+    pub fn add_edge(&self, from: &str, edge_type: &str, to: &str) -> Result<GraphEdge> {
+        let allowed = [
+            "PREREQUISITE_OF",
+            "PART_OF",
+            "RELATED_TO",
+            "APPLIES_TO",
+            "CONTRASTS_WITH",
+        ];
+        let et = edge_type.to_uppercase();
+        if !allowed.contains(&et.as_str()) {
+            return Err(anyhow!(
+                "Invalid edge type '{}'. Allowed: {}",
+                edge_type,
+                allowed.join(", ")
+            ));
+        }
+
+        let mut p = BTreeMap::new();
+        p.insert("from".to_string(), v_str(from));
+        p.insert("to".to_string(), v_str(to));
+        let cypher = format!(
+            "MATCH (a:Concept {{id: $from}}), (b:Concept {{id: $to}})
+             MERGE (a)-[r:{et}]->(b)
+             RETURN a.id, b.id"
+        );
+        let res = self.query_params(&cypher, p)?;
+        if res.rows.is_empty() {
+            return Err(anyhow!(
+                "Could not create {} edge: concept '{}' or '{}' not found",
+                et,
+                from,
+                to
+            ));
+        }
+        Ok(GraphEdge {
+            id: format!("e-{}-{}-{}", from, et, to),
+            source: from.to_string(),
+            target: to.to_string(),
+            edge_type: et,
+        })
+    }
+
+    /// `log_check(concept_id, prompt, kind, answer, correct, misconception_id?)`
+    pub fn log_check(
+        &self,
+        concept_id: &str,
+        prompt: &str,
+        kind: &str,
+        answer: &str,
+        correct: bool,
+        misconception_id: Option<&str>,
+    ) -> Result<CheckNode> {
+        let check_id = format!("chk-{}", &Uuid::new_v4().to_string()[..8]);
+        let now = now_iso();
+        let cid = concept_id.to_string();
+        let pr = prompt.to_string();
+        let kd = kind.to_string();
+        let ans = answer.to_string();
+        let mid_opt = misconception_id.map(|s| s.to_string());
+
+        self.with_transaction(|conn| {
+            let mut p = BTreeMap::new();
+            p.insert("cid".to_string(), v_str(cid.as_str()));
+            p.insert("id".to_string(), v_str(check_id.as_str()));
+            p.insert("prompt".to_string(), v_str(pr.as_str()));
+            p.insert("kind".to_string(), v_str(kd.as_str()));
+            p.insert("answer".to_string(), v_str(ans.as_str()));
+            p.insert("correct".to_string(), Value::Bool(correct));
+            p.insert("at".to_string(), v_str(now.as_str()));
+
+            let res = conn
+                .query_with_params(
+                    "MATCH (c:Concept {id: $cid})
+                     CREATE (k:Check {
+                       id: $id,
+                       prompt: $prompt,
+                       kind: $kind,
+                       answer_given: $answer,
+                       correct: $correct,
+                       at: $at
+                     })
+                     CREATE (k)-[:TESTED]->(c)
+                     RETURN k.id",
+                    p,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+
+            if res.rows.is_empty() {
+                return Err(anyhow!("Concept '{}' not found for check", cid));
+            }
+
+            if let Some(ref mid) = mid_opt {
+                let mut mp = BTreeMap::new();
+                mp.insert("kid".to_string(), v_str(check_id.as_str()));
+                mp.insert("mid".to_string(), v_str(mid.as_str()));
+                conn.query_with_params(
+                    "MATCH (k:Check {id: $kid}), (m:Misconception {id: $mid})
+                     CREATE (k)-[:REVEALED]->(m)",
+                    mp,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+            }
+
+            Ok(CheckNode {
+                id: check_id.clone(),
+                concept_id: cid.clone(),
+                prompt: pr.clone(),
+                kind: kd.clone(),
+                answer_given: ans.clone(),
+                correct,
+                at: now.clone(),
+            })
+        })
+    }
+
+    /// `suggest_next()` — next best concepts based on mastery, prerequisites, misconceptions, and review dates.
+    pub fn suggest_next(&self) -> Result<Vec<SuggestedConcept>> {
+        let res = self.query(
+            "MATCH (c:Concept)
+             WHERE c.mastery < 0.75
+             OPTIONAL MATCH (pre:Concept)-[:PREREQUISITE_OF]->(c)
+             WITH c,
+                  count(pre) AS total_pre,
+                  sum(CASE WHEN pre IS NOT NULL AND pre.mastery < 0.6 THEN 1 ELSE 0 END) AS weak_pre
+             OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             WITH c, total_pre, weak_pre, count(DISTINCT m) AS open_misc
+             RETURN c.id, c.name, c.subject, c.mastery, c.importance, c.next_review, weak_pre, open_misc
+             ORDER BY open_misc DESC, weak_pre ASC, c.importance DESC, c.mastery ASC
+             LIMIT 5",
+        )?;
+
+        let mut out = Vec::new();
+        for row in &res.rows {
+            let next_rev = val_str(&row[5]);
+            let weak_pre = val_i64(&row[6]);
+            let open_misc = val_i64(&row[7]);
+            let reason = if open_misc > 0 {
+                format!(
+                    "{} unresolved misconception(s) blocking downstream concepts",
+                    open_misc
+                )
+            } else if weak_pre == 0 && is_due(&next_rev) {
+                "Prerequisites mastered and due for review".to_string()
+            } else if weak_pre == 0 {
+                "All prerequisites mastered — ready to learn".to_string()
+            } else {
+                format!("High importance ({} weak prerequisite(s) to review first)", weak_pre)
+            };
+
+            out.push(SuggestedConcept {
+                id: val_str(&row[0]),
+                name: val_str(&row[1]),
+                subject: val_str(&row[2]),
+                mastery: val_f64(&row[3]),
+                importance: val_f64(&row[4]),
+                reason,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Detailed view of a single concept for the Graph View node inspector.
+    pub fn get_concept_detail(&self, concept_id: &str) -> Result<ConceptDetail> {
+        let mut p = BTreeMap::new();
+        p.insert("id".to_string(), v_str(concept_id));
+        let c_res = self.query_params(
+            "MATCH (c:Concept {id: $id})
+             OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)",
+            p.clone(),
+        )?;
+        if c_res.rows.is_empty() {
+            return Err(anyhow!("Concept '{}' not found", concept_id));
+        }
+        let row = &c_res.rows[0];
+        let next_review = val_str(&row[8]);
+        let concept = ConceptNode {
+            id: val_str(&row[0]),
+            name: val_str(&row[1]),
+            subject: val_str(&row[2]),
+            description: val_str(&row[3]),
+            mastery: val_f64(&row[4]),
+            confidence: val_f64(&row[5]),
+            importance: val_f64(&row[6]),
+            last_reviewed: val_str(&row[7]),
+            due_for_review: is_due(&next_review),
+            next_review,
+            unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+        };
+
+        let m_res = self.query_params(
+            "MATCH (c:Concept {id: $id})-[:HAS_MISCONCEPTION]->(m:Misconception)
+             RETURN m.id, c.id, c.name, m.statement, m.first_seen, m.resolved
+             ORDER BY m.first_seen DESC",
+            p.clone(),
+        )?;
+        let misconceptions = m_res
+            .rows
+            .iter()
+            .map(|r| MisconceptionNode {
+                id: val_str(&r[0]),
+                concept_id: val_str(&r[1]),
+                concept_name: val_str(&r[2]),
+                statement: val_str(&r[3]),
+                first_seen: val_str(&r[4]),
+                resolved: val_bool(&r[5]),
+            })
+            .collect();
+
+        let k_res = self.query_params(
+            "MATCH (k:Check)-[:TESTED]->(c:Concept {id: $id})
+             RETURN k.id, c.id, k.prompt, k.kind, k.answer_given, k.correct, k.at
+             ORDER BY k.at DESC",
+            p.clone(),
+        )?;
+        let checks = k_res
+            .rows
+            .iter()
+            .map(|r| CheckNode {
+                id: val_str(&r[0]),
+                concept_id: val_str(&r[1]),
+                prompt: val_str(&r[2]),
+                kind: val_str(&r[3]),
+                answer_given: val_str(&r[4]),
+                correct: val_bool(&r[5]),
+                at: val_str(&r[6]),
+            })
+            .collect();
+
+        let s_res = self.query_params(
+            "MATCH (s:Session)-[:COVERED]->(c:Concept {id: $id})
+             RETURN s.id, s.started_at, s.ended_at, s.summary
+             ORDER BY s.started_at DESC",
+            p.clone(),
+        )?;
+        let sessions = s_res
+            .rows
+            .iter()
+            .map(|r| SessionNode {
+                id: val_str(&r[0]),
+                started_at: val_str(&r[1]),
+                ended_at: val_str(&r[2]),
+                summary: val_str(&r[3]),
+                concepts: vec![concept_id.to_string()],
+            })
+            .collect();
+
+        let pre_res = self.query_params(
+            "MATCH (pre:Concept)-[:PREREQUISITE_OF]->(:Concept {id: $id}) RETURN pre.name",
+            p.clone(),
+        )?;
+        let prerequisites = pre_res.rows.iter().map(|r| val_str(&r[0])).collect();
+
+        let unl_res = self.query_params(
+            "MATCH (:Concept {id: $id})-[:PREREQUISITE_OF]->(next:Concept) RETURN next.name",
+            p.clone(),
+        )?;
+        let unlocks = unl_res.rows.iter().map(|r| val_str(&r[0])).collect();
+
+        let comp_res = self.query_params(
+            "MATCH (comp:Component)-[:TEACHES]->(:Concept {id: $id}) RETURN comp.id",
+            p,
+        )?;
+        let components = comp_res.rows.iter().map(|r| val_str(&r[0])).collect();
+
+        let bridges = self.find_bridges(concept_id)?;
+
+        Ok(ConceptDetail {
+            concept,
+            misconceptions,
+            checks,
+            sessions,
+            prerequisites,
+            unlocks,
+            bridges,
+            components,
+        })
+    }
+
+    /// Register a component manifest into Relate. Reports missing concept IDs instead of silently creating them.
+    pub fn register_component(
+        &self,
+        id: &str,
+        title: &str,
+        concepts: &[String],
+    ) -> Result<ComponentRegistrationResult> {
+        let mut p = BTreeMap::new();
+        p.insert("id".to_string(), v_str(id));
+        p.insert("title".to_string(), v_str(title));
+        self.query_params(
+            "MERGE (comp:Component {id: $id}) SET comp.title = $title",
+            p,
+        )?;
+
+        let mut linked_concepts = Vec::new();
+        let mut missing_concepts = Vec::new();
+
+        for cid in concepts {
+            let mut cp = BTreeMap::new();
+            cp.insert("comp_id".to_string(), v_str(id));
+            cp.insert("cid".to_string(), v_str(cid.as_str()));
+            let res = self.query_params(
+                "MATCH (comp:Component {id: $comp_id}), (c:Concept {id: $cid})
+                 MERGE (comp)-[:TEACHES]->(c)
+                 RETURN c.id",
+                cp,
+            )?;
+            if res.rows.is_empty() {
+                missing_concepts.push(cid.clone());
+            } else {
+                linked_concepts.push(cid.clone());
+            }
+        }
+
+        Ok(ComponentRegistrationResult {
+            component_id: id.to_string(),
+            linked_concepts,
+            missing_concepts,
+        })
+    }
+
+    /// Save a session summary node and link `COVERED` edges to concepts.
+    pub fn save_session_summary(
+        &self,
+        session_id: &str,
+        started_at: &str,
+        summary: &str,
+        concept_ids: &[String],
+    ) -> Result<SessionNode> {
+        let sid = session_id.to_string();
+        let started = started_at.to_string();
+        let ended = now_iso();
+        let sum = summary.to_string();
+        let cids = concept_ids.to_vec();
+
+        self.with_transaction(|conn| {
+            let mut p = BTreeMap::new();
+            p.insert("id".to_string(), v_str(sid.as_str()));
+            p.insert("started_at".to_string(), v_str(started.as_str()));
+            p.insert("ended_at".to_string(), v_str(ended.as_str()));
+            p.insert("summary".to_string(), v_str(sum.as_str()));
+
+            conn.query_with_params(
+                "MERGE (s:Session {id: $id})
+                 SET s.started_at = $started_at,
+                     s.ended_at = $ended_at,
+                     s.summary = $summary",
+                p,
+            )
+            .map_err(|e| anyhow!("{}", e))?;
+
+            for cid in &cids {
+                let mut ep = BTreeMap::new();
+                ep.insert("sid".to_string(), v_str(sid.as_str()));
+                ep.insert("cid".to_string(), v_str(cid.as_str()));
+                conn.query_with_params(
+                    "MATCH (s:Session {id: $sid}), (c:Concept {id: $cid})
+                     MERGE (s)-[:COVERED]->(c)",
+                    ep,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+            }
+
+            Ok(SessionNode {
+                id: sid.clone(),
+                started_at: started.clone(),
+                ended_at: ended.clone(),
+                summary: sum.clone(),
+                concepts: cids.clone(),
+            })
+        })
+    }
+
+    /// Recall context on app startup: last session + unresolved misconceptions + due concepts.
+    pub fn get_startup_recall(&self) -> Result<StartupRecall> {
+        let full = self.get_full_graph(None)?;
+        let last_session = full.sessions.into_iter().next();
+        let unresolved_misconceptions = self.blocking_misconceptions(None)?;
+        let due_concepts = full
+            .concepts
+            .into_iter()
+            .filter(|c| c.due_for_review && c.mastery < 0.75)
+            .take(5)
+            .collect();
+
+        Ok(StartupRecall {
+            last_session,
+            unresolved_misconceptions,
+            due_concepts,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seeded_memory_store() -> GraphStore {
+        let store = GraphStore::open_memory().expect("open :memory:");
+        let seed_path = GraphStore::resolve_seed_cypher_path();
+        let cypher = std::fs::read_to_string(&seed_path)
+            .expect("read data/seed.cypher");
+        let count = store.execute_cypher_script(&cypher).expect("seed script");
+        assert!(count > 100);
+        store
+    }
+
+    #[test]
+    fn test_full_graph_and_counts() {
+        let store = seeded_memory_store();
+        let full = store.get_full_graph(None).expect("get_full_graph");
+        assert_eq!(full.concepts.len(), 48);
+        assert_eq!(full.misconceptions.len(), 2);
+        assert_eq!(full.sessions.len(), 3);
+        assert!(full.edges.len() >= 70);
+    }
+
+    #[test]
+    fn test_learning_path_for_gradient_descent() {
+        let store = seeded_memory_store();
+        let path = store
+            .learning_path("gradient-descent")
+            .expect("learning_path");
+        assert_eq!(path.target_id, "gradient-descent");
+        let ids: Vec<&str> = path.steps.iter().map(|s| s.id.as_str()).collect();
+        assert!(ids.contains(&"derivative"), "Expected derivative on path: {:?}", ids);
+        assert!(ids.contains(&"tangent-line"), "Expected tangent-line on path: {:?}", ids);
+    }
+
+    #[test]
+    fn test_find_bridges_cross_subject() {
+        let store = seeded_memory_store();
+        let bridges = store.find_bridges("gradient-descent").expect("find_bridges");
+        assert!(
+            bridges.iter().any(|b| b.id == "potential-energy" && b.subject == "physics"),
+            "Expected physics bridge potential-energy, got: {:?}",
+            bridges
+        );
+    }
+
+    #[test]
+    fn test_blocking_misconceptions_impact() {
+        let store = seeded_memory_store();
+        let blocks = store
+            .blocking_misconceptions(Some("gradient-descent"))
+            .expect("blocking_misconceptions");
+        assert!(
+            blocks.iter().any(|b| b.root_concept_id == "derivative"
+                && b.blocked_concepts.contains(&"Gradient Descent".to_string())),
+            "Expected derivative misconception blocking Gradient Descent: {:?}",
+            blocks
+        );
+    }
+
+    #[test]
+    fn test_update_mastery_and_misconception_lifecycle() {
+        let store = seeded_memory_store();
+        let updated = store
+            .update_mastery("derivative", 0.35, "Correctly found tangent slope at x=1")
+            .expect("update_mastery");
+        assert!((updated.mastery - 0.67).abs() < 0.01);
+
+        let misc = store
+            .record_misconception("slope", "Confused rise and run")
+            .expect("record_misconception");
+        assert!(!misc.resolved);
+
+        let resolved = store
+            .resolve_misconception(&misc.id, "Explained delta y / delta x correctly")
+            .expect("resolve_misconception");
+        assert!(resolved.resolved);
+    }
+
+    #[test]
+    fn test_add_concept_edge_and_log_check() {
+        let store = seeded_memory_store();
+        let c = store
+            .add_concept("hessian", "Hessian Matrix", "maths", "Second-order partial derivatives", 0.1, 0.7)
+            .expect("add_concept");
+        assert_eq!(c.id, "hessian");
+
+        let e = store
+            .add_edge("partial-derivative", "PREREQUISITE_OF", "hessian")
+            .expect("add_edge");
+        assert_eq!(e.edge_type, "PREREQUISITE_OF");
+
+        let chk = store
+            .log_check("derivative", "What is f'(1) for x^2?", "numeric", "2", true, None)
+            .expect("log_check");
+        assert!(chk.correct);
+    }
+
+    #[test]
+    fn test_register_component_reports_missing() {
+        let store = seeded_memory_store();
+        let res = store
+            .register_component(
+                "test_comp",
+                "Test Component",
+                &["derivative".to_string(), "nonexistent-concept".to_string()],
+            )
+            .expect("register_component");
+        assert_eq!(res.linked_concepts, vec!["derivative"]);
+        assert_eq!(res.missing_concepts, vec!["nonexistent-concept"]);
+    }
+
+    #[test]
+    fn test_concurrent_transactions_tutor_and_assessor() {
+        let store = seeded_memory_store();
+        let s1 = store.clone();
+        let s2 = store.clone();
+
+        let h1 = std::thread::spawn(move || {
+            s1.update_mastery("derivative", 0.15, "Tutor step")
+                .expect("tutor tx")
+        });
+        let h2 = std::thread::spawn(move || {
+            s2.log_check("derivative", "Slope at x=1?", "numeric", "2", true, None)
+                .expect("assessor tx")
+        });
+
+        let c = h1.join().unwrap();
+        let k = h2.join().unwrap();
+        assert!(c.mastery > 0.4);
+        assert!(k.correct);
+    }
+}
