@@ -1,0 +1,38 @@
+import type React from "react";
+
+export interface ComponentActionSpec {
+  args: Record<string, string>;
+  desc: string;
+}
+
+export interface ComponentManifest {
+  id: string;
+  title: string;
+  subject: "maths" | "physics" | "ai";
+  description: string;
+  concepts: string[];
+  state: Record<string, unknown>;
+  actions: Record<string, ComponentActionSpec>;
+  events: string[];
+}
+
+export interface PendingComponentAction {
+  id: string;
+  componentId: string;
+  action: string;
+  args: Record<string, unknown>;
+  timestamp: number;
+}
+
+export interface ComponentProps {
+  manifest: ComponentManifest;
+  pendingAction: PendingComponentAction | null;
+  onActionHandled: (actionId: string) => void;
+  onStateChange: (componentId: string, state: Record<string, unknown>) => void;
+  onEmitEvent: (componentId: string, event: string, payload: Record<string, unknown>) => void;
+}
+
+export interface RegisteredComponent {
+  manifest: ComponentManifest;
+  Component: React.ComponentType<ComponentProps>;
+}
