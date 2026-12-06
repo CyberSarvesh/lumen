@@ -1,0 +1,172 @@
+export interface ConceptNode {
+  id: string;
+  name: string;
+  subject: "maths" | "physics" | "ai" | string;
+  description: string;
+  mastery: number;
+  confidence: number;
+  importance: number;
+  last_reviewed: string;
+  next_review: string;
+  due_for_review: boolean;
+  unresolved_misconception_count: number;
+}
+
+export interface MisconceptionNode {
+  id: string;
+  concept_id: string;
+  concept_name: string;
+  statement: string;
+  first_seen: string;
+  resolved: boolean;
+}
+
+export interface SessionNode {
+  id: string;
+  started_at: string;
+  ended_at: string;
+  summary: string;
+  concepts: string[];
+}
+
+export interface CheckNode {
+  id: string;
+  concept_id: string;
+  prompt: string;
+  kind: "mcq" | "numeric" | "predict" | string;
+  answer_given: string;
+  correct: boolean;
+  at: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  edge_type: string;
+}
+
+export interface FullGraphResponse {
+  concepts: ConceptNode[];
+  misconceptions: MisconceptionNode[];
+  edges: GraphEdge[];
+  sessions: SessionNode[];
+  store_path: string;
+}
+
+export interface LearningPathStep {
+  id: string;
+  name: string;
+  subject: string;
+  mastery: number;
+  distance: number;
+  unresolved_misconceptions: string[];
+}
+
+export interface LearningPathResponse {
+  target_id: string;
+  target_name: string;
+  target_mastery: number;
+  steps: LearningPathStep[];
+  highlighted_node_ids: string[];
+  highlighted_edges: [string, string][];
+}
+
+export interface BridgeConcept {
+  id: string;
+  name: string;
+  subject: string;
+  mastery: number;
+  relation: string;
+}
+
+export interface BlockingMisconception {
+  id: string;
+  statement: string;
+  root_concept_id: string;
+  root_concept_name: string;
+  blocked_concepts: string[];
+}
+
+export interface ConceptDetail {
+  concept: ConceptNode;
+  misconceptions: MisconceptionNode[];
+  checks: CheckNode[];
+  sessions: SessionNode[];
+  prerequisites: string[];
+  unlocks: string[];
+  bridges: BridgeConcept[];
+  components: string[];
+}
+
+export interface StartupRecall {
+  last_session: SessionNode | null;
+  unresolved_misconceptions: BlockingMisconception[];
+  due_concepts: ConceptNode[];
+}
+
+export interface NotebookPage {
+  filename: string;
+  title: string;
+  content: string;
+  updated_at: string;
+}
+
+export interface ToolChip {
+  id: string;
+  name: string;
+  category: "graph" | "component" | "workspace" | "assessor";
+  input: Record<string, unknown>;
+  output?: unknown;
+  isError?: boolean;
+  done: boolean;
+}
+
+export interface CheckCardData {
+  id: string;
+  concept_id: string;
+  kind: "mcq" | "numeric" | "predict";
+  prompt: string;
+  options?: string[];
+  expected_answer?: string;
+  misconception_hint?: string;
+  answered?: boolean;
+  correct?: boolean;
+  answerGiven?: string;
+}
+
+export interface AssessorOutcome {
+  concept_id: string;
+  correct: boolean;
+  mastery_delta: number;
+  new_mastery: number;
+  check_id: string;
+  misconception_recorded: string | null;
+  transaction_mode: string;
+}
+
+export interface TutorTurn {
+  id: string;
+  role: "user" | "assistant" | "system";
+  text: string;
+  tools: ToolChip[];
+  checkCard?: CheckCardData;
+  assessorNote?: AssessorOutcome;
+  timestamp: string;
+}
+
+export type LlmProvider = "gemini" | "anthropic";
+
+export interface ProviderKeyInfo {
+  configured: boolean;
+  source: "env" | "keychain" | "none" | string;
+}
+
+export interface ApiKeyStatus {
+  configured: boolean;
+  provider: LlmProvider;
+  model: string;
+  source: "env" | "keychain" | "none" | string;
+  gemini: ProviderKeyInfo;
+  anthropic: ProviderKeyInfo;
+}
