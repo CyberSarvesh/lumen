@@ -1,0 +1,315 @@
+pub mod agent;
+pub mod graph;
+pub mod storage;
+
+use crate::agent::assessor::{assess_submission, AssessorOutcome, CheckSubmission};
+use crate::agent::keychain;
+use crate::agent::prompt::{ComponentManifest, InteractionEvent};
+use crate::agent::{run_agent_turn, ChatMessage};
+use crate::graph::types::*;
+use crate::graph::GraphStore;
+use crate::storage::{append_session_log, list_notebook_pages, AgentActionLogEntry, NotebookPage};
+use chrono::Utc;
+use serde_json::{json, Value as JsonValue};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, State};
+use uuid::Uuid;
+
+pub struct AppState {
+    pub store: GraphStore,
+    pub session_id: String,
+    pub session_started_at: String,
+    pub conversation: Mutex<Vec<ChatMessage>>,
+    pub manifests: Mutex<Vec<ComponentManifest>>,
+    pub active_components: Mutex<serde_json::Map<String, JsonValue>>,
+    pub recent_events: Mutex<Vec<InteractionEvent>>,
+}
+
+#[tauri::command]
+fn get_full_graph(state: State<AppState>, subject: Option<String>) -> Result<FullGraphResponse, String> {
+    state
+        .store
+        .get_full_graph(subject.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_concept_detail(state: State<AppState>, concept_id: String) -> Result<ConceptDetail, String> {
+    state
+        .store
+        .get_concept_detail(&concept_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_learning_path(
+    app: AppHandle,
+    state: State<AppState>,
+    target_id: String,
+) -> Result<LearningPathResponse, String> {
+    let res = state
+        .store
+        .learning_path(&target_id)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("graph:learning_path", &res);
+    Ok(res)
+}
+
+#[tauri::command]
+fn get_startup_recall(state: State<AppState>) -> Result<StartupRecall, String> {
+    state.store.get_startup_recall().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn register_components(
+    state: State<AppState>,
+    manifests: Vec<ComponentManifest>,
+) -> Result<Vec<ComponentRegistrationResult>, String> {
+    let mut results = Vec::new();
+    for m in &manifests {
+        let r = state
+            .store
+            .register_component(&m.id, &m.title, &m.concepts)
+            .map_err(|e| e.to_string())?;
+        results.push(r);
+    }
+    if let Ok(mut guard) = state.manifests.lock() {
+        *guard = manifests;
+    }
+    Ok(results)
+}
+
+#[tauri::command]
+fn report_component_state(
+    state: State<AppState>,
+    component_id: String,
+    component_state: JsonValue,
+) -> Result<(), String> {
+    if let Ok(mut guard) = state.active_components.lock() {
+        guard.insert(component_id, component_state);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn report_interaction_event(
+    state: State<AppState>,
+    event: InteractionEvent,
+) -> Result<(), String> {
+    let _ = append_session_log(
+        &state.session_id,
+        AgentActionLogEntry {
+            timestamp: Utc::now().to_rfc3339(),
+            agent: "learner".to_string(),
+            kind: "interaction".to_string(),
+            name: format!("{}:{}", event.component_id, event.event),
+            payload: event.payload.clone(),
+        },
+    );
+    if let Ok(mut guard) = state.recent_events.lock() {
+        guard.push(event);
+        if guard.len() > 30 {
+            let drain_to = guard.len() - 20;
+            guard.drain(0..drain_to);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn send_tutor_message(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    message: String,
+    focus_concept: Option<String>,
+) -> Result<(), String> {
+    let _ = append_session_log(
+        &state.session_id,
+        AgentActionLogEntry {
+            timestamp: Utc::now().to_rfc3339(),
+            agent: "learner".to_string(),
+            kind: "user_message".to_string(),
+            name: "chat".to_string(),
+            payload: json!({ "text": message }),
+        },
+    );
+
+    let history = {
+        let mut conv = state.conversation.lock().map_err(|e| e.to_string())?;
+        conv.push(ChatMessage {
+            role: "user".to_string(),
+            content: JsonValue::String(message),
+        });
+        conv.clone()
+    };
+
+    let manifests = state.manifests.lock().map(|g| g.clone()).unwrap_or_default();
+    let active_components = state
+        .active_components
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let recent_events = state
+        .recent_events
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+
+    let updated = run_agent_turn(
+        app.clone(),
+        state.store.clone(),
+        state.session_id.clone(),
+        state.session_started_at.clone(),
+        history,
+        focus_concept,
+        manifests,
+        active_components,
+        recent_events,
+    )
+    .await;
+
+    match updated {
+        Ok(new_history) => {
+            if let Ok(mut conv) = state.conversation.lock() {
+                *conv = new_history;
+            }
+            Ok(())
+        }
+        Err(e) => {
+            let _ = app.emit("agent:error", json!({ "error": e.to_string() }));
+            Err(e.to_string())
+        }
+    }
+}
+
+#[tauri::command]
+fn submit_check_answer(
+    app: AppHandle,
+    state: State<AppState>,
+    submission: CheckSubmission,
+) -> Result<AssessorOutcome, String> {
+    let outcome = assess_submission(&state.store, &state.session_id, &submission)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("agent:assessor_event", &outcome);
+    let _ = app.emit(
+        "graph:updated",
+        json!({
+            "reason": "assessor_update",
+            "concept_id": outcome.concept_id,
+            "mastery": outcome.new_mastery,
+            "misconception_id": outcome.misconception_recorded
+        }),
+    );
+    Ok(outcome)
+}
+
+#[tauri::command]
+fn list_notes() -> Result<Vec<NotebookPage>, String> {
+    list_notebook_pages().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_api_key_status() -> JsonValue {
+    let active = keychain::get_active_provider();
+    let gemini_src = keychain::provider_key_source(keychain::LlmProvider::Gemini);
+    let anthropic_src = keychain::provider_key_source(keychain::LlmProvider::Anthropic);
+    json!({
+        "configured": keychain::get_active_api_key().is_some(),
+        "provider": active.as_str(),
+        "model": keychain::active_model_name(active),
+        "source": keychain::provider_key_source(active),
+        "gemini": { "configured": gemini_src != "none", "source": gemini_src },
+        "anthropic": { "configured": anthropic_src != "none", "source": anthropic_src }
+    })
+}
+
+#[tauri::command]
+fn save_api_key(provider: Option<String>, key: String) -> Result<(), String> {
+    let p = match provider.as_deref() {
+        Some(s) => keychain::LlmProvider::from_str(s).map_err(|e| e.to_string())?,
+        None => keychain::get_active_provider(),
+    };
+    keychain::save_provider_key(p, &key).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_api_key(provider: Option<String>) -> Result<(), String> {
+    let p = match provider.as_deref() {
+        Some(s) => keychain::LlmProvider::from_str(s).map_err(|e| e.to_string())?,
+        None => keychain::get_active_provider(),
+    };
+    keychain::delete_provider_key(p).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_active_provider(provider: String) -> Result<(), String> {
+    let p = keychain::LlmProvider::from_str(&provider).map_err(|e| e.to_string())?;
+    keychain::set_active_provider(p).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraphResponse, String> {
+    let seed_path = GraphStore::resolve_seed_cypher_path();
+    let cypher = std::fs::read_to_string(&seed_path)
+        .map_err(|e| format!("Failed to read seed.cypher: {}", e))?;
+    // Clear existing graph and re-seed cleanly inside the active connection
+    state
+        .store
+        .query("MATCH (n) DETACH DELETE n")
+        .map_err(|e| e.to_string())?;
+    // Re-apply nodes & edges (skipping CREATE CONSTRAINT if already present)
+    let filtered: String = cypher
+        .lines()
+        .filter(|l| !l.trim().starts_with("CREATE CONSTRAINT"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    state
+        .store
+        .execute_cypher_script(&filtered)
+        .map_err(|e| e.to_string())?;
+    let full = state.store.get_full_graph(None).map_err(|e| e.to_string())?;
+    let _ = app.emit("graph:updated", json!({ "reason": "store_reset" }));
+    Ok(full)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let store_path = GraphStore::resolve_store_path();
+    let store = GraphStore::open_or_seed(&store_path)
+        .expect("Failed to open or seed Relate knowledge graph store");
+
+    let session_id = format!("sess-{}", &Uuid::new_v4().to_string()[..8]);
+    let session_started_at = Utc::now().to_rfc3339();
+
+    let app_state = AppState {
+        store,
+        session_id,
+        session_started_at,
+        conversation: Mutex::new(Vec::new()),
+        manifests: Mutex::new(Vec::new()),
+        active_components: Mutex::new(serde_json::Map::new()),
+        recent_events: Mutex::new(Vec::new()),
+    };
+
+    tauri::Builder::default()
+        .manage(app_state)
+        .invoke_handler(tauri::generate_handler![
+            get_full_graph,
+            get_concept_detail,
+            get_learning_path,
+            get_startup_recall,
+            register_components,
+            report_component_state,
+            report_interaction_event,
+            send_tutor_message,
+            submit_check_answer,
+            list_notes,
+            get_api_key_status,
+            save_api_key,
+            delete_api_key,
+            set_active_provider,
+            reset_graph_store,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Lumen Tauri application");
+}

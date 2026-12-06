@@ -1,0 +1,1059 @@
+pub mod assessor;
+pub mod keychain;
+pub mod prompt;
+
+use crate::agent::keychain::LlmProvider;
+use crate::agent::prompt::{build_system_prompt, ComponentManifest, InteractionEvent};
+use crate::graph::GraphStore;
+use crate::storage::{append_session_log, write_notebook_page, AgentActionLogEntry};
+use anyhow::{anyhow, Result};
+use chrono::Utc;
+use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value as JsonValue};
+use tauri::{AppHandle, Emitter};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChatMessage {
+    pub role: String, // "user" | "assistant"
+    pub content: JsonValue,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolActivity {
+    pub id: String,
+    pub name: String,
+    pub category: String, // "graph" | "component" | "workspace" | "assessor"
+    pub input: JsonValue,
+    pub output: Option<JsonValue>,
+    pub is_error: bool,
+}
+
+fn tool_category(name: &str) -> &'static str {
+    if name.contains("__") {
+        "component"
+    } else if matches!(
+        name,
+        "open_component" | "close_component" | "arrange_layout" | "ask_check_question"
+    ) {
+        "workspace"
+    } else {
+        "graph"
+    }
+}
+
+/// Build the full tool definitions: Relate graph tools + workspace tools + manifest-derived component tools.
+pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue> {
+    let mut tools = vec![
+        json!({
+            "name": "get_subgraph",
+            "description": "Query Relate for nodes, misconceptions, and edges around a concept up to depth 1..3.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "concept_id": { "type": "string", "description": "Concept id in Relate, e.g. 'derivative' or 'gradient-descent'" },
+                    "depth": { "type": "integer", "description": "Traversal depth (1-3, default 2)" }
+                },
+                "required": ["concept_id"]
+            }
+        }),
+        json!({
+            "name": "learning_path",
+            "description": "Traverse PREREQUISITE_OF edges in Relate to find ordered unmastered prerequisites (mastery < 0.6) leading to target_id. Also lights up the path in the Knowledge Graph view.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "target_id": { "type": "string", "description": "Target concept id, e.g. 'gradient-descent'" }
+                },
+                "required": ["target_id"]
+            }
+        }),
+        json!({
+            "name": "find_bridges",
+            "description": "Find mastered concepts (mastery >= 0.7) connected to target_id via APPLIES_TO, RELATED_TO, or PREREQUISITE_OF edges for cross-subject analogies.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "target_id": { "type": "string" }
+                },
+                "required": ["target_id"]
+            }
+        }),
+        json!({
+            "name": "blocking_misconceptions",
+            "description": "Find unresolved Misconception nodes in Relate and all downstream concepts they block. Pass target_id to scope to misconceptions blocking that target, or omit for all.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "target_id": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "update_mastery",
+            "description": "Adjust a concept's mastery (0..1) in Relate inside a transaction and record evidence.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "concept_id": { "type": "string" },
+                    "delta": { "type": "number", "description": "Change in mastery, e.g. +0.25 or -0.1" },
+                    "evidence": { "type": "string", "description": "Brief evidence justifying the update" }
+                },
+                "required": ["concept_id", "delta", "evidence"]
+            }
+        }),
+        json!({
+            "name": "record_misconception",
+            "description": "Create a new unresolved Misconception node linked to concept_id in Relate (appears live in the Knowledge Graph).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "concept_id": { "type": "string" },
+                    "statement": { "type": "string", "description": "Clear statement of the learner's misconception" }
+                },
+                "required": ["concept_id", "statement"]
+            }
+        }),
+        json!({
+            "name": "resolve_misconception",
+            "description": "Mark an existing Misconception node as resolved in Relate after the learner demonstrates understanding.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "misconception_id": { "type": "string" },
+                    "evidence": { "type": "string" }
+                },
+                "required": ["misconception_id", "evidence"]
+            }
+        }),
+        json!({
+            "name": "add_concept",
+            "description": "Add a new Concept node to the Relate knowledge graph.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "subject": { "type": "string", "enum": ["maths", "physics", "ai"] },
+                    "description": { "type": "string" },
+                    "mastery": { "type": "number" },
+                    "importance": { "type": "number" }
+                },
+                "required": ["id", "name", "subject", "description"]
+            }
+        }),
+        json!({
+            "name": "add_edge",
+            "description": "Add a typed relationship between two Concept nodes in Relate.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "from": { "type": "string" },
+                    "edge_type": { "type": "string", "enum": ["PREREQUISITE_OF", "PART_OF", "RELATED_TO", "APPLIES_TO", "CONTRASTS_WITH"] },
+                    "to": { "type": "string" }
+                },
+                "required": ["from", "edge_type", "to"]
+            }
+        }),
+        json!({
+            "name": "log_check",
+            "description": "Log a comprehension check node in Relate linked to the concept (and optionally a revealed misconception).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "concept_id": { "type": "string" },
+                    "prompt": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["mcq", "numeric", "predict"] },
+                    "answer": { "type": "string" },
+                    "correct": { "type": "boolean" },
+                    "misconception_id": { "type": "string" }
+                },
+                "required": ["concept_id", "prompt", "kind", "answer", "correct"]
+            }
+        }),
+        json!({
+            "name": "suggest_next",
+            "description": "Suggest the next best concepts to study based on unresolved misconceptions, prerequisite mastery, importance, and review dates.",
+            "input_schema": {
+                "type": "object",
+                "properties": {}
+            }
+        }),
+        json!({
+            "name": "save_session_summary",
+            "description": "Save a Session node in Relate linked to covered concepts and write a markdown+KaTeX summary page into notebooks/.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string", "description": "Short scholarly title for the session note" },
+                    "summary": { "type": "string", "description": "Concise 1-2 sentence summary stored in Relate" },
+                    "markdown_body": { "type": "string", "description": "Markdown + KaTeX summary written to notebooks/" },
+                    "concept_ids": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["title", "summary", "markdown_body", "concept_ids"]
+            }
+        }),
+        json!({
+            "name": "open_component",
+            "description": "Open an interactive learning component in the workspace (e.g. 'function_plotter' or 'gradient_descent').",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "component_id": { "type": "string" }
+                },
+                "required": ["component_id"]
+            }
+        }),
+        json!({
+            "name": "close_component",
+            "description": "Close an open interactive component in the workspace.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "component_id": { "type": "string" }
+                },
+                "required": ["component_id"]
+            }
+        }),
+        json!({
+            "name": "arrange_layout",
+            "description": "Arrange the workspace layout: 'single' (focus one component), 'split' (side-by-side components), or 'graph' (switch to Knowledge Graph tab).",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "layout": { "type": "string", "enum": ["single", "split", "graph"] }
+                },
+                "required": ["layout"]
+            }
+        }),
+        json!({
+            "name": "ask_check_question",
+            "description": "Render an interactive comprehension check card (MCQ, numeric, or predict-the-outcome) in the tutor panel. The learner's answer is assessed and logged to Relate.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "concept_id": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["mcq", "numeric", "predict"] },
+                    "prompt": { "type": "string" },
+                    "options": { "type": "array", "items": { "type": "string" }, "description": "Choices for mcq or predict" },
+                    "expected_answer": { "type": "string", "description": "Correct choice or numeric value for Assessor verification" },
+                    "misconception_hint": { "type": "string", "description": "Likely misconception statement if the learner answers incorrectly" }
+                },
+                "required": ["concept_id", "kind", "prompt"]
+            }
+        }),
+    ];
+
+    // Dynamically generate `<componentId>__<action>` tools from registered manifests!
+    for m in manifests {
+        for (action_name, action_spec) in &m.actions {
+            let desc = action_spec
+                .get("desc")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Control component");
+            let mut props = serde_json::Map::new();
+            let mut req = Vec::new();
+            if let Some(args_obj) = action_spec.get("args").and_then(|v| v.as_object()) {
+                for (arg_k, arg_t) in args_obj {
+                    let t_str = arg_t.as_str().unwrap_or("string");
+                    let json_type = match t_str {
+                        "number" | "float" | "int" => "number",
+                        "boolean" | "bool" => "boolean",
+                        "array" => "array",
+                        _ => "string",
+                    };
+                    props.insert(arg_k.clone(), json!({ "type": json_type }));
+                    req.push(JsonValue::String(arg_k.clone()));
+                }
+            }
+            tools.push(json!({
+                "name": format!("{}__{}", m.id, action_name),
+                "description": format!("[{}] {}", m.title, desc),
+                "input_schema": {
+                    "type": "object",
+                    "properties": props,
+                    "required": req
+                }
+            }));
+        }
+    }
+
+    tools
+}
+
+/// Convert Anthropic-format tool schemas into Google AI Studio (Gemini) `functionDeclarations`.
+fn build_gemini_function_declarations(tools: &[JsonValue]) -> Vec<JsonValue> {
+    tools
+        .iter()
+        .map(|t| {
+            let name = t.get("name").cloned().unwrap_or(json!(""));
+            let description = t.get("description").cloned().unwrap_or(json!(""));
+            let schema = t.get("input_schema").cloned().unwrap_or(json!({ "type": "object", "properties": {} }));
+            // Gemini prefers omitting `parameters` when properties is empty
+            let has_props = schema
+                .get("properties")
+                .and_then(|p| p.as_object())
+                .map(|m| !m.is_empty())
+                .unwrap_or(false);
+            if has_props {
+                json!({
+                    "name": name,
+                    "description": description,
+                    "parameters": schema
+                })
+            } else {
+                json!({
+                    "name": name,
+                    "description": description
+                })
+            }
+        })
+        .collect()
+}
+
+/// Dispatch a single tool call against Relate or the frontend workspace.
+pub fn execute_tool(
+    app: &AppHandle,
+    store: &GraphStore,
+    session_id: &str,
+    session_started_at: &str,
+    name: &str,
+    input: &JsonValue,
+) -> (JsonValue, bool) {
+    let result: Result<JsonValue> = match name {
+        "get_subgraph" => {
+            let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
+            let depth = input.get("depth").and_then(|v| v.as_u64()).unwrap_or(2) as usize;
+            store.get_subgraph(cid, depth).map(|r| json!(r))
+        }
+        "learning_path" => {
+            let tid = input.get("target_id").and_then(|v| v.as_str()).unwrap_or("");
+            store.learning_path(tid).map(|r| {
+                let _ = app.emit("graph:learning_path", &r);
+                json!(r)
+            })
+        }
+        "find_bridges" => {
+            let tid = input.get("target_id").and_then(|v| v.as_str()).unwrap_or("");
+            store.find_bridges(tid).map(|r| json!(r))
+        }
+        "blocking_misconceptions" => {
+            let tid = input.get("target_id").and_then(|v| v.as_str());
+            store.blocking_misconceptions(tid).map(|r| json!(r))
+        }
+        "update_mastery" => {
+            let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
+            let delta = input.get("delta").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let ev = input.get("evidence").and_then(|v| v.as_str()).unwrap_or("");
+            store.update_mastery(cid, delta, ev).map(|r| {
+                let _ = app.emit(
+                    "graph:updated",
+                    json!({ "reason": "mastery_updated", "concept_id": r.id, "mastery": r.mastery }),
+                );
+                json!(r)
+            })
+        }
+        "record_misconception" => {
+            let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
+            let stmt = input.get("statement").and_then(|v| v.as_str()).unwrap_or("");
+            store.record_misconception(cid, stmt).map(|r| {
+                let _ = app.emit(
+                    "graph:updated",
+                    json!({ "reason": "misconception_recorded", "concept_id": r.concept_id, "misconception_id": r.id }),
+                );
+                json!(r)
+            })
+        }
+        "resolve_misconception" => {
+            let mid = input.get("misconception_id").and_then(|v| v.as_str()).unwrap_or("");
+            let ev = input.get("evidence").and_then(|v| v.as_str()).unwrap_or("");
+            store.resolve_misconception(mid, ev).map(|r| {
+                let _ = app.emit(
+                    "graph:updated",
+                    json!({ "reason": "misconception_resolved", "concept_id": r.concept_id, "misconception_id": r.id }),
+                );
+                json!(r)
+            })
+        }
+        "add_concept" => {
+            let id = input.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let cname = input.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let subj = input.get("subject").and_then(|v| v.as_str()).unwrap_or("maths");
+            let desc = input.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            let mastery = input.get("mastery").and_then(|v| v.as_f64()).unwrap_or(0.1);
+            let imp = input.get("importance").and_then(|v| v.as_f64()).unwrap_or(0.6);
+            store.add_concept(id, cname, subj, desc, mastery, imp).map(|r| {
+                let _ = app.emit(
+                    "graph:updated",
+                    json!({ "reason": "concept_added", "concept_id": r.id }),
+                );
+                json!(r)
+            })
+        }
+        "add_edge" => {
+            let from = input.get("from").and_then(|v| v.as_str()).unwrap_or("");
+            let et = input.get("edge_type").and_then(|v| v.as_str()).unwrap_or("");
+            let to = input.get("to").and_then(|v| v.as_str()).unwrap_or("");
+            store.add_edge(from, et, to).map(|r| {
+                let _ = app.emit(
+                    "graph:updated",
+                    json!({ "reason": "edge_added", "source": r.source, "target": r.target }),
+                );
+                json!(r)
+            })
+        }
+        "log_check" => {
+            let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
+            let pr = input.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
+            let kd = input.get("kind").and_then(|v| v.as_str()).unwrap_or("mcq");
+            let ans = input.get("answer").and_then(|v| v.as_str()).unwrap_or("");
+            let ok = input.get("correct").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mid = input.get("misconception_id").and_then(|v| v.as_str());
+            store.log_check(cid, pr, kd, ans, ok, mid).map(|r| {
+                let _ = app.emit("graph:updated", json!({ "reason": "check_logged", "concept_id": cid }));
+                json!(r)
+            })
+        }
+        "suggest_next" => store.suggest_next().map(|r| json!(r)),
+        "save_session_summary" => {
+            let title = input.get("title").and_then(|v| v.as_str()).unwrap_or("Learning Session");
+            let summary = input.get("summary").and_then(|v| v.as_str()).unwrap_or("");
+            let body = input.get("markdown_body").and_then(|v| v.as_str()).unwrap_or(summary);
+            let concept_ids: Vec<String> = input
+                .get("concept_ids")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            let sess_res = store.save_session_summary(session_id, session_started_at, summary, &concept_ids);
+            let note_res = write_notebook_page(session_id, title, &concept_ids, body);
+            match (sess_res, note_res) {
+                (Ok(sess), Ok(note)) => {
+                    let _ = app.emit("graph:updated", json!({ "reason": "session_saved", "session_id": sess.id }));
+                    let _ = app.emit("notes:updated", &note);
+                    Ok(json!({ "session": sess, "notebook_file": note.filename }))
+                }
+                (Err(e), _) | (_, Err(e)) => Err(e),
+            }
+        }
+        "open_component" => {
+            let cid = input.get("component_id").and_then(|v| v.as_str()).unwrap_or("");
+            let _ = app.emit("agent:workspace_action", json!({ "action": "open", "component_id": cid }));
+            Ok(json!({ "status": "opened", "component_id": cid }))
+        }
+        "close_component" => {
+            let cid = input.get("component_id").and_then(|v| v.as_str()).unwrap_or("");
+            let _ = app.emit("agent:workspace_action", json!({ "action": "close", "component_id": cid }));
+            Ok(json!({ "status": "closed", "component_id": cid }))
+        }
+        "arrange_layout" => {
+            let layout = input.get("layout").and_then(|v| v.as_str()).unwrap_or("single");
+            let _ = app.emit("agent:workspace_action", json!({ "action": "layout", "layout": layout }));
+            Ok(json!({ "status": "arranged", "layout": layout }))
+        }
+        "ask_check_question" => {
+            let card_id = format!("card-{}", &Uuid::new_v4().to_string()[..8]);
+            let mut card = input.clone();
+            if let Some(obj) = card.as_object_mut() {
+                obj.insert("id".to_string(), json!(card_id));
+            }
+            let _ = app.emit("agent:check_question", &card);
+            Ok(json!({ "status": "displayed_to_learner", "card_id": card_id, "note": "Wait for the learner's response before moving on." }))
+        }
+        other if other.contains("__") => {
+            let mut parts = other.splitn(2, "__");
+            let comp_id = parts.next().unwrap_or("");
+            let action = parts.next().unwrap_or("");
+            let _ = app.emit(
+                "agent:component_action",
+                json!({
+                    "component_id": comp_id,
+                    "action": action,
+                    "args": input
+                }),
+            );
+            Ok(json!({ "status": "dispatched", "component_id": comp_id, "action": action, "args": input }))
+        }
+        unknown => Err(anyhow!("Unknown tool '{}'", unknown)),
+    };
+
+    match result {
+        Ok(val) => (val, false),
+        Err(e) => (json!({ "error": e.to_string() }), true),
+    }
+}
+
+/// Dispatch a multi-step streaming agent turn using the active provider (Google AI Studio Gemini OR Anthropic Claude).
+pub async fn run_agent_turn(
+    app: AppHandle,
+    store: GraphStore,
+    session_id: String,
+    session_started_at: String,
+    mut messages: Vec<ChatMessage>,
+    focus_concept: Option<String>,
+    manifests: Vec<ComponentManifest>,
+    active_components: serde_json::Map<String, JsonValue>,
+    recent_events: Vec<InteractionEvent>,
+) -> Result<Vec<ChatMessage>> {
+    let (provider, api_key) = keychain::get_active_api_key().ok_or_else(|| {
+        anyhow!("No API key configured. Add a Google AI Studio (GEMINI_API_KEY) or Anthropic (ANTHROPIC_API_KEY) key in Settings.")
+    })?;
+
+    let model = keychain::active_model_name(provider);
+
+    if messages.len() > 20 {
+        let keep_from = messages.len() - 16;
+        messages = messages.split_off(keep_from);
+    }
+
+    let system_prompt = build_system_prompt(
+        &store,
+        focus_concept.as_deref(),
+        &manifests,
+        &active_components,
+        &recent_events,
+    );
+    let tools = build_tool_definitions(&manifests);
+
+    match provider {
+        LlmProvider::Gemini => {
+            run_gemini_turn(
+                app,
+                store,
+                session_id,
+                session_started_at,
+                api_key,
+                model,
+                system_prompt,
+                tools,
+                messages,
+            )
+            .await
+        }
+        LlmProvider::Anthropic => {
+            run_anthropic_turn(
+                app,
+                store,
+                session_id,
+                session_started_at,
+                api_key,
+                model,
+                system_prompt,
+                tools,
+                messages,
+            )
+            .await
+        }
+    }
+}
+
+/// Convert internal `ChatMessage` history into Gemini `contents`.
+fn to_gemini_contents(messages: &[ChatMessage]) -> Vec<JsonValue> {
+    let mut contents = Vec::new();
+    for m in messages {
+        let role = if m.role == "assistant" { "model" } else { "user" };
+        let mut parts = Vec::new();
+
+        match &m.content {
+            JsonValue::String(s) => {
+                if !s.is_empty() {
+                    parts.push(json!({ "text": s }));
+                }
+            }
+            JsonValue::Array(blocks) => {
+                for b in blocks {
+                    match b.get("type").and_then(|v| v.as_str()).unwrap_or("") {
+                        "text" => {
+                            if let Some(t) = b.get("text").and_then(|v| v.as_str()) {
+                                if !t.is_empty() {
+                                    parts.push(json!({ "text": t }));
+                                }
+                            }
+                        }
+                        "tool_use" => {
+                            let name = b.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                            let args = b.get("input").cloned().unwrap_or_else(|| json!({}));
+                            let mut part = json!({
+                                "functionCall": { "name": name, "args": args }
+                            });
+                            if let Some(sig) = b.get("thought_signature").and_then(|v| v.as_str()) {
+                                part["thoughtSignature"] = json!(sig);
+                            }
+                            parts.push(part);
+                        }
+                        "tool_result" => {
+                            let name = b.get("name").and_then(|v| v.as_str()).unwrap_or("tool");
+                            let content_str = b.get("content").and_then(|v| v.as_str()).unwrap_or("{}");
+                            let parsed: JsonValue = serde_json::from_str(content_str)
+                                .unwrap_or_else(|_| json!({ "result": content_str }));
+                            let resp_obj = if parsed.is_object() {
+                                parsed
+                            } else {
+                                json!({ "result": parsed })
+                            };
+                            parts.push(json!({
+                                "functionResponse": {
+                                    "name": name,
+                                    "response": resp_obj
+                                }
+                            }));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        if !parts.is_empty() {
+            contents.push(json!({ "role": role, "parts": parts }));
+        }
+    }
+    contents
+}
+
+/// Google AI Studio (Gemini API) streaming + function-calling loop.
+async fn run_gemini_turn(
+    app: AppHandle,
+    store: GraphStore,
+    session_id: String,
+    session_started_at: String,
+    api_key: String,
+    model: String,
+    system_prompt: String,
+    tools: Vec<JsonValue>,
+    mut messages: Vec<ChatMessage>,
+) -> Result<Vec<ChatMessage>> {
+    let client = reqwest::Client::new();
+    let fn_decls = build_gemini_function_declarations(&tools);
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse&key={}",
+        model, api_key
+    );
+
+    const MAX_TOOL_ROUNDS: usize = 8;
+    for _round in 0..MAX_TOOL_ROUNDS {
+        let body = json!({
+            "systemInstruction": {
+                "parts": [{ "text": system_prompt }]
+            },
+            "contents": to_gemini_contents(&messages),
+            "tools": [{ "functionDeclarations": fn_decls }],
+            "generationConfig": {
+                "maxOutputTokens": 2048,
+                "temperature": 0.4
+            }
+        });
+
+        let resp = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| anyhow!("Network error calling Google AI Studio: {}", e))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let err_text = resp.text().await.unwrap_or_default();
+            return Err(anyhow!("Google AI Studio error ({}): {}", status, err_text));
+        }
+
+        let mut stream = resp.bytes_stream();
+        let mut sse_buf = String::new();
+        let mut full_text = String::new();
+        let mut tool_calls: Vec<(String, String, JsonValue, Option<String>)> = Vec::new();
+
+        while let Some(chunk_res) = stream.next().await {
+            let chunk = chunk_res.map_err(|e| anyhow!("Gemini stream read error: {}", e))?;
+            sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+
+            // Normalize CRLF -> LF for reliable SSE framing
+            if sse_buf.contains('\r') {
+                sse_buf = sse_buf.replace("\r\n", "\n");
+            }
+
+            while let Some(idx) = sse_buf.find("\n\n") {
+                let raw_event = sse_buf[..idx].to_string();
+                sse_buf = sse_buf[idx + 2..].to_string();
+
+                let data_lines: Vec<&str> = raw_event
+                    .lines()
+                    .filter_map(|l| l.strip_prefix("data:").map(|s| s.trim()))
+                    .collect();
+                if data_lines.is_empty() {
+                    continue;
+                }
+                let data_str = data_lines.join("\n");
+                let Ok(ev) = serde_json::from_str::<JsonValue>(&data_str) else {
+                    continue;
+                };
+
+                if let Some(parts) = ev
+                    .pointer("/candidates/0/content/parts")
+                    .and_then(|v| v.as_array())
+                {
+                    for part in parts {
+                        if let Some(t) = part.get("text").and_then(|v| v.as_str()) {
+                            if !t.is_empty() {
+                                full_text.push_str(t);
+                                let _ = app.emit("agent:delta", json!({ "text": t }));
+                            }
+                        }
+                        if let Some(fc) = part.get("functionCall") {
+                            let name = fc.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                            let args = fc.get("args").cloned().unwrap_or_else(|| json!({}));
+                            let sig = part
+                                .get("thoughtSignature")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let id = format!("call-{}", &Uuid::new_v4().to_string()[..8]);
+                            tool_calls.push((id, name, args, sig));
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut content_blocks = Vec::new();
+        if !full_text.is_empty() {
+            content_blocks.push(json!({ "type": "text", "text": full_text }));
+        }
+        for (id, name, args, sig) in &tool_calls {
+            let mut blk = json!({
+                "type": "tool_use",
+                "id": id,
+                "name": name,
+                "input": args
+            });
+            if let Some(s) = sig {
+                blk["thought_signature"] = json!(s);
+            }
+            content_blocks.push(blk);
+        }
+
+        messages.push(ChatMessage {
+            role: "assistant".to_string(),
+            content: JsonValue::Array(content_blocks),
+        });
+
+        if tool_calls.is_empty() {
+            let _ = app.emit("agent:done", json!({ "stop_reason": "end_turn", "provider": "gemini" }));
+            break;
+        }
+
+        let mut tool_results = Vec::new();
+        for (id, name, input, _) in tool_calls {
+            let category = tool_category(&name);
+            let _ = app.emit(
+                "agent:tool_start",
+                json!({ "id": id, "name": name, "input": input, "category": category }),
+            );
+            let _ = append_session_log(
+                &session_id,
+                AgentActionLogEntry {
+                    timestamp: Utc::now().to_rfc3339(),
+                    agent: "tutor".to_string(),
+                    kind: "tool_call".to_string(),
+                    name: name.clone(),
+                    payload: input.clone(),
+                },
+            );
+
+            let (output, is_error) = execute_tool(
+                &app,
+                &store,
+                &session_id,
+                &session_started_at,
+                &name,
+                &input,
+            );
+
+            let _ = app.emit(
+                "agent:tool_result",
+                json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category }),
+            );
+            let _ = append_session_log(
+                &session_id,
+                AgentActionLogEntry {
+                    timestamp: Utc::now().to_rfc3339(),
+                    agent: "tutor".to_string(),
+                    kind: "tool_result".to_string(),
+                    name: name.clone(),
+                    payload: output.clone(),
+                },
+            );
+
+            tool_results.push(json!({
+                "type": "tool_result",
+                "tool_use_id": id,
+                "name": name,
+                "is_error": is_error,
+                "content": serde_json::to_string(&output).unwrap_or_default()
+            }));
+        }
+
+        messages.push(ChatMessage {
+            role: "user".to_string(),
+            content: JsonValue::Array(tool_results),
+        });
+    }
+
+    Ok(messages)
+}
+
+/// Sanitize history for Anthropic (strip Gemini-only helper fields like `thought_signature` or `name` on `tool_result`).
+fn to_anthropic_messages(messages: &[ChatMessage]) -> Vec<JsonValue> {
+    messages
+        .iter()
+        .map(|m| {
+            let content = match &m.content {
+                JsonValue::Array(blocks) => JsonValue::Array(
+                    blocks
+                        .iter()
+                        .map(|b| match b.get("type").and_then(|v| v.as_str()) {
+                            Some("tool_use") => json!({
+                                "type": "tool_use",
+                                "id": b.get("id").cloned().unwrap_or(json!("")),
+                                "name": b.get("name").cloned().unwrap_or(json!("")),
+                                "input": b.get("input").cloned().unwrap_or(json!({}))
+                            }),
+                            Some("tool_result") => json!({
+                                "type": "tool_result",
+                                "tool_use_id": b.get("tool_use_id").cloned().unwrap_or(json!("")),
+                                "is_error": b.get("is_error").cloned().unwrap_or(json!(false)),
+                                "content": b.get("content").cloned().unwrap_or(json!(""))
+                            }),
+                            _ => b.clone(),
+                        })
+                        .collect(),
+                ),
+                other => other.clone(),
+            };
+            json!({ "role": m.role, "content": content })
+        })
+        .collect()
+}
+
+/// Anthropic Claude Messages API SSE streaming + tool-use loop.
+async fn run_anthropic_turn(
+    app: AppHandle,
+    store: GraphStore,
+    session_id: String,
+    session_started_at: String,
+    api_key: String,
+    model: String,
+    system_prompt: String,
+    tools: Vec<JsonValue>,
+    mut messages: Vec<ChatMessage>,
+) -> Result<Vec<ChatMessage>> {
+    let client = reqwest::Client::new();
+
+    const MAX_TOOL_ROUNDS: usize = 8;
+    for _round in 0..MAX_TOOL_ROUNDS {
+        let body = json!({
+            "model": model,
+            "max_tokens": 2048,
+            "stream": true,
+            "system": system_prompt,
+            "tools": tools,
+            "messages": to_anthropic_messages(&messages),
+        });
+
+        let resp = client
+            .post("https://api.anthropic.com/v1/messages")
+            .header("x-api-key", &api_key)
+            .header("anthropic-version", "2023-06-01")
+            .header("content-type", "application/json")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| anyhow!("Network error calling Claude API: {}", e))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let err_text = resp.text().await.unwrap_or_default();
+            return Err(anyhow!("Claude API error ({}): {}", status, err_text));
+        }
+
+        let mut stream = resp.bytes_stream();
+        let mut sse_buf = String::new();
+        let mut content_blocks: Vec<JsonValue> = Vec::new();
+        let mut current_text = String::new();
+        let mut current_tool: Option<(String, String, String)> = None;
+        let mut stop_reason = String::new();
+
+        while let Some(chunk_res) = stream.next().await {
+            let chunk = chunk_res.map_err(|e| anyhow!("Stream read error: {}", e))?;
+            sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+
+            while let Some(idx) = sse_buf.find("\n\n") {
+                let raw_event = sse_buf[..idx].to_string();
+                sse_buf = sse_buf[idx + 2..].to_string();
+
+                let mut data_line = None;
+                for line in raw_event.lines() {
+                    if let Some(rest) = line.strip_prefix("data: ") {
+                        data_line = Some(rest.trim());
+                    }
+                }
+                let Some(data_str) = data_line else { continue };
+                if data_str == "[DONE]" {
+                    continue;
+                }
+                let Ok(ev) = serde_json::from_str::<JsonValue>(data_str) else {
+                    continue;
+                };
+
+                match ev.get("type").and_then(|v| v.as_str()).unwrap_or("") {
+                    "content_block_start" => {
+                        if let Some(cb) = ev.get("content_block") {
+                            match cb.get("type").and_then(|v| v.as_str()) {
+                                Some("text") => current_text.clear(),
+                                Some("tool_use") => {
+                                    let id = cb.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                    let name = cb.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                    current_tool = Some((id, name, String::new()));
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    "content_block_delta" => {
+                        if let Some(delta) = ev.get("delta") {
+                            match delta.get("type").and_then(|v| v.as_str()) {
+                                Some("text_delta") => {
+                                    if let Some(t) = delta.get("text").and_then(|v| v.as_str()) {
+                                        current_text.push_str(t);
+                                        let _ = app.emit("agent:delta", json!({ "text": t }));
+                                    }
+                                }
+                                Some("input_json_delta") => {
+                                    if let Some(partial) = delta.get("partial_json").and_then(|v| v.as_str()) {
+                                        if let Some((_, _, ref mut buf)) = current_tool {
+                                            buf.push_str(partial);
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    "content_block_stop" => {
+                        if let Some((id, name, json_buf)) = current_tool.take() {
+                            let parsed_input: JsonValue = if json_buf.trim().is_empty() {
+                                json!({})
+                            } else {
+                                serde_json::from_str(&json_buf).unwrap_or_else(|_| json!({}))
+                            };
+                            content_blocks.push(json!({
+                                "type": "tool_use",
+                                "id": id,
+                                "name": name,
+                                "input": parsed_input
+                            }));
+                        } else if !current_text.is_empty() {
+                            content_blocks.push(json!({
+                                "type": "text",
+                                "text": current_text.clone()
+                            }));
+                            current_text.clear();
+                        }
+                    }
+                    "message_delta" => {
+                        if let Some(sr) = ev
+                            .get("delta")
+                            .and_then(|d| d.get("stop_reason"))
+                            .and_then(|v| v.as_str())
+                        {
+                            stop_reason = sr.to_string();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        messages.push(ChatMessage {
+            role: "assistant".to_string(),
+            content: JsonValue::Array(content_blocks.clone()),
+        });
+
+        let tool_uses: Vec<&JsonValue> = content_blocks
+            .iter()
+            .filter(|b| b.get("type").and_then(|v| v.as_str()) == Some("tool_use"))
+            .collect();
+
+        if tool_uses.is_empty() || stop_reason != "tool_use" {
+            let _ = app.emit("agent:done", json!({ "stop_reason": stop_reason, "provider": "anthropic" }));
+            break;
+        }
+
+        let mut tool_results = Vec::new();
+        for tu in tool_uses {
+            let id = tu.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let name = tu.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let input = tu.get("input").cloned().unwrap_or_else(|| json!({}));
+            let category = tool_category(&name);
+
+            let _ = app.emit(
+                "agent:tool_start",
+                json!({ "id": id, "name": name, "input": input, "category": category }),
+            );
+            let _ = append_session_log(
+                &session_id,
+                AgentActionLogEntry {
+                    timestamp: Utc::now().to_rfc3339(),
+                    agent: "tutor".to_string(),
+                    kind: "tool_call".to_string(),
+                    name: name.clone(),
+                    payload: input.clone(),
+                },
+            );
+
+            let (output, is_error) = execute_tool(
+                &app,
+                &store,
+                &session_id,
+                &session_started_at,
+                &name,
+                &input,
+            );
+
+            let _ = app.emit(
+                "agent:tool_result",
+                json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category }),
+            );
+            let _ = append_session_log(
+                &session_id,
+                AgentActionLogEntry {
+                    timestamp: Utc::now().to_rfc3339(),
+                    agent: "tutor".to_string(),
+                    kind: "tool_result".to_string(),
+                    name: name.clone(),
+                    payload: output.clone(),
+                },
+            );
+
+            tool_results.push(json!({
+                "type": "tool_result",
+                "tool_use_id": id,
+                "name": name,
+                "is_error": is_error,
+                "content": serde_json::to_string(&output).unwrap_or_default()
+            }));
+        }
+
+        messages.push(ChatMessage {
+            role: "user".to_string(),
+            content: JsonValue::Array(tool_results),
+        });
+    }
+
+    Ok(messages)
+}
