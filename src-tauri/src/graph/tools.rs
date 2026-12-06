@@ -392,6 +392,7 @@ impl GraphStore {
         misconception_hint: Option<&str>,
         mastery_delta: f64,
         evidence: &str,
+        reflection: &CheckReflection,
     ) -> Result<AssessedCheck> {
         self.with_transaction(|conn| {
             let misconception = match (correct, misconception_hint.map(str::trim)) {
@@ -409,6 +410,23 @@ impl GraphStore {
                 correct,
                 misconception.as_ref().map(|m| m.id.as_str()),
             )?;
+            if reflection.confidence.is_some() || reflection.reasoning.is_some() {
+                let mut p = BTreeMap::new();
+                p.insert("id".to_string(), v_str(check.id.as_str()));
+                p.insert(
+                    "confidence".to_string(),
+                    reflection.confidence.map(Value::Float).unwrap_or(Value::Null),
+                );
+                p.insert(
+                    "reasoning".to_string(),
+                    reflection.reasoning.as_deref().map(v_str).unwrap_or(Value::Null),
+                );
+                conn.query_with_params(
+                    "MATCH (k:Check {id: $id}) SET k.confidence = $confidence, k.reasoning = $reasoning",
+                    p,
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+            }
             let concept = if correct.is_some() {
                 tx_update_mastery(conn, concept_id, mastery_delta, evidence)?
             } else {

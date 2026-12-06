@@ -1,75 +1,146 @@
-:root {
-  /* Light Theme — Calm Scholarly Paper */
-  --bg-app: #f4f2ec;
-  --bg-surface: #fcfbf8;
-  --bg-elevated: #ffffff;
-  --bg-subtle: #ece9e0;
-  --border-subtle: rgba(34, 38, 48, 0.1);
-  --border-strong: rgba(34, 38, 48, 0.2);
+/*
+ * Lumen design tokens.
+ *
+ * The idea: understanding is light. Every concept glows at a colour temperature
+ * set by its mastery, on the blackbody (incandescence) scale a physicist would
+ * recognise: an unlit concept is a dull ember, a mastered one burns warm white.
+ * Gaps are not "errors" in red; they are shadow, drawn in a cool violet, the
+ * colour of an absorption line in a spectrum.
+ *
+ * So the palette has exactly two families:
+ *   light  — the blackbody ramp (--k*), used for mastery, progress, focus, "correct"
+ *   shadow — violet (--shadow*), used for misconceptions, blocked paths, "wrong"
+ * and quiet indigo/paper neutrals for everything else.
+ *
+ * Type: STIX Two Text for anything you read (it was drawn to sit beside
+ * mathematics, so KaTeX and prose share one voice); Atkinson Hyperlegible Next
+ * for the interface (designed for legibility, fitting a learning tool).
+ */
 
-  --text-primary: #1d222b;
-  --text-secondary: #4a5160;
-  --text-muted: #767d8c;
+:root,
+[data-theme="night"] {
+  color-scheme: dark;
 
-  --accent-primary: #2d5be3;
-  --accent-primary-soft: rgba(45, 91, 227, 0.11);
-  --accent-warm: #c97a16;
-  --accent-warm-soft: rgba(201, 122, 22, 0.12);
-  --accent-teal: #0f8a7c;
-  --accent-teal-soft: rgba(15, 138, 124, 0.12);
-  --accent-danger: #c6363c;
-  --accent-danger-soft: rgba(198, 54, 60, 0.11);
+  /* Neutrals: a Prussian night sky, not a black. */
+  --bg: #121a30;
+  --surface: #18213a;
+  --surface-raised: #202a47;
+  --line: rgba(190, 202, 240, 0.13);
+  --line-strong: rgba(190, 202, 240, 0.26);
+  --text: #ede8df; /* paper under warm light */
+  --text-soft: #b8bccb;
+  --text-faint: #848aa5;
 
-  --canvas-bg: #faf8f4;
-  --canvas-grid: rgba(45, 50, 62, 0.08);
-  --canvas-axis: rgba(45, 50, 62, 0.42);
+  /* Blackbody ramp (approximate sRGB of incandescence, 1000K → 6500K). */
+  --k1000: #8a2b17;
+  --k1800: #d2552a;
+  --k2500: #f08c3c;
+  --k3500: #ffbf7a;
+  --k5000: #ffe6c7;
+  --k6500: #fff6ec;
 
-  --shadow-sm: 0 1px 2px rgba(20, 24, 32, 0.05);
-  --shadow-md: 0 6px 20px rgba(20, 24, 32, 0.08);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* Shadow: absorption violet. */
+  --shadow: #8e7df7;
+  --shadow-soft: rgba(142, 125, 247, 0.16);
+  --shadow-text: #c3baff;
 
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Roles. */
+  --accent: var(--k3500);
+  --accent-ink: #2a1a08; /* text on an accent fill */
+  --accent-soft: rgba(255, 191, 122, 0.14);
+  --focus: var(--k3500);
 
-  --motion-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-med: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Instruments (lab canvases) share the sky. */
+  --canvas-bg: #141d35;
+  --canvas-grid: rgba(190, 202, 240, 0.07);
+  --canvas-axis: rgba(190, 202, 240, 0.34);
+  --canvas-curve: #9fb4ff;
+  --canvas-tangent: var(--k2500);
+  --canvas-height: #6fd3c1;
 }
 
-[data-theme="dark"] {
-  --bg-app: #11141b;
-  --bg-surface: #171b24;
-  --bg-elevated: #1e2330;
-  --bg-subtle: #242a38;
-  --border-subtle: rgba(235, 240, 250, 0.09);
-  --border-strong: rgba(235, 240, 250, 0.18);
+[data-theme="day"] {
+  color-scheme: light;
 
-  --text-primary: #eceef4;
-  --text-secondary: #b2b8c7;
-  --text-muted: #7c8497;
+  /* Daylight: cool white, indigo ink. */
+  --bg: #eceff6;
+  --surface: #f7f8fc;
+  --surface-raised: #ffffff;
+  --line: rgba(24, 32, 58, 0.11);
+  --line-strong: rgba(24, 32, 58, 0.22);
+  --text: #18203a;
+  --text-soft: #4a5170;
+  --text-faint: #767c97;
 
-  --accent-primary: #6390ff;
-  --accent-primary-soft: rgba(99, 144, 255, 0.16);
-  --accent-warm: #e6a145;
-  --accent-warm-soft: rgba(230, 161, 69, 0.16);
-  --accent-teal: #2dc4b0;
-  --accent-teal-soft: rgba(45, 196, 176, 0.15);
-  --accent-danger: #ef646b;
-  --accent-danger-soft: rgba(239, 100, 107, 0.15);
+  /* In daylight nothing glows, so the ramp is deepened to read as pigment. */
+  --k1000: #7c2614;
+  --k1800: #b3441d;
+  --k2500: #c96a18;
+  --k3500: #b9821f;
+  --k5000: #c9a35a;
+  --k6500: #d9bd80;
 
-  --canvas-bg: #141821;
-  --canvas-grid: rgba(220, 228, 245, 0.07);
-  --canvas-axis: rgba(220, 228, 245, 0.36);
+  --shadow: #5d4bd6;
+  --shadow-soft: rgba(93, 75, 214, 0.1);
+  --shadow-text: #4a39b8;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --accent: #c25f14;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(194, 95, 20, 0.1);
+  --focus: #c25f14;
+
+  --canvas-bg: #fbfbfe;
+  --canvas-grid: rgba(24, 32, 58, 0.07);
+  --canvas-axis: rgba(24, 32, 58, 0.4);
+  --canvas-curve: #3653c9;
+  --canvas-tangent: #c25f14;
+  --canvas-height: #138a78;
+}
+
+:root {
+  /* Type families. */
+  --font-text: "STIX Two Text Variable", "STIX Two Text", Cambria, Georgia, serif;
+  --font-ui: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-code: "Cascadia Code", Consolas, ui-monospace, monospace;
+
+  /* Type scale: a 1.25 (major third) ladder from a 15px interface size;
+     prose reads one step larger. */
+  --fs-xs: 12px;
+  --fs-sm: 13.5px;
+  --fs-ui: 15px;
+  --fs-prose: 18px;
+  --fs-h3: 22px;
+  --fs-h2: 28px;
+  --fs-h1: 44px;
+  --fs-display: 60px;
+
+  /* Spacing: 4px base. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  /* Radii carry hierarchy: controls are tight, panels softer, the composer round. */
+  --r-control: 6px;
+  --r-panel: 10px;
+  --r-pill: 999px;
+
+  --measure: 68ch;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 140ms var(--ease);
+  --t-med: 240ms var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

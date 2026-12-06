@@ -5,51 +5,59 @@ import { RichMarkdown } from "../lib/markdown";
 interface NotesViewProps {
   notes: NotebookPage[];
   onRefresh: () => void;
+  desktop: boolean;
 }
 
-export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh }) => {
+/** Saved session pages: a shelf on the left, the page on the right. */
+export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, desktop }) => {
   const [selected, setSelected] = useState<string>(notes[0]?.filename ?? "");
   const active = notes.find((n) => n.filename === selected) ?? notes[0] ?? null;
 
   return (
-    <div className="notes-view">
-      <div className="notes-list">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-          <h4 style={{ margin: 0, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)" }}>
-            Session Notes ({notes.length})
-          </h4>
-          <button type="button" className="btn-ghost-sm" onClick={onRefresh}>
-            Refresh
-          </button>
+    <div className="notes">
+      <nav className="notes-shelf" aria-label="Saved lessons">
+        <div className="notes-shelf-head">
+          <h1>Notes</h1>
+          {desktop && (
+            <button type="button" className="btn btn-quiet" onClick={onRefresh}>
+              Refresh
+            </button>
+          )}
         </div>
-
-        {notes.map((n) => (
-          <button
-            key={n.filename}
-            type="button"
-            className={`sidebar-item ${active?.filename === n.filename ? "active" : ""}`}
-            style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}
-            onClick={() => setSelected(n.filename)}
-          >
-            <span style={{ fontWeight: 500 }}>{n.title}</span>
-            <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>
-              {n.filename}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <div className="note-preview">
-        {active ? (
-          <div style={{ maxWidth: 740, margin: "0 auto" }}>
-            <RichMarkdown content={active.content} />
-          </div>
-        ) : (
-          <p style={{ color: "var(--text-muted)" }}>
-            No session summaries yet. Ask Lumen to &ldquo;Summarize this session&rdquo; when finishing a lesson.
+        {notes.length === 0 && (
+          <p className="rail-note">
+            When a lesson ends, Lumen writes it up here as a page you can come back to. Ask it to
+            summarize the session when you're done.
           </p>
         )}
-      </div>
+        <ul>
+          {notes.map((n) => (
+            <li key={n.filename}>
+              <button
+                type="button"
+                className={`note-link ${active?.filename === n.filename ? "is-on" : ""}`}
+                aria-current={active?.filename === n.filename ? "page" : undefined}
+                onClick={() => setSelected(n.filename)}
+              >
+                <span className="note-link-title">{n.title}</span>
+                {n.updated_at && (
+                  <time className="note-link-date" dateTime={n.updated_at}>
+                    {new Date(n.updated_at).toLocaleDateString([], { day: "numeric", month: "long" })}
+                  </time>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <article className="note-page">
+        {active ? (
+          <RichMarkdown content={active.content} className="prose" />
+        ) : (
+          <p className="note-empty">Nothing saved yet.</p>
+        )}
+      </article>
     </div>
   );
 };

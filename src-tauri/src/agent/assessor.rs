@@ -1,3 +1,4 @@
+use crate::graph::types::CheckReflection;
 use crate::graph::GraphStore;
 use crate::storage::{append_session_log, AgentActionLogEntry};
 use chrono::Utc;
@@ -14,6 +15,15 @@ pub struct CheckSubmission {
     pub expected_answer: Option<String>,
     pub answer_given: String,
     pub misconception_hint: Option<String>,
+    /// How sure the learner was, 0..1.
+    #[serde(default)]
+    pub confidence: Option<f64>,
+    /// The learner's own reasoning, in their words.
+    #[serde(default)]
+    pub reasoning: Option<String>,
+    /// The learner chose "I'm not sure yet" instead of answering.
+    #[serde(default)]
+    pub unsure: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,6 +42,25 @@ pub struct AssessorOutcome {
 
 const CORRECT_DELTA: f64 = 0.18;
 const INCORRECT_DELTA: f64 = -0.05;
+const UNSURE_DELTA: f64 = -0.02;
+
+/// Mastery change, calibrated by how sure the learner said they were: a lucky
+/// guess earns less than a confident right answer, and a confident wrong answer
+/// costs more than a hesitant one, because it signals a firmly held misconception.
+/// Without a confidence reading the base deltas apply.
+fn mastery_delta(correct: Option<bool>, unsure: bool, confidence: Option<f64>) -> f64 {
+    if unsure {
+        return UNSURE_DELTA;
+    }
+    let c = confidence.map(|c| c.clamp(0.0, 1.0));
+    match (correct, c) {
+        (Some(true), Some(c)) => CORRECT_DELTA * (0.45 + 0.55 * c),
+        (Some(true), None) => CORRECT_DELTA,
+        (Some(false), Some(c)) => INCORRECT_DELTA * (0.6 + 1.4 * c),
+        (Some(false), None) => INCORRECT_DELTA,
+        (None, _) => 0.0,
+    }
+}
 
 /// **Assessor**: grades a check answer on the backend (the UI's opinion of
 /// correctness is not trusted) and writes the Misconception, Check and mastery
@@ -57,19 +86,22 @@ pub fn assess_submission(
 
 /// Grade and write to the graph, without touching the session log on disk.
 fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorOutcome> {
-    let correct = grade_answer(
-        &sub.kind,
-        &sub.options,
-        sub.expected_answer.as_deref(),
-        &sub.answer_given,
-    );
-
-    let delta = match correct {
-        Some(true) => CORRECT_DELTA,
-        Some(false) => INCORRECT_DELTA,
-        None => 0.0,
+    // "I'm not sure yet" is an honest answer, not a wrong one: it is logged as
+    // incorrect but never recorded as a misconception.
+    let correct = if sub.unsure {
+        Some(false)
+    } else {
+        grade_answer(
+            &sub.kind,
+            &sub.options,
+            sub.expected_answer.as_deref(),
+            &sub.answer_given,
+        )
     };
+
+    let delta = mastery_delta(correct, sub.unsure, sub.confidence);
     let evidence = match correct {
+        _ if sub.unsure => format!("Learner was not sure yet on a {} check", sub.kind),
         Some(true) => format!("Assessor verified correct {} check: {}", sub.kind, sub.answer_given),
         Some(false) => format!("Assessor logged incorrect {} check: {}", sub.kind, sub.answer_given),
         None => format!("Assessor logged ungraded {} check: {}", sub.kind, sub.answer_given),
@@ -81,9 +113,18 @@ fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorO
         &sub.kind,
         &sub.answer_given,
         correct,
-        sub.misconception_hint.as_deref(),
+        if sub.unsure { None } else { sub.misconception_hint.as_deref() },
         delta,
         &evidence,
+        &CheckReflection {
+            confidence: sub.confidence.map(|c| c.clamp(0.0, 1.0)),
+            reasoning: sub
+                .reasoning
+                .as_deref()
+                .map(str::trim)
+                .filter(|r| !r.is_empty())
+                .map(str::to_string),
+        },
     )?;
 
     let outcome = AssessorOutcome {
@@ -220,6 +261,44 @@ mod tests {
     }
 
     #[test]
+    fn confidence_calibrates_mastery_change() {
+        let sure_right = mastery_delta(Some(true), false, Some(1.0));
+        let guess_right = mastery_delta(Some(true), false, Some(0.0));
+        let sure_wrong = mastery_delta(Some(false), false, Some(1.0));
+        let unsure_wrong = mastery_delta(Some(false), false, Some(0.0));
+        assert!(sure_right > guess_right && guess_right > 0.0);
+        assert!(sure_wrong < unsure_wrong && unsure_wrong < 0.0);
+        assert_eq!(mastery_delta(Some(true), true, Some(1.0)), UNSURE_DELTA);
+        assert_eq!(mastery_delta(None, false, Some(1.0)), 0.0);
+    }
+
+    #[test]
+    fn unsure_never_records_a_misconception() {
+        let store = GraphStore::open_memory().unwrap();
+        store.add_concept("slope", "Slope", "maths", "", 0.5, 0.8).unwrap();
+        let sub = CheckSubmission {
+            concept_id: "slope".into(),
+            prompt: "Rise over run?".into(),
+            kind: "mcq".into(),
+            options: opts(&["yes", "no"]),
+            expected_answer: Some("yes".into()),
+            answer_given: "I'm not sure yet".into(),
+            misconception_hint: Some("thinks slope is run over rise".into()),
+            confidence: Some(0.1),
+            reasoning: Some("  never seen this  ".into()),
+            unsure: true,
+        };
+        let out = assess(&store, &sub).unwrap();
+        assert!(out.graded && !out.correct);
+        assert!(out.misconception_recorded.is_none());
+        assert!((out.new_mastery - (0.5 + UNSURE_DELTA)).abs() < 1e-9);
+        let r = store
+            .query("MATCH (k:Check) RETURN k.confidence, k.reasoning")
+            .unwrap();
+        assert_eq!(format!("{:?}", r.rows[0][1]), format!("{:?}", crate::graph::v_str("never seen this")));
+    }
+
+    #[test]
     fn assessor_writes_atomically() {
         let store = GraphStore::open_memory().unwrap();
         store
@@ -234,6 +313,9 @@ mod tests {
             expected_answer: Some("slope".into()),
             answer_given: "height".into(),
             misconception_hint: Some("Confuses f(x0) with f'(x0)".into()),
+            confidence: None,
+            reasoning: None,
+            unsure: false,
         };
         let out = assess(&store, &wrong).unwrap();
         assert!(out.graded && !out.correct);

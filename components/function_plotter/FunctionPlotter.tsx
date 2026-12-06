@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useThemeVersion } from "../themeVersion";
 import type { ComponentProps } from "../types";
 
 const PRESETS = [
@@ -40,6 +41,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
   onStateChange,
   onEmitEvent,
 }) => {
+  const themeVersion = useThemeVersion();
   const [expr, setExpr] = useState<string>("x^2");
   const [exprInput, setExprInput] = useState<string>("x^2");
   const [x0, setX0] = useState<number>(1.0);
@@ -163,10 +165,10 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
     const bg = styles.getPropertyValue("--canvas-bg").trim() || "#faf8f5";
     const gridColor = styles.getPropertyValue("--canvas-grid").trim() || "rgba(120,115,105,0.14)";
     const axisColor = styles.getPropertyValue("--canvas-axis").trim() || "rgba(120,115,105,0.45)";
-    const textMuted = styles.getPropertyValue("--text-muted").trim() || "#6b655c";
-    const curveColor = styles.getPropertyValue("--accent-primary").trim() || "#2563eb";
-    const tangentColor = styles.getPropertyValue("--accent-warm").trim() || "#d97706";
-    const heightColor = styles.getPropertyValue("--accent-teal").trim() || "#0d9488";
+    const textMuted = styles.getPropertyValue("--text-faint").trim() || "#6b655c";
+    const curveColor = styles.getPropertyValue("--canvas-curve").trim() || "#2563eb";
+    const tangentColor = styles.getPropertyValue("--canvas-tangent").trim() || "#d97706";
+    const heightColor = styles.getPropertyValue("--canvas-height").trim() || "#0d9488";
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
@@ -320,7 +322,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
       ctx.textAlign = "left";
       ctx.fillText(annotation.text, bx + padX, by + 17);
     }
-  }, [expr, fn, x0, y0, slope, showTangent, highlight, annotation]);
+  }, [expr, fn, x0, y0, slope, showTangent, highlight, annotation, themeVersion]);
 
   const handlePointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;

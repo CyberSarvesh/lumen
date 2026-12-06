@@ -1,0 +1,98 @@
+import React from "react";
+import { registeredComponents } from "@components/index";
+import type { LearningPathResponse } from "../types/lumen";
+import { masteryColor } from "../lib/light";
+
+interface PathRailProps {
+  path: LearningPathResponse | null;
+  focusId: string | null;
+  instrumentAnchors: Record<string, string>;
+  onOpenInstrument: (componentId: string) => void;
+  onTeach: (name: string) => void;
+  canTeach: boolean;
+}
+
+const READY = 0.6; // the same threshold the graph uses for "unmastered"
+
+/**
+ * The route to the current goal, foundations first. The light runs down the
+ * line as far as you understand it; the first dim idea is where to work next.
+ */
+export const PathRail: React.FC<PathRailProps> = ({
+  path,
+  focusId,
+  instrumentAnchors,
+  onOpenInstrument,
+  onTeach,
+  canTeach,
+}) => {
+  const steps = path
+    ? [...path.steps].sort((a, b) => b.distance - a.distance || a.mastery - b.mastery)
+    : [];
+  const next = steps.find((s) => s.mastery < READY);
+
+  return (
+    <aside className="rail-right" aria-label="Path and instruments">
+      <section>
+        <h2 className="rail-title">
+          {path ? <>The way to {path.target_name}</> : "No path yet"}
+        </h2>
+        {!path && (
+          <p className="rail-note">
+            Pick a goal on your map, or ask for one, and the ideas it rests on will line up here.
+          </p>
+        )}
+        {path && (
+          <ol className="path">
+            {steps.map((s) => (
+              <li
+                key={s.id}
+                className={`path-step ${s.mastery >= READY ? "is-lit" : ""} ${
+                  s.id === next?.id ? "is-next" : ""
+                }`}
+              >
+                <span className="path-dot" style={{ background: masteryColor(s.mastery), color: masteryColor(s.mastery) }} />
+                <span className="path-name">{s.name}</span>
+                <span className="path-pct">{Math.round(s.mastery * 100)}%</span>
+                {s.unresolved_misconceptions.length > 0 && (
+                  <span className="path-shadow">{s.unresolved_misconceptions.length > 1 ? `${s.unresolved_misconceptions.length} misconceptions` : "a misconception"} in the way</span>
+                )}
+                {s.id === next?.id && canTeach && (
+                  <button type="button" className="link-btn" onClick={() => onTeach(s.name)}>
+                    Work on this next
+                  </button>
+                )}
+              </li>
+            ))}
+            <li className={`path-step path-goal ${path.target_id === focusId ? "is-focus" : ""}`}>
+              <span className="path-dot" style={{ background: masteryColor(path.target_mastery), color: masteryColor(path.target_mastery) }} />
+              <span className="path-name">{path.target_name}</span>
+              <span className="path-pct">{Math.round(path.target_mastery * 100)}%</span>
+            </li>
+          </ol>
+        )}
+      </section>
+
+      <section>
+        <h2 className="rail-title">Instruments</h2>
+        <ul className="instruments">
+          {registeredComponents.map(({ manifest }) => {
+            const open = manifest.id in instrumentAnchors;
+            return (
+              <li key={manifest.id}>
+                <button
+                  type="button"
+                  className="instrument-link"
+                  onClick={() => onOpenInstrument(manifest.id)}
+                >
+                  <span className="instrument-name">{manifest.title}</span>
+                  <span className="instrument-state">{open ? "In the lesson" : "Add to the lesson"}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </aside>
+  );
+};

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allManifests } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import { api, isTauriRuntime, onTauriEvent } from "./lib/tauri";
@@ -9,28 +9,37 @@ import type {
   FullGraphResponse,
   LearningPathResponse,
   NotebookPage,
+  StartupRecall,
   TutorTurn,
 } from "./types/lumen";
-import { TopBar, type MainTab } from "./components/TopBar";
-import { Sidebar } from "./components/Sidebar";
-import { Workspace } from "./components/Workspace";
-import { GraphView } from "./components/GraphView";
+import { Rail, type View } from "./components/Rail";
+import { MapView } from "./components/MapView";
+import { LessonView } from "./components/LessonView";
 import { NotesView } from "./components/NotesView";
-import { TutorPanel } from "./components/TutorPanel";
 import { ApiKeyModal } from "./components/ApiKeyModal";
+import type { CheckAnswer } from "./components/CheckCard";
+import { demoLesson } from "./lib/demoLesson";
+
+type Theme = "night" | "day";
+const THEME_KEY = "lumen.theme";
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<MainTab>("lesson");
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-  );
+  const desktop = isTauriRuntime();
+  const [view, setView] = useState<View>("map");
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "night" || saved === "day") return saved;
+    return window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+  });
   const [graph, setGraph] = useState<FullGraphResponse | null>(null);
-  const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
-  const [learningPath, setLearningPath] = useState<LearningPathResponse | null>(null);
-  const [lastUpdatedConceptId, setLastUpdatedConceptId] = useState<string | null>(null);
+  const [recall, setRecall] = useState<StartupRecall | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [path, setPath] = useState<LearningPathResponse | null>(null);
+  const [mapPath, setMapPath] = useState(false); // draw the path on the map only when asked
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
   const [notes, setNotes] = useState<NotebookPage[]>([]);
-  const [openComponents, setOpenComponents] = useState<string[]>(["function_plotter"]);
-  const [layout, setLayout] = useState<"single" | "split">("single");
+  const [anchors, setAnchors] = useState<Record<string, string>>({});
   const [pendingAction, setPendingAction] = useState<PendingComponentAction | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -43,169 +52,115 @@ export const App: React.FC = () => {
     anthropic: { configured: false, source: "none" },
   });
   const [showSettings, setShowSettings] = useState(false);
-  const focusConceptRef = useRef<string | null>("gradient-descent");
+  const focusRef = useRef<string | null>(null);
+  const turnsRef = useRef<TutorTurn[]>([]);
+  turnsRef.current = turns;
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
-  const refreshGraph = useCallback(async (subj?: string | null) => {
-    if (!isTauriRuntime()) return;
+  useEffect(() => {
+    focusRef.current = focusId;
+  }, [focusId]);
+
+  const refreshGraph = useCallback(async () => {
     try {
-      const data = await api.getFullGraph(subj ?? null);
-      setGraph(data);
+      const [g, r] = await Promise.all([api.getFullGraph(null), api.getStartupRecall()]);
+      setGraph(g);
+      setRecall(r);
     } catch (err) {
-      console.error("Failed to load Relate graph:", err);
+      setLoadError(String(err));
     }
   }, []);
 
   const refreshNotes = useCallback(async () => {
-    if (!isTauriRuntime()) return;
     try {
-      const pages = await api.listNotes();
-      setNotes(pages);
+      setNotes(await api.listNotes());
     } catch (err) {
       console.error("Failed to load notes:", err);
     }
-  }, []);
+  }, [desktop]);
 
-  // Startup initialization: register manifests, load Relate graph, recall last session & misconceptions
+  // Startup: read the learner's graph (from Relate, or the demo snapshot in a browser).
   useEffect(() => {
-    if (!isTauriRuntime()) return;
-
     (async () => {
+      await refreshGraph();
+      if (!desktop) {
+        refreshNotes();
+        // Browser preview: show a sample lesson so the design can be judged with content.
+        const lesson = demoLesson();
+        setTurns(lesson.turns);
+        setAnchors(lesson.anchors);
+        setFocusId(lesson.focusId);
+        api.getLearningPath(lesson.pathTargetId).then(setPath).catch(() => {});
+        return;
+      }
       try {
         await api.registerComponents(allManifests);
-        const [full, pages, keyStat, recall] = await Promise.all([
-          api.getFullGraph(null),
-          api.listNotes(),
-          api.getApiKeyStatus(),
-          api.getStartupRecall(),
-        ]);
-        setGraph(full);
+        const [pages, keyStat] = await Promise.all([api.listNotes(), api.getApiKeyStatus()]);
         setNotes(pages);
         setApiKeyStatus(keyStat);
-        if (!keyStat.configured) {
-          setShowSettings(true);
-        }
-
-        // Memory across sessions: greet learner with unresolved misconceptions from Relate!
-        const miscLines = recall.unresolved_misconceptions
-          .map(
-            (m) =>
-              `- **${m.root_concept_name}** (\`${m.root_concept_id}\`): *"${m.statement}"*` +
-              (m.blocked_concepts.length > 0
-                ? ` — currently blocking ${m.blocked_concepts.slice(0, 4).join(", ")}${
-                    m.blocked_concepts.length > 4 ? ` +${m.blocked_concepts.length - 4} more` : ""
-                  }`
-                : "")
-          )
-          .join("\n");
-
-        const greeting = [
-          "Welcome back to **Lumen**. I just read your learner knowledge graph from Relate.",
-          recall.last_session
-            ? `**Last session (${recall.last_session.id}):** ${recall.last_session.summary}`
-            : "",
-          miscLines
-            ? `**Open misconceptions on your graph:**\n${miscLines}`
-            : "All prior misconceptions are resolved!",
-          "Ask me to teach any concept (for example, *\"Teach me gradient descent\"*), or pick a node in the **Graph** tab.",
-        ]
-          .filter(Boolean)
-          .join("\n\n");
-
-        setTurns([
-          {
-            id: "welcome-recall",
-            role: "assistant",
-            text: greeting,
-            tools: [],
-            timestamp: new Date().toISOString(),
-          },
-        ]);
+        if (!keyStat.configured) setShowSettings(true);
       } catch (err) {
-        console.error("Startup init failed:", err);
+        console.error("Startup failed:", err);
       }
     })();
+  }, [desktop, refreshGraph, refreshNotes]);
+
+  /** Put an instrument into the lesson at the latest tutor turn (or a new block). */
+  const anchorInstrument = useCallback((componentId: string) => {
+    setAnchors((prev) => {
+      if (prev[componentId]) {
+        requestAnimationFrame(() =>
+          document
+            .getElementById(`instrument-${componentId}`)
+            ?.scrollIntoView({ behavior: "smooth", block: "center" })
+        );
+        return prev;
+      }
+      const last = [...turnsRef.current].reverse().find((t) => t.role === "assistant");
+      if (last) return { ...prev, [componentId]: last.id };
+      const id = `bench-${componentId}-${Date.now()}`;
+      setTurns((ts) => [
+        ...ts,
+        { id, role: "assistant", text: "", tools: [], timestamp: new Date().toISOString() },
+      ]);
+      return { ...prev, [componentId]: id };
+    });
   }, []);
 
-  // Subscribe to real-time Rust backend & Relate events
+  // Live events from the Rust backend.
   useEffect(() => {
-    const unlisteners: Promise<() => void>[] = [];
+    const subs: Promise<() => void>[] = [];
+    const patchLast = (fn: (t: TutorTurn) => TutorTurn, role: TutorTurn["role"] | null = "assistant") =>
+      setTurns((prev) => {
+        const copy = [...prev];
+        const last = copy[copy.length - 1];
+        if (last && (role === null || last.role === role)) copy[copy.length - 1] = fn(last);
+        return copy;
+      });
 
-    unlisteners.push(
-      onTauriEvent<{ text: string }>("agent:delta", ({ text }) => {
-        setTurns((prev) => {
-          const copy = [...prev];
-          const last = copy[copy.length - 1];
-          if (last && last.role === "assistant") {
-            copy[copy.length - 1] = { ...last, text: last.text + text };
-          }
-          return copy;
-        });
-      })
+    subs.push(onTauriEvent<{ text: string }>("agent:delta", ({ text }) => patchLast((t) => ({ ...t, text: t.text + text }))));
+    subs.push(
+      onTauriEvent<{ id: string; name: string; input: Record<string, unknown>; category: "graph" | "component" | "workspace" | "assessor" }>(
+        "agent:tool_start",
+        (ev) => patchLast((t) => ({ ...t, tools: [...t.tools, { id: ev.id, name: ev.name, category: ev.category, input: ev.input, done: false }] }))
+      )
     );
-
-    unlisteners.push(
-      onTauriEvent<{
-        id: string;
-        name: string;
-        input: Record<string, unknown>;
-        category: "graph" | "component" | "workspace" | "assessor";
-      }>("agent:tool_start", (ev) => {
-        setTurns((prev) => {
-          const copy = [...prev];
-          const last = copy[copy.length - 1];
-          if (last && last.role === "assistant") {
-            copy[copy.length - 1] = {
-              ...last,
-              tools: [
-                ...last.tools,
-                { id: ev.id, name: ev.name, category: ev.category, input: ev.input, done: false },
-              ],
-            };
-          }
-          return copy;
-        });
-      })
+    subs.push(
+      onTauriEvent<{ id: string; output: unknown; is_error: boolean }>("agent:tool_result", (ev) =>
+        patchLast((t) => ({
+          ...t,
+          tools: t.tools.map((x) => (x.id === ev.id ? { ...x, output: ev.output, isError: ev.is_error, done: true } : x)),
+        }))
+      )
     );
-
-    unlisteners.push(
-      onTauriEvent<{
-        id: string;
-        name: string;
-        output: unknown;
-        is_error: boolean;
-      }>("agent:tool_result", (ev) => {
-        setTurns((prev) => {
-          const copy = [...prev];
-          const last = copy[copy.length - 1];
-          if (last && last.role === "assistant") {
-            copy[copy.length - 1] = {
-              ...last,
-              tools: last.tools.map((t) =>
-                t.id === ev.id
-                  ? { ...t, output: ev.output, isError: ev.is_error, done: true }
-                  : t
-              ),
-            };
-          }
-          return copy;
-        });
-      })
-    );
-
-    unlisteners.push(
-      onTauriEvent<{
-        component_id: string;
-        action: string;
-        args: Record<string, unknown>;
-      }>("agent:component_action", (ev) => {
-        setOpenComponents((prev) =>
-          prev.includes(ev.component_id) ? prev : [...prev, ev.component_id]
-        );
-        setActiveTab("lesson");
+    subs.push(
+      onTauriEvent<{ component_id: string; action: string; args: Record<string, unknown> }>("agent:component_action", (ev) => {
+        anchorInstrument(ev.component_id);
+        setView("lesson");
         setPendingAction({
           id: `${Date.now()}-${Math.random()}`,
           componentId: ev.component_id,
@@ -215,111 +170,58 @@ export const App: React.FC = () => {
         });
       })
     );
-
-    unlisteners.push(
-      onTauriEvent<{ action: string; component_id?: string; layout?: string }>(
-        "agent:workspace_action",
-        (ev) => {
-          if (ev.action === "open" && ev.component_id) {
-            setOpenComponents((prev) =>
-              prev.includes(ev.component_id!) ? prev : [...prev, ev.component_id!]
-            );
-            setActiveTab("lesson");
-          } else if (ev.action === "close" && ev.component_id) {
-            setOpenComponents((prev) => prev.filter((id) => id !== ev.component_id));
-          } else if (ev.action === "layout") {
-            if (ev.layout === "graph") setActiveTab("graph");
-            else if (ev.layout === "split") {
-              setLayout("split");
-              setActiveTab("lesson");
-            } else {
-              setLayout("single");
-              setActiveTab("lesson");
-            }
-          }
+    subs.push(
+      onTauriEvent<{ action: string; component_id?: string; layout?: string }>("agent:workspace_action", (ev) => {
+        if (ev.action === "open" && ev.component_id) {
+          anchorInstrument(ev.component_id);
+          setView("lesson");
+        } else if (ev.action === "close" && ev.component_id) {
+          setAnchors((prev) => {
+            const { [ev.component_id!]: _, ...rest } = prev;
+            return rest;
+          });
+        } else if (ev.action === "layout") {
+          setView(ev.layout === "graph" ? "map" : "lesson");
         }
-      )
-    );
-
-    unlisteners.push(
-      onTauriEvent<CheckCardData>("agent:check_question", (card) => {
-        setTurns((prev) => {
-          const copy = [...prev];
-          const last = copy[copy.length - 1];
-          if (last && last.role === "assistant") {
-            copy[copy.length - 1] = { ...last, checkCard: card };
-          }
-          return copy;
-        });
       })
     );
-
-    unlisteners.push(
-      onTauriEvent<LearningPathResponse>("graph:learning_path", (path) => {
-        setLearningPath(path);
+    subs.push(onTauriEvent<CheckCardData>("agent:check_question", (card) => patchLast((t) => ({ ...t, checkCard: card }))));
+    subs.push(
+      onTauriEvent<LearningPathResponse>("graph:learning_path", (p) => {
+        setPath(p);
+        setFocusId((f) => f ?? p.target_id);
       })
     );
-
-    unlisteners.push(
+    subs.push(
       onTauriEvent<{ reason: string; concept_id?: string }>("graph:updated", (ev) => {
-        if (ev.concept_id) setLastUpdatedConceptId(ev.concept_id);
-        refreshGraph(subjectFilter);
+        if (ev.concept_id) setFlashId(ev.concept_id);
+        refreshGraph();
       })
     );
-
-    unlisteners.push(
-      onTauriEvent<AssessorOutcome>("agent:assessor_event", (outcome) => {
-        setTurns((prev) => {
-          const copy = [...prev];
-          const last = copy[copy.length - 1];
-          if (last) {
-            copy[copy.length - 1] = { ...last, assessorNote: outcome };
-          }
-          return copy;
-        });
-      })
-    );
-
-    unlisteners.push(
-      onTauriEvent("notes:updated", () => {
-        refreshNotes();
-      })
-    );
-
-    unlisteners.push(
-      onTauriEvent("agent:done", () => {
-        setIsStreaming(false);
-      })
-    );
-
-    unlisteners.push(
+    subs.push(onTauriEvent<AssessorOutcome>("agent:assessor_event", (o) => patchLast((t) => ({ ...t, assessorNote: o }), null)));
+    subs.push(onTauriEvent("notes:updated", () => refreshNotes()));
+    subs.push(onTauriEvent("agent:done", () => setIsStreaming(false)));
+    subs.push(
       onTauriEvent<{ error: string }>("agent:error", ({ error }) => {
         setIsStreaming(false);
         setTurns((prev) => [
           ...prev,
-          {
-            id: `err-${Date.now()}`,
-            role: "system",
-            text: `**Error:** ${error}`,
-            tools: [],
-            timestamp: new Date().toISOString(),
-          },
+          { id: `err-${Date.now()}`, role: "system", text: `Something went wrong talking to the model: ${error}`, tools: [], timestamp: new Date().toISOString() },
         ]);
       })
     );
+    return () => subs.forEach((p) => p.then((off) => off()));
+  }, [anchorInstrument, refreshGraph, refreshNotes]);
 
-    return () => {
-      unlisteners.forEach((p) => p.then((fn) => fn()));
-    };
-  }, [refreshGraph, refreshNotes, subjectFilter]);
-
-  const handleSendMessage = useCallback(
+  const send = useCallback(
     async (text: string) => {
+      if (!desktop) return;
       if (!apiKeyStatus.configured) {
         setShowSettings(true);
         return;
       }
       const now = new Date().toISOString();
+      setView("lesson");
       setTurns((prev) => [
         ...prev,
         { id: `u-${Date.now()}`, role: "user", text, tools: [], timestamp: now },
@@ -327,18 +229,27 @@ export const App: React.FC = () => {
       ]);
       setIsStreaming(true);
       try {
-        await api.sendTutorMessage(text, focusConceptRef.current);
+        await api.sendTutorMessage(text, focusRef.current);
       } catch (err) {
         setIsStreaming(false);
         console.error(err);
       }
     },
-    [apiKeyStatus.configured]
+    [desktop, apiKeyStatus.configured]
   );
 
-  const handleSubmitCheck = useCallback(
-    async (card: CheckCardData, answer: string): Promise<AssessorOutcome | null> => {
-      // Grading happens in the Rust Assessor; the UI only displays its verdict.
+  const teach = useCallback(
+    (conceptId: string, name: string) => {
+      setFocusId(conceptId);
+      api.getLearningPath(conceptId).then(setPath).catch(() => {});
+      send(`Teach me ${name} (\`${conceptId}\`).`);
+    },
+    [send]
+  );
+
+  const submitCheck = useCallback(
+    async (card: CheckCardData, a: CheckAnswer): Promise<AssessorOutcome | null> => {
+      // Grading happens in the Rust Assessor; the UI only shows its verdict.
       let outcome: AssessorOutcome | null = null;
       try {
         outcome = await api.submitCheckAnswer({
@@ -347,8 +258,11 @@ export const App: React.FC = () => {
           kind: card.kind,
           options: card.options,
           expected_answer: card.expected_answer,
-          answer_given: answer,
+          answer_given: a.answer,
           misconception_hint: card.misconception_hint,
+          confidence: a.unsure ? undefined : a.confidence,
+          reasoning: a.reasoning || undefined,
+          unsure: a.unsure,
         });
       } catch (err) {
         console.error("Assessor submission failed:", err);
@@ -357,131 +271,106 @@ export const App: React.FC = () => {
       const mastery = outcome ? `${Math.round(outcome.new_mastery * 100)}%` : "";
       const verdict = !outcome
         ? "the Assessor could not record it, so nothing was saved in Relate"
-        : !outcome.graded
-          ? `not auto-graded: the Check is logged but mastery is unchanged at ${mastery}; please judge it yourself`
-          : outcome.correct
-            ? `Assessor marked correct and already updated mastery to ${mastery}`
-            : `Assessor marked incorrect and already updated mastery to ${mastery}${
-                outcome.misconception_recorded
-                  ? ` and recorded misconception \`${outcome.misconception_recorded}\``
-                  : ""
-              }`;
-      void handleSendMessage(
-        `My answer to the check on \`${card.concept_id}\` is: "${answer}" (${verdict}).`
-      );
+        : a.unsure
+          ? `I said I'm not sure yet; the Assessor logged it and mastery is now ${mastery}`
+          : !outcome.graded
+            ? `not auto-graded: the Check is logged but mastery is unchanged at ${mastery}; please judge it yourself`
+            : outcome.correct
+              ? `Assessor marked correct and already updated mastery to ${mastery}`
+              : `Assessor marked incorrect and already updated mastery to ${mastery}${
+                  outcome.misconception_recorded ? ` and recorded misconception \`${outcome.misconception_recorded}\`` : ""
+                }`;
+      const sure = a.unsure ? "" : ` I was ${Math.round(a.confidence * 100)}% sure.`;
+      const why = a.reasoning.trim() ? ` My reasoning: "${a.reasoning.trim()}"` : "";
+      void send(`My answer to the check on \`${card.concept_id}\`: "${a.answer}" (${verdict}).${sure}${why}`);
       return outcome;
     },
-    [handleSendMessage]
+    [send]
   );
 
-  const handleStateChange = useCallback(
-    (componentId: string, state: Record<string, unknown>) => {
-      if (!isTauriRuntime()) return;
-      api.reportComponentState(componentId, state).catch(() => {});
-    },
-    []
-  );
-
-  const handleEmitEvent = useCallback(
-    (componentId: string, event: string, payload: Record<string, unknown>) => {
-      if (!isTauriRuntime()) return;
-      api.reportInteractionEvent(componentId, event, payload).catch(() => {});
-    },
-    []
+  const focus = useMemo(
+    () => graph?.concepts.find((c) => c.id === (focusId ?? path?.target_id)) ?? null,
+    [graph, focusId, path]
   );
 
   return (
-    <div className="app-shell">
-      <TopBar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+    <div className="app">
+      <Rail
+        view={view}
+        onView={setView}
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+        onToggleTheme={() => setTheme((t) => (t === "night" ? "day" : "night"))}
         onOpenSettings={() => setShowSettings(true)}
-        apiKeyConfigured={apiKeyStatus.configured}
-        onResetStore={async () => {
-          const fresh = await api.resetGraphStore();
-          setGraph(fresh);
-          setLearningPath(null);
-        }}
+        onReset={
+          desktop
+            ? async () => {
+                setGraph(await api.resetGraphStore());
+                setPath(null);
+                refreshGraph();
+              }
+            : undefined
+        }
+        keyConfigured={apiKeyStatus.configured || !desktop}
+        lessonActive={isStreaming || turns.length > 0}
       />
 
-      <div className="main-grid">
-        <Sidebar
-          graph={graph}
-          subjectFilter={subjectFilter}
-          onSelectSubject={(subj) => {
-            setSubjectFilter(subj);
-            refreshGraph(subj);
-            setActiveTab("graph");
-          }}
-          openComponents={openComponents}
-          onToggleComponent={(cid) => {
-            setOpenComponents((prev) =>
-              prev.includes(cid) ? prev.filter((x) => x !== cid) : [...prev, cid]
-            );
-            setActiveTab("lesson");
-          }}
-          onAskSessionRecall={(sid, summary) => {
-            handleSendMessage(
-              `Let's follow up on session ${sid} ("${summary}"). What should we check next?`
-            );
-          }}
-        />
-
-        <main className="center-pane">
-          {activeTab === "lesson" && (
-            <Workspace
-              openComponents={openComponents}
-              layout={layout}
-              onLayoutChange={setLayout}
-              onOpenComponent={(id) =>
-                setOpenComponents((prev) => (prev.includes(id) ? prev : [...prev, id]))
-              }
-              pendingAction={pendingAction}
-              onActionHandled={() => setPendingAction(null)}
-              onStateChange={handleStateChange}
-              onEmitEvent={handleEmitEvent}
-            />
-          )}
-
-          {activeTab === "graph" && (
-            <GraphView
+      <main className="stage">
+        {!desktop && (
+          <p className="preview-note">
+            Browser preview with your seeded map. The tutor and grading run in the desktop app.
+          </p>
+        )}
+        {view === "map" &&
+          (graph ? (
+            <MapView
               graph={graph}
-              learningPath={learningPath}
-              subjectFilter={subjectFilter}
-              onSubjectFilterChange={(subj) => {
-                setSubjectFilter(subj);
-                refreshGraph(subj);
-              }}
-              onSelectLearningPath={async (targetId) => {
-                const path = await api.getLearningPath(targetId);
-                setLearningPath(path);
-              }}
-              onClearLearningPath={() => setLearningPath(null)}
-              onTeachConcept={(cid, cname) => {
-                focusConceptRef.current = cid;
-                setActiveTab("lesson");
-                handleSendMessage(`Teach me ${cname} (\`${cid}\`).`);
-              }}
-              lastUpdatedConceptId={lastUpdatedConceptId}
+              recall={recall}
+              path={mapPath ? path : null}
+              onShowPath={(id) =>
+                api
+                  .getLearningPath(id)
+                  .then((p) => {
+                    setPath(p);
+                    setMapPath(true);
+                  })
+                  .catch(() => {})
+              }
+              onClearPath={() => setMapPath(false)}
+              onTeach={teach}
+              onSend={send}
+              flashId={flashId}
+              theme={theme}
+              canTeach={desktop}
             />
-          )}
+          ) : (
+            <div className="stage-empty">
+              <p>{loadError ? `Couldn't read your map: ${loadError}` : "Reading your map…"}</p>
+            </div>
+          ))}
 
-          {activeTab === "notes" && (
-            <NotesView notes={notes} onRefresh={refreshNotes} />
-          )}
-        </main>
+        {view === "lesson" && (
+          <LessonView
+            turns={turns}
+            isStreaming={isStreaming}
+            canTeach={desktop}
+            focus={focus}
+            path={path}
+            concepts={graph?.concepts ?? []}
+            instrumentAnchors={anchors}
+            pendingAction={pendingAction}
+            onActionHandled={() => setPendingAction(null)}
+            onStateChange={(id, s) => desktop && api.reportComponentState(id, s).catch(() => {})}
+            onEmitEvent={(id, ev, payload) => desktop && api.reportInteractionEvent(id, ev, payload).catch(() => {})}
+            onOpenInstrument={anchorInstrument}
+            onSend={send}
+            onSubmitCheck={submitCheck}
+          />
+        )}
 
-        <TutorPanel
-          turns={turns}
-          isStreaming={isStreaming}
-          onSendMessage={handleSendMessage}
-          onSubmitCheck={handleSubmitCheck}
-        />
-      </div>
+        {view === "notes" && <NotesView notes={notes} onRefresh={refreshNotes} desktop={desktop} />}
+      </main>
 
-      {showSettings && (
+      {showSettings && desktop && (
         <ApiKeyModal
           status={apiKeyStatus}
           storePath={graph?.store_path ?? "data/learner.rl"}

@@ -34,12 +34,47 @@ fn main() -> Result<()> {
             println!("Misconceptions: {}", full.misconceptions.len());
             println!("Sessions: {}", full.sessions.len());
         }
+        "export-demo" => {
+            // Seed an in-memory store (never touches data/learner.rl) and dump what the
+            // UI reads, so the frontend can run in a plain browser for design work and demos.
+            let out = args
+                .get(2)
+                .cloned()
+                .unwrap_or_else(|| "public/demo/lumen-demo.json".to_string());
+            let store = GraphStore::open_memory()?;
+            store.execute_cypher_script(&std::fs::read_to_string(&seed_path)?)?;
+            let graph = store.get_full_graph(None)?;
+            let details: serde_json::Map<String, serde_json::Value> = graph
+                .concepts
+                .iter()
+                .map(|c| Ok((c.id.clone(), serde_json::to_value(store.get_concept_detail(&c.id)?)?)))
+                .collect::<Result<_>>()?;
+            let paths: serde_json::Map<String, serde_json::Value> = graph
+                .concepts
+                .iter()
+                .filter_map(|c| store.learning_path(&c.id).ok().map(|p| (c.id.clone(), p)))
+                .map(|(id, p)| Ok((id, serde_json::to_value(p)?)))
+                .collect::<Result<_>>()?;
+            let demo = serde_json::json!({
+                "graph": graph,
+                "recall": store.get_startup_recall()?,
+                "details": details,
+                "paths": paths,
+                "notes": lumen_lib::storage::list_notebook_pages()?,
+            });
+            if let Some(parent) = std::path::Path::new(&out).parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&out, serde_json::to_string(&demo)?)?;
+            println!("Wrote browser demo data to {}", out);
+        }
         _ => {
             println!("Lumen CLI — Relate Knowledge Graph Manager");
             println!("Usage:");
-            println!("  lumen-cli seed    Build data/learner.rl from data/seed.cypher");
-            println!("  lumen-cli reset   Restore data/learner.rl to the initial seeded state");
-            println!("  lumen-cli info    Show summary counts for the active store");
+            println!("  lumen-cli seed         Build data/learner.rl from data/seed.cypher");
+            println!("  lumen-cli reset        Restore data/learner.rl to the initial seeded state");
+            println!("  lumen-cli info         Show summary counts for the active store");
+            println!("  lumen-cli export-demo  Write seeded graph JSON for the browser demo mode");
         }
     }
     Ok(())

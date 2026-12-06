@@ -10,6 +10,7 @@ import type {
   NotebookPage,
   StartupRecall,
 } from "../types/lumen";
+import { demo } from "./demo";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -17,15 +18,22 @@ export function isTauriRuntime(): boolean {
 
 export const api = {
   getFullGraph: (subject?: string | null) =>
-    invoke<FullGraphResponse>("get_full_graph", { subject: subject ?? null }),
+    isTauriRuntime()
+      ? invoke<FullGraphResponse>("get_full_graph", { subject: subject ?? null })
+      : demo.graph(subject),
 
   getConceptDetail: (conceptId: string) =>
-    invoke<ConceptDetail>("get_concept_detail", { conceptId }),
+    isTauriRuntime()
+      ? invoke<ConceptDetail>("get_concept_detail", { conceptId })
+      : demo.detail(conceptId),
 
   getLearningPath: (targetId: string) =>
-    invoke<LearningPathResponse>("get_learning_path", { targetId }),
+    isTauriRuntime()
+      ? invoke<LearningPathResponse>("get_learning_path", { targetId })
+      : demo.path(targetId),
 
-  getStartupRecall: () => invoke<StartupRecall>("get_startup_recall"),
+  getStartupRecall: () =>
+    isTauriRuntime() ? invoke<StartupRecall>("get_startup_recall") : demo.recall(),
 
   registerComponents: (manifests: ComponentManifest[]) =>
     invoke("register_components", { manifests }),
@@ -58,9 +66,12 @@ export const api = {
     expected_answer?: string;
     answer_given: string;
     misconception_hint?: string;
+    confidence?: number;
+    reasoning?: string;
+    unsure?: boolean;
   }) => invoke<AssessorOutcome>("submit_check_answer", { submission }),
 
-  listNotes: () => invoke<NotebookPage[]>("list_notes"),
+  listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 
   getApiKeyStatus: () => invoke<ApiKeyStatus>("get_api_key_status"),
 

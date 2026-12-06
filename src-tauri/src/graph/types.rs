@@ -48,6 +48,14 @@ pub struct CheckNode {
     pub graded: bool,
 }
 
+/// What the learner said about their own answer: how sure they were, and why.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CheckReflection {
+    /// 0..1
+    pub confidence: Option<f64>,
+    pub reasoning: Option<String>,
+}
+
 /// Result of the Assessor's single-transaction write.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssessedCheck {

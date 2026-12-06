@@ -1,0 +1,280 @@
+import React, { useEffect, useRef } from "react";
+import { componentById } from "@components/index";
+import type { PendingComponentAction } from "@components/types";
+import type {
+  AssessorOutcome,
+  CheckCardData,
+  ConceptNode,
+  LearningPathResponse,
+  ToolChip,
+  TutorTurn,
+} from "../types/lumen";
+import { RichMarkdown } from "../lib/markdown";
+import { masteryColor, masteryWord } from "../lib/light";
+import { CheckCard, type CheckAnswer } from "./CheckCard";
+import { Composer } from "./Composer";
+import { PathRail } from "./PathRail";
+
+interface LessonViewProps {
+  turns: TutorTurn[];
+  isStreaming: boolean;
+  canTeach: boolean;
+  focus: ConceptNode | null;
+  path: LearningPathResponse | null;
+  concepts: ConceptNode[];
+  instrumentAnchors: Record<string, string>;
+  pendingAction: PendingComponentAction | null;
+  onActionHandled: (id: string) => void;
+  onStateChange: (componentId: string, state: Record<string, unknown>) => void;
+  onEmitEvent: (componentId: string, event: string, payload: Record<string, unknown>) => void;
+  onOpenInstrument: (componentId: string) => void;
+  onSend: (text: string) => void;
+  onSubmitCheck: (card: CheckCardData, answer: CheckAnswer) => Promise<AssessorOutcome | null>;
+}
+
+export const LessonView: React.FC<LessonViewProps> = (props) => {
+  const { turns, isStreaming, canTeach, focus, path, onSend } = props;
+  const endRef = useRef<HTMLDivElement>(null);
+  const lastLen = useRef(0);
+
+  // Follow the lesson as it's written, but only when something new arrives.
+  useEffect(() => {
+    const last = turns[turns.length - 1];
+    const len = turns.length + (last?.text.length ?? 0);
+    if (len !== lastLen.current) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    lastLen.current = len;
+  }, [turns]);
+
+  const title = focus?.name ?? path?.target_name ?? "Your lesson";
+
+  return (
+    <div className="lesson">
+      <div className="lesson-scroll">
+        <article className="lesson-doc" aria-label="Lesson">
+          <header className="lesson-head">
+            <h1
+              className="lesson-title"
+              style={focus ? { ["--glow" as string]: masteryColor(focus.mastery) } : undefined}
+            >
+              {title}
+            </h1>
+            {focus && (
+              <p className="lesson-meta">
+                {Math.round(focus.mastery * 100)}% understood, {masteryWord(focus.mastery)}.
+                {path && path.steps.length > 0 && (
+                  <> {stepsSentence(path.steps.filter((s) => s.mastery < 0.6).length)}</>
+                )}
+              </p>
+            )}
+          </header>
+
+          {turns.length === 0 && <EmptyLesson onSend={onSend} canTeach={canTeach} focus={focus} />}
+
+          {turns.map((turn, i) => (
+            <TurnBlock
+              key={turn.id}
+              turn={turn}
+              live={isStreaming && i === turns.length - 1}
+              {...props}
+            />
+          ))}
+          <div ref={endRef} />
+        </article>
+      </div>
+
+      <div className="lesson-composer">
+        <Composer
+          placeholder="Reply, ask, or think out loud…"
+          onSend={onSend}
+          busy={isStreaming}
+          disabled={!canTeach}
+          disabledHint="This is a preview. The tutor runs in the desktop app (npm run tauri:dev)."
+        />
+      </div>
+
+      <PathRail
+        path={path}
+        focusId={focus?.id ?? null}
+        instrumentAnchors={props.instrumentAnchors}
+        onOpenInstrument={props.onOpenInstrument}
+        onTeach={(name) => onSend(`Teach me ${name}.`)}
+        canTeach={canTeach}
+      />
+    </div>
+  );
+};
+
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean }> = ({
+  turn,
+  live,
+  canTeach,
+  concepts,
+  ...p
+}) => {
+  if (turn.role === "user") {
+    return (
+      <section className="aside-you">
+        <p className="aside-you-head">
+          You <time dateTime={turn.timestamp}>{clock(turn.timestamp)}</time>
+        </p>
+        <div className="aside-you-text">{turn.text}</div>
+      </section>
+    );
+  }
+  if (turn.role === "system") {
+    return (
+      <div className="lesson-error" role="alert">
+        <RichMarkdown content={turn.text} />
+      </div>
+    );
+  }
+
+  const instruments = Object.entries(p.instrumentAnchors)
+    .filter(([, turnId]) => turnId === turn.id)
+    .map(([id]) => id);
+
+  return (
+    <section className="teach">
+      {turn.tools.length > 0 && <ToolTrace tools={turn.tools} />}
+      {turn.text ? (
+        <RichMarkdown content={turn.text} className="prose" />
+      ) : (
+        live && <p className="thinking">Lumen is reading your map…</p>
+      )}
+
+      {instruments.map((id) => {
+        const entry = componentById[id];
+        if (!entry) return null;
+        const Comp = entry.Component;
+        return (
+          <figure key={id} className="instrument" id={`instrument-${id}`}>
+            <Comp
+              manifest={entry.manifest}
+              pendingAction={p.pendingAction}
+              onActionHandled={p.onActionHandled}
+              onStateChange={p.onStateChange}
+              onEmitEvent={p.onEmitEvent}
+            />
+          </figure>
+        );
+      })}
+
+      {turn.checkCard && (
+        <CheckCard card={turn.checkCard} onSubmit={p.onSubmitCheck} disabled={!canTeach} />
+      )}
+
+      {turn.assessorNote && (
+        <LightChange note={turn.assessorNote} name={nameOf(concepts, turn.assessorNote.concept_id)} />
+      )}
+    </section>
+  );
+};
+
+/** What the tutor did behind the prose, in a single quiet line. */
+const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
+  const running = tools.some((t) => !t.done);
+  const failed = tools.filter((t) => t.isError).length;
+  const phrases = [...new Set(tools.map((t) => toolPhrase(t.name)))];
+  return (
+    <details className={`trace ${running ? "is-running" : ""}`}>
+      <summary>
+        <span className="trace-dot" aria-hidden="true" />
+        {sentence(phrases)}
+        {failed > 0 && <span className="trace-failed"> ({failed} failed and retried)</span>}
+      </summary>
+      <ol className="trace-list">
+        {tools.map((t) => (
+          <li key={t.id} className={t.isError ? "is-error" : ""}>
+            <code>{t.name}</code>
+            <pre>{JSON.stringify({ input: t.input, output: t.output }, null, 2)}</pre>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+};
+
+const LightChange: React.FC<{ note: AssessorOutcome; name: string }> = ({ note, name }) => {
+  const before = Math.max(0, Math.min(1, note.new_mastery - note.mastery_delta));
+  const up = note.mastery_delta > 0;
+  return (
+    <p className="light-change">
+      <span className="swatch" style={{ background: masteryColor(before) }} />
+      <span className="swatch-arrow" aria-hidden="true" />
+      <span className="swatch" style={{ background: masteryColor(note.new_mastery) }} />
+      {note.mastery_delta === 0
+        ? `${name} stays at ${pct(note.new_mastery)}.`
+        : `${name} ${up ? "brightened" : "dimmed"} from ${pct(before)} to ${pct(note.new_mastery)}.`}
+    </p>
+  );
+};
+
+const EmptyLesson: React.FC<{
+  onSend: (t: string) => void;
+  canTeach: boolean;
+  focus: ConceptNode | null;
+}> = ({ onSend, canTeach, focus }) => {
+  const asks = focus
+    ? [`Teach me ${focus.name}`, `What do I need before ${focus.name}?`, "Quiz me on what's fading"]
+    : ["Teach me gradient descent", "What's blocking me?", "Quiz me on what's fading"];
+  return (
+    <div className="lesson-empty">
+      <p className="prose">
+        Lessons start from what you already understand. Ask for anything, and Lumen will trace the
+        shortest path to it through your map, open an instrument when seeing beats reading, and
+        check each step before building on it.
+      </p>
+      <div className="starters">
+        {asks.map((a) => (
+          <button key={a} type="button" className="btn" disabled={!canTeach} onClick={() => onSend(a)}>
+            {a}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const TOOL_PHRASES: Record<string, string> = {
+  get_subgraph: "read the ideas around this one",
+  learning_path: "traced your path",
+  find_bridges: "looked for bridges from what you know",
+  blocking_misconceptions: "checked for shadows",
+  update_mastery: "updated your map",
+  record_misconception: "marked a misconception",
+  resolve_misconception: "cleared a misconception",
+  add_concept: "added an idea to your map",
+  add_edge: "connected two ideas",
+  log_check: "logged a check",
+  suggest_next: "chose what comes next",
+  save_session_summary: "saved notes",
+  ask_check_question: "set a check",
+  open_component: "opened an instrument",
+  close_component: "closed an instrument",
+  arrange_layout: "arranged the lesson",
+};
+
+function toolPhrase(name: string): string {
+  if (name.includes("__")) {
+    const [component] = name.split("__");
+    return `used the ${componentById[component]?.manifest.title ?? component}`;
+  }
+  return TOOL_PHRASES[name] ?? name.replace(/_/g, " ");
+}
+
+function sentence(parts: string[]): string {
+  if (parts.length === 0) return "";
+  const s = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function stepsSentence(n: number): string {
+  if (n === 0) return "Everything it rests on is already lit.";
+  if (n === 1) return "One idea underneath it still needs light.";
+  return `${n} ideas underneath it still need light.`;
+}
+
+const pct = (m: number) => `${Math.round(m * 100)}%`;
+const nameOf = (concepts: ConceptNode[], id: string) => concepts.find((c) => c.id === id)?.name ?? id;
+const clock = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });

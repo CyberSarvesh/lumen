@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useThemeVersion } from "../themeVersion";
 import type { ComponentProps } from "../types";
 
 type Mode = "1d" | "2d";
@@ -41,6 +42,7 @@ export const GradientDescent: React.FC<ComponentProps> = ({
   onStateChange,
   onEmitEvent,
 }) => {
+  const themeVersion = useThemeVersion();
   const [mode, setMode] = useState<Mode>("1d");
   const [surface, setSurface] = useState<Surface>("quadratic");
   const [lr, setLr] = useState<number>(0.15);
@@ -173,9 +175,9 @@ export const GradientDescent: React.FC<ComponentProps> = ({
     const bg = styles.getPropertyValue("--canvas-bg").trim() || "#faf8f5";
     const gridColor = styles.getPropertyValue("--canvas-grid").trim() || "rgba(120,115,105,0.14)";
     const axisColor = styles.getPropertyValue("--canvas-axis").trim() || "rgba(120,115,105,0.45)";
-    const primary = styles.getPropertyValue("--accent-primary").trim() || "#2563eb";
-    const warm = styles.getPropertyValue("--accent-warm").trim() || "#d97706";
-    const teal = styles.getPropertyValue("--accent-teal").trim() || "#0d9488";
+    const primary = styles.getPropertyValue("--canvas-curve").trim() || "#2563eb";
+    const warm = styles.getPropertyValue("--canvas-tangent").trim() || "#d97706";
+    const teal = styles.getPropertyValue("--canvas-height").trim() || "#0d9488";
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
@@ -341,7 +343,7 @@ export const GradientDescent: React.FC<ComponentProps> = ({
       ctx.fillStyle = "#f8fafc";
       ctx.fillText(annotation, 22, 30, boxW - 20);
     }
-  }, [mode, surface, lr, trail, current, annotation]);
+  }, [mode, surface, lr, trail, current, annotation, themeVersion]);
 
   return (
     <div className="component-card">
