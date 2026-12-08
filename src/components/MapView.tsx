@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
+  ChevronUp,
   Crosshair,
   FlaskConical,
   GraduationCap,
@@ -93,8 +95,14 @@ export const MapView: React.FC<MapViewProps> = ({
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [help, setHelp] = useState(false);
   const [compact, setCompact] = useState(() => window.innerWidth < 1240);
+  // On a short window the recall card folds into one line, so the map gets the room.
+  const [short, setShort] = useState(() => window.innerHeight < 780);
+  const [recallOpen, setRecallOpen] = useState(false);
   useEffect(() => {
-    const on = () => setCompact(window.innerWidth < 1240);
+    const on = () => {
+      setCompact(window.innerWidth < 1240);
+      setShort(window.innerHeight < 780);
+    };
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
@@ -260,6 +268,13 @@ export const MapView: React.FC<MapViewProps> = ({
   const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
   // On a narrow window an open inspector leaves no room for the recall card.
   const showDock = !!(worst || due.length > 0) && !(compact && selected);
+  const folded = showDock && short && !recallOpen;
+  const recallSummary = [
+    worst ? `a shadow on ${worst.root_concept_name}` : null,
+    due.length ? `${due.length} fading` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <section className={`map-view ${selected ? "has-inspector" : ""}`} aria-label="Your map">
@@ -278,7 +293,7 @@ export const MapView: React.FC<MapViewProps> = ({
           setMenu({ id, x, y });
         }}
         flashId={flashId}
-        bottomInset={showDock ? 262 : 130}
+        bottomInset={!showDock ? 130 : folded ? 186 : 262}
         rightInset={selected ? 400 : 0}
         leftInset={440}
         theme={theme}
@@ -552,8 +567,33 @@ export const MapView: React.FC<MapViewProps> = ({
       </div>
 
       <div className="map-dock">
-        {showDock && (
+        {folded && (
+          <button
+            type="button"
+            className="recall recall-folded"
+            aria-expanded="false"
+            onClick={() => setRecallOpen(true)}
+          >
+            <span className={`recall-mark ${worst ? "is-shadow-mark" : "is-due-mark"}`} aria-hidden="true" />
+            <span className="recall-folded-text">
+              Since last time: <b>{recallSummary}</b>
+            </span>
+            <ChevronUp size={15} aria-hidden="true" />
+          </button>
+        )}
+        {showDock && !folded && (
           <div className="recall">
+            {short && (
+              <button
+                type="button"
+                className="icon-btn recall-fold"
+                aria-label="Fold this away"
+                aria-expanded="true"
+                onClick={() => setRecallOpen(false)}
+              >
+                <ChevronDown size={15} />
+              </button>
+            )}
             {worst && (
               <div className="recall-row is-shadow">
                 <span className="recall-mark" aria-hidden="true" />

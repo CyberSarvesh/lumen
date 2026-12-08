@@ -1724,11 +1724,13 @@ input[type="range"]:disabled {
   grid-column: 1;
   grid-row: 2;
   padding: 40px 56px 16px;
+  /* Fade in above the quick replies, fully opaque from where they start,
+     so the lesson never shows through between them. */
   background: linear-gradient(
     to bottom,
     transparent,
-    color-mix(in srgb, var(--bg) 85%, transparent) 45%,
-    var(--bg) 80%
+    color-mix(in srgb, var(--bg) 92%, transparent) 26px,
+    var(--bg) 40px
   );
   pointer-events: none;
 }
@@ -3821,8 +3823,7 @@ input[type="range"]:disabled {
   margin: 0 auto;
   padding: 10px 28px 10px 18px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 93%, transparent);
-  backdrop-filter: blur(18px) saturate(1.3);
+  background: var(--bg);
   animation: fade-up 420ms var(--ease) both;
 }
 
@@ -5164,4 +5165,63 @@ mark.find {
   color: var(--text-faint);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------- recall card, folded on short windows */
+
+.recall {
+  position: relative;
+}
+
+.recall-folded {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast), color var(--t-fast);
+}
+
+.recall-folded:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.recall-folded-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recall-folded-text b {
+  color: var(--text);
+  font-weight: 560;
+}
+
+.recall-mark.is-shadow-mark {
+  border: 2px solid var(--shadow);
+  box-shadow: 0 0 0 3px var(--shadow-soft);
+}
+
+.recall-mark.is-due-mark {
+  background: var(--k1800);
+  box-shadow: 0 0 10px var(--k1800);
+}
+
+.recall-fold {
+  position: absolute;
+  top: -12px;
+  right: 14px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--glass-strong);
 }
