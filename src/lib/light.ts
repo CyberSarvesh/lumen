@@ -29,6 +29,7 @@ const STOPS: [number, string][] = [
 export interface Palette {
   ramp: [number, RGB][];
   shadow: RGB;
+  accent: RGB;
   text: RGB;
   textSoft: RGB;
   bg: RGB;
@@ -42,6 +43,7 @@ export function readPalette(): Palette {
   return {
     ramp: STOPS.map(([t, name]) => [t, hexToRgb(v(name) || "#ffffff")]),
     shadow: hexToRgb(v("--shadow") || "#8e7df7"),
+    accent: hexToRgb(v("--accent") || "#ffbf7a"),
     text: hexToRgb(v("--text") || "#ede8df"),
     textSoft: hexToRgb(v("--text-soft") || "#b8bccb"),
     bg: hexToRgb(v("--bg") || "#121a30"),

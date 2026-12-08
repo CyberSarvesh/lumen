@@ -1,14 +1,26 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
-import type {
-  ConceptDetail,
-  FullGraphResponse,
-  LearningPathResponse,
-  StartupRecall,
-} from "../types/lumen";
-import { api } from "../lib/tauri";
-import { masteryColor, masteryWord } from "../lib/light";
-import { SkyCanvas, type Shadow } from "./SkyCanvas";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Crosshair,
+  FlaskConical,
+  GraduationCap,
+  Keyboard,
+  Maximize2,
+  Pin,
+  PinOff,
+  Route,
+  Rows3,
+  Search,
+  Sparkles,
+  Sun,
+  Waypoints,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import type { FullGraphResponse, LearningPathResponse, StartupRecall } from "../types/lumen";
+import { LIT, analyse, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
+import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
+import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
 
 interface MapViewProps {
@@ -33,6 +45,21 @@ const SUBJECTS = [
   { id: "ai", label: "AI & ML" },
 ] as const;
 
+const LAYOUTS: { id: MapLayout; label: string; Icon: typeof Sun; hint: string }[] = [
+  { id: "radiant", label: "Radiant", Icon: Sun, hint: "Foundations at the centre, one ring per step" },
+  { id: "constellation", label: "Constellation", Icon: Sparkles, hint: "Live physics: drag ideas, they pull on each other" },
+  { id: "ladder", label: "Ladder", Icon: Rows3, hint: "Left to right, in the order you'd learn them" },
+];
+
+const LENS_TEXT: Record<Lens, string> = {
+  mastery: "Brighter means better understood. Light flows from what you know into what it opens.",
+  frontier: "Every prerequisite is lit: these are ready to learn now. Dotted rings are one step away.",
+  review: "These are fading since you last reviewed them. Their rings breathe.",
+  shadows: "A misconception throws violet onto every idea built on it.",
+};
+
+const LAYOUT_KEY = "lumen.mapLayout";
+
 export const MapView: React.FC<MapViewProps> = ({
   graph,
   recall,
@@ -46,19 +73,44 @@ export const MapView: React.FC<MapViewProps> = ({
   canTeach,
   selectRequest,
 }) => {
+  const sky = useRef<SkyHandle>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string | null>(selectRequest?.id ?? null);
   const [subject, setSubject] = useState<string | null>(null);
+  const [layout, setLayoutRaw] = useState<MapLayout>(
+    () => (localStorage.getItem(LAYOUT_KEY) as MapLayout) || "radiant"
+  );
+  const [lens, setLens] = useState<Lens>("mastery");
+  const [trace, setTrace] = useState(true);
+  const [query, setQuery] = useState("");
+  const [route, setRoute] = useState<string[] | null>(null);
+  const [routeFrom, setRouteFrom] = useState<string | null>(null);
+  const [routeMiss, setRouteMiss] = useState<string | null>(null);
+  const [sim, setSim] = useState<Simulation | null>(null);
+  const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
+  const [help, setHelp] = useState(false);
+  const [compact, setCompact] = useState(() => window.innerWidth < 1240);
+  useEffect(() => {
+    const on = () => setCompact(window.innerWidth < 1240);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+
+  const setLayout = useCallback((l: MapLayout) => {
+    setLayoutRaw(l);
+    localStorage.setItem(LAYOUT_KEY, l);
+  }, []);
+
+  const analysis = useMemo(() => analyse(graph.concepts, graph.edges), [graph.concepts, graph.edges]);
 
   useEffect(() => {
     if (!selectRequest) return;
     setSubject(null);
     setSelected(selectRequest.id);
+    requestAnimationFrame(() => sky.current?.flyTo(selectRequest.id, true));
   }, [selectRequest]);
 
-  const idByName = useMemo(
-    () => new Map(graph.concepts.map((c) => [c.name, c.id])),
-    [graph.concepts]
-  );
+  const idByName = useMemo(() => new Map(graph.concepts.map((c) => [c.name, c.id])), [graph.concepts]);
   const shadows: Shadow[] = useMemo(
     () =>
       (recall?.unresolved_misconceptions ?? []).map((m) => ({
@@ -78,38 +130,197 @@ export const MapView: React.FC<MapViewProps> = ({
     };
   }, [graph, subject]);
 
-  const lit = graph.concepts.filter((c) => c.mastery >= 0.65).length;
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    return new Set(shown.concepts.filter((c) => c.name.toLowerCase().includes(q)).map((c) => c.id));
+  }, [query, shown.concepts]);
+  const matchList = useMemo(
+    () => (matches ? shown.concepts.filter((c) => matches.has(c.id)).slice(0, 6) : []),
+    [matches, shown.concepts]
+  );
+
+  const lit = graph.concepts.filter((c) => c.mastery >= LIT).length;
+  const due = recall?.due_concepts ?? [];
+  const dueCount = graph.concepts.filter((c) => c.due_for_review).length;
   const worst = recall?.unresolved_misconceptions
     .slice()
     .sort((a, b) => b.blocked_concepts.length - a.blocked_concepts.length)[0];
-  const due = recall?.due_concepts ?? [];
+  const shadowCount = new Set(shadows.flatMap((s) => [s.rootId, ...s.blocked])).size;
+  const avg = graph.concepts.reduce((s, c) => s + c.mastery, 0) / Math.max(1, graph.concepts.length);
 
+  const name = (id: string) => analysis.byId.get(id)?.name ?? id;
+
+  const select = useCallback(
+    (id: string | null, shift: boolean) => {
+      setMenu(null);
+      if (id && (routeFrom || (shift && selected)) && (routeFrom ?? selected) !== id) {
+        const from = routeFrom ?? selected!;
+        const r = findRoute(analysis, from, id);
+        setRouteFrom(null);
+        if (r) {
+          setRoute(r);
+          setRouteMiss(null);
+        } else {
+          setRoute(null);
+          setRouteMiss(`${name(from)} and ${name(id)} aren't connected on this map.`);
+        }
+        setSelected(id);
+        return;
+      }
+      setSelected(id);
+      if (!id) setRouteFrom(null);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routeFrom, selected, analysis]
+  );
+
+  const runSim = useCallback(
+    (id: string) => setSim((s) => (s?.id === id ? null : simulate(analysis, id))),
+    [analysis]
+  );
+
+  // Keyboard: the map is fully drivable without a mouse.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
+      if (e.key === "Escape") {
+        if (typing && el === searchRef.current) {
+          setQuery("");
+          searchRef.current?.blur();
+          return;
+        }
+        if (typing || document.querySelector(".palette")) return;
+        if (menu) setMenu(null);
+        else if (help) setHelp(false);
+        else if (sim) setSim(null);
+        else if (route || routeFrom || routeMiss) {
+          setRoute(null);
+          setRouteFrom(null);
+          setRouteMiss(null);
+        } else if (lens !== "mastery") setLens("mastery");
+        else setSelected(null);
+        return;
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".palette, .modal-backdrop")) return;
+      const k = e.key;
+      const arrows: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      };
+      if (arrows[k]) {
+        e.preventDefault();
+        if (!selected) {
+          const start = [...analysis.byId.values()].sort((a, b) => b.importance - a.importance)[0];
+          if (start) setSelected(start.id);
+          return;
+        }
+        const next = sky.current?.step(selected, ...arrows[k]);
+        if (next) select(next, false);
+      } else if (k === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (k === "f") sky.current?.fit();
+      else if (k === "+" || k === "=") sky.current?.zoomBy(1.35);
+      else if (k === "-" || k === "_") sky.current?.zoomBy(1 / 1.35);
+      else if (k === "l") setLayout(LAYOUTS[(LAYOUTS.findIndex((x) => x.id === layout) + 1) % LAYOUTS.length].id);
+      else if (k === "t") setTrace((t) => !t);
+      else if (k === "1") setLens("mastery");
+      else if (k === "2") setLens("frontier");
+      else if (k === "3") setLens("review");
+      else if (k === "4") setLens("shadows");
+      else if (k === "?") setHelp((h) => !h);
+      else if (selected && k === "s") runSim(selected);
+      else if (selected && k === "p") onShowPath(selected);
+      else if (selected && k === "r") setRouteFrom(selected);
+      else if (selected && k === "Enter" && canTeach) onTeach(selected, name(selected));
+      else if (selected && k === " ") {
+        e.preventDefault();
+        sky.current?.flyTo(selected, true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menu, help, sim, route, routeFrom, routeMiss, lens, selected, layout, analysis, select, runSim, canTeach]);
+
+  const lenses: { id: Lens; label: string; count: number; key: string }[] = [
+    { id: "mastery", label: "Lit", count: lit, key: "1" },
+    { id: "frontier", label: "Ready next", count: analysis.frontier.size, key: "2" },
+    { id: "review", label: "Fading", count: dueCount, key: "3" },
+    { id: "shadows", label: "In shadow", count: shadowCount, key: "4" },
+  ];
   const subjectIndex = SUBJECTS.findIndex((s) => s.id === subject);
+  const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
+  // On a narrow window an open inspector leaves no room for the recall card.
+  const showDock = !!(worst || due.length > 0) && !(compact && selected);
 
   return (
     <section className={`map-view ${selected ? "has-inspector" : ""}`} aria-label="Your map">
       <SkyCanvas
+        ref={sky}
         graph={shown}
+        analysis={analysis}
         shadows={shadows}
         path={path}
+        route={route}
+        routeFrom={routeFrom}
         selectedId={selected}
-        onSelect={setSelected}
+        onSelect={select}
+        onContext={(id, x, y) => {
+          if (id) setSelected(id);
+          setMenu({ id, x, y });
+        }}
         flashId={flashId}
-        bottomInset={worst || due.length > 0 ? 262 : 130}
+        bottomInset={showDock ? 262 : 130}
         rightInset={selected ? 400 : 0}
+        leftInset={440}
         theme={theme}
+        layout={layout}
+        lens={lens}
+        trace={trace}
+        matches={matches}
+        sim={sim}
       />
 
       <header className="map-head">
         <h1 className="map-title">
           <span className="map-count">{lit}</span> of {graph.concepts.length} ideas are lit
         </h1>
-        <p className="map-sub">
-          Foundations burn at the centre. Each ring out is one more step, and brighter means better
-          understood.
+        <div className="lumen-meter" aria-label={`Overall understanding ${Math.round(avg * 100)}%`}>
+          <span style={{ width: `${avg * 100}%` }} />
+          <em>{Math.round(avg * 100)}% overall</em>
+        </div>
+
+        <div className="lens-group" role="group" aria-label="Lens">
+          {lenses.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              className={`lens lens-${l.id} ${lens === l.id ? "on" : ""}`}
+              aria-pressed={lens === l.id}
+              onClick={() => setLens(lens === l.id && l.id !== "mastery" ? "mastery" : l.id)}
+              title={`${LENS_TEXT[l.id]}  (${l.key})`}
+            >
+              <i aria-hidden="true" />
+              <strong>{l.count}</strong>
+              <span>{l.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="map-sub" key={lens}>
+          {LENS_TEXT[lens]}
         </p>
 
-        <div className="seg-group" role="group" aria-label="Show subject" style={{ ["--i" as string]: subjectIndex, ["--n" as string]: SUBJECTS.length }}>
+        <div
+          className="seg-group"
+          role="group"
+          aria-label="Show subject"
+          style={{ ["--i" as string]: subjectIndex, ["--n" as string]: SUBJECTS.length }}
+        >
           <span className="seg-thumb" aria-hidden="true" />
           {SUBJECTS.map((s) => (
             <button
@@ -130,22 +341,215 @@ export const MapView: React.FC<MapViewProps> = ({
         )}
       </header>
 
-      <div className="map-key" aria-hidden="true">
-        <span className="key-row">
-          <span className="key-ramp" />
-          <span className="key-ends">
-            <span>Unlit</span>
-            <span>Mastered</span>
-          </span>
-        </span>
-        <span className="key-row key-shadow">
-          <span className="key-ring" />
-          A misconception, and the ideas in its shadow
-        </span>
+      {/* Tools: find, layout, trace, zoom. */}
+      <div className="map-tools">
+        <div className={`map-search ${query ? "has-q" : ""}`}>
+          <Search size={15} aria-hidden="true" />
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matchList[0]) {
+                select(matchList[0].id, false);
+                sky.current?.flyTo(matchList[0].id, true);
+                setQuery("");
+                searchRef.current?.blur();
+              }
+            }}
+            placeholder="Find on map"
+            aria-label="Find an idea on the map"
+          />
+          {query ? (
+            <button type="button" className="map-search-x" onClick={() => setQuery("")} aria-label="Clear">
+              <X size={13} />
+            </button>
+          ) : (
+            <kbd>/</kbd>
+          )}
+          {query && (
+            <ul className="map-search-results">
+              {matchList.length === 0 && <li className="empty">Nothing by that name</li>}
+              {matchList.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      select(c.id, false);
+                      sky.current?.flyTo(c.id, true);
+                      setQuery("");
+                    }}
+                  >
+                    <i style={{ opacity: 0.3 + c.mastery * 0.7 }} />
+                    {c.name}
+                    <span>{Math.round(c.mastery * 100)}%</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div
+          className="layout-group"
+          role="group"
+          aria-label="Layout"
+          style={{ ["--i" as string]: layoutIndex, ["--n" as string]: LAYOUTS.length }}
+        >
+          <span className="seg-thumb" aria-hidden="true" />
+          {LAYOUTS.map(({ id, label, Icon, hint }) => (
+            <button
+              key={id}
+              type="button"
+              className={`seg layout-btn ${layout === id ? "on" : ""}`}
+              aria-pressed={layout === id}
+              onClick={() => setLayout(id)}
+              title={`${label}: ${hint}  (L)`}
+            >
+              <Icon size={14} strokeWidth={1.7} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="tool-cluster">
+          <button
+            type="button"
+            className={`tool ${trace ? "on" : ""}`}
+            onClick={() => setTrace((t) => !t)}
+            title="Trace: light up everything a selected idea rests on and opens  (T)"
+            aria-pressed={trace}
+          >
+            <Waypoints size={15} />
+          </button>
+          <button type="button" className="tool" onClick={() => sky.current?.zoomBy(1 / 1.35)} title="Zoom out  (−)" aria-label="Zoom out">
+            <ZoomOut size={15} />
+          </button>
+          <button type="button" className="tool" onClick={() => sky.current?.fit()} title="Fit the map  (F)" aria-label="Fit">
+            <Maximize2 size={14} />
+          </button>
+          <button type="button" className="tool" onClick={() => sky.current?.zoomBy(1.35)} title="Zoom in  (+)" aria-label="Zoom in">
+            <ZoomIn size={15} />
+          </button>
+          <button
+            type="button"
+            className={`tool ${help ? "on" : ""}`}
+            onClick={() => setHelp((h) => !h)}
+            title="Gestures and keys  (?)"
+            aria-label="Gestures and keys"
+          >
+            <Keyboard size={15} />
+          </button>
+        </div>
+
+        {help && (
+          <div className="map-help" role="dialog" aria-label="Gestures and keys">
+            <dl>
+              <dt>Drag</dt>
+              <dd>move the sky, or grab an idea</dd>
+              <dt>Scroll</dt>
+              <dd>zoom toward the pointer</dd>
+              <dt>Double-click</dt>
+              <dd>fly to an idea; empty sky to fit</dd>
+              <dt>Shift-click</dt>
+              <dd>route from the selected idea to another</dd>
+              <dt>Right-click</dt>
+              <dd>everything you can do with an idea</dd>
+              <dt>← ↑ → ↓</dt>
+              <dd>walk to a neighbouring idea</dd>
+              <dt>1 2 3 4</dt>
+              <dd>lenses: lit, ready, fading, shadow</dd>
+              <dt>L · T · F</dt>
+              <dd>layout · trace · fit</dd>
+              <dt>S · P · R</dt>
+              <dd>what-if · path · route from selected</dd>
+              <dt>Enter</dt>
+              <dd>teach me the selected idea</dd>
+            </dl>
+          </div>
+        )}
+      </div>
+
+      {/* What's happening on the map right now. */}
+      <div className="map-banners">
+        {routeFrom && !route && (
+          <div className="banner">
+            <Route size={15} />
+            <p>
+              Routing from <strong>{name(routeFrom)}</strong>. Click any idea to see how they connect.
+            </p>
+            <button type="button" className="icon-btn" onClick={() => setRouteFrom(null)} aria-label="Cancel route">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        {routeMiss && (
+          <div className="banner">
+            <Route size={15} />
+            <p>{routeMiss}</p>
+            <button type="button" className="icon-btn" onClick={() => setRouteMiss(null)} aria-label="Dismiss">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        {route && (
+          <div className="banner banner-route">
+            <Route size={15} />
+            <ol className="route-steps">
+              {route.map((id, i) => (
+                <li key={id}>
+                  <button type="button" onClick={() => select(id, false)}>
+                    <b>{i + 1}</b>
+                    {name(id)}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button type="button" className="icon-btn" onClick={() => setRoute(null)} aria-label="Clear route">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        {sim && (
+          <div className="banner banner-sim">
+            <FlaskConical size={15} />
+            <p>
+              If you mastered <strong>{name(sim.id)}</strong>,{" "}
+              {sim.newlyReady.length > 0 ? (
+                <>
+                  {sim.newlyReady.length} {sim.newlyReady.length === 1 ? "idea becomes" : "ideas become"} ready to learn:{" "}
+                  {sim.newlyReady.map((id, i) => (
+                    <React.Fragment key={id}>
+                      {i > 0 && ", "}
+                      <button type="button" className="link-btn" onClick={() => select(id, false)}>
+                        {name(id)}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                  .
+                </>
+              ) : (
+                <>nothing new opens yet: what it leads to still rests on other ideas.</>
+              )}{" "}
+              Its light reaches {sim.ripple.size} {sim.ripple.size === 1 ? "idea" : "ideas"} downstream.
+            </p>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!canTeach}
+              onClick={() => onTeach(sim.id, name(sim.id))}
+            >
+              Teach me it
+            </button>
+            <button type="button" className="icon-btn" onClick={() => setSim(null)} aria-label="End what-if">
+              <X size={14} />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="map-dock">
-        {(worst || due.length > 0) && (
+        {showDock && (
           <div className="recall">
             {worst && (
               <div className="recall-row is-shadow">
@@ -156,34 +560,50 @@ export const MapView: React.FC<MapViewProps> = ({
                     ? `${worst.blocked_concepts.length} ideas built on ${worst.root_concept_name}.`
                     : `${worst.root_concept_name}.`}
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={!canTeach}
-                  onClick={() =>
-                    onSend(
-                      `Help me fix my misconception about ${worst.root_concept_name} (\`${worst.root_concept_id}\`): "${worst.statement}"`
-                    )
-                  }
-                >
-                  Clear it up
-                </button>
+                <div className="recall-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-quiet"
+                    onClick={() => {
+                      setLens("shadows");
+                      setSelected(worst.root_concept_id);
+                      sky.current?.flyTo(worst.root_concept_id, false);
+                    }}
+                  >
+                    Show me
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!canTeach}
+                    onClick={() =>
+                      onSend(
+                        `Help me fix my misconception about ${worst.root_concept_name} (\`${worst.root_concept_id}\`): "${worst.statement}"`
+                      )
+                    }
+                  >
+                    Clear it up
+                  </button>
+                </div>
               </div>
             )}
             {due.length > 0 && (
               <div className="recall-row is-due">
                 <span className="recall-mark" aria-hidden="true" />
                 <p>Fading since last time: {listNames(due.map((c) => c.name))}.</p>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={!canTeach}
-                  onClick={() =>
-                    onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)
-                  }
-                >
-                  Review them
-                </button>
+                <div className="recall-actions">
+                  <button type="button" className="btn btn-sm btn-quiet" onClick={() => setLens("review")}>
+                    Show me
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!canTeach}
+                    onClick={() => onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)}
+                  >
+                    Review them
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -197,14 +617,63 @@ export const MapView: React.FC<MapViewProps> = ({
         />
       </div>
 
-      {selected && (
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={
+            menu.id
+              ? [
+                  {
+                    label: `Teach me ${name(menu.id)}`,
+                    Icon: GraduationCap,
+                    disabled: !canTeach,
+                    run: () => onTeach(menu.id!, name(menu.id!)),
+                    hint: "Enter",
+                  },
+                  { label: "Fly here", Icon: Crosshair, run: () => sky.current?.flyTo(menu.id!, true), hint: "Space" },
+                  { label: "Show the path to it", Icon: Waypoints, run: () => onShowPath(menu.id!), hint: "P" },
+                  { label: "What if I mastered it?", Icon: FlaskConical, run: () => runSim(menu.id!), hint: "S" },
+                  { label: "Route from here…", Icon: Route, run: () => setRouteFrom(menu.id!), hint: "R" },
+                  ...(layout === "constellation"
+                    ? [
+                        sky.current?.isPinned(menu.id)
+                          ? { label: "Unpin", Icon: PinOff, run: () => sky.current?.setPinned(menu.id!, false) }
+                          : { label: "Pin in place", Icon: Pin, run: () => sky.current?.setPinned(menu.id!, true) },
+                      ]
+                    : []),
+                ]
+              : [
+                  { label: "Fit the map", Icon: Maximize2, run: () => sky.current?.fit(), hint: "F" },
+                  {
+                    label: `Next layout: ${LAYOUTS[(layoutIndex + 1) % LAYOUTS.length].label}`,
+                    Icon: LAYOUTS[(layoutIndex + 1) % LAYOUTS.length].Icon,
+                    run: () => setLayout(LAYOUTS[(layoutIndex + 1) % LAYOUTS.length].id),
+                    hint: "L",
+                  },
+                  ...(layout === "constellation"
+                    ? [{ label: "Unpin everything", Icon: PinOff, run: () => sky.current?.unpinAll() }]
+                    : []),
+                ]
+          }
+        />
+      )}
+
+      {selected && analysis.byId.has(selected) && (
         <Inspector
           conceptId={selected}
-          idByName={idByName}
+          analysis={analysis}
           onClose={() => setSelected(null)}
-          onSelect={setSelected}
+          onSelect={(id) => {
+            setSelected(id);
+            sky.current?.flyTo(id, false);
+          }}
           onShowPath={onShowPath}
           onTeach={onTeach}
+          onSimulate={runSim}
+          onRouteFrom={(id) => setRouteFrom(id)}
+          simulating={sim?.id === selected}
           canTeach={canTeach}
         />
       )}
@@ -212,145 +681,50 @@ export const MapView: React.FC<MapViewProps> = ({
   );
 };
 
-interface InspectorProps {
-  conceptId: string;
-  idByName: Map<string, string>;
-  onClose: () => void;
-  onSelect: (id: string) => void;
-  onShowPath: (id: string) => void;
-  onTeach: (id: string, name: string) => void;
-  canTeach: boolean;
+interface MenuItem {
+  label: string;
+  Icon: typeof Sun;
+  run: () => void;
+  hint?: string;
+  disabled?: boolean;
 }
 
-const Inspector: React.FC<InspectorProps> = ({
-  conceptId,
-  idByName,
+const ContextMenu: React.FC<{ x: number; y: number; items: MenuItem[]; onClose: () => void }> = ({
+  x,
+  y,
+  items,
   onClose,
-  onSelect,
-  onShowPath,
-  onTeach,
-  canTeach,
 }) => {
-  const [detail, setDetail] = useState<ConceptDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let live = true;
-    setDetail(null);
-    setError(null);
-    api
-      .getConceptDetail(conceptId)
-      .then((d) => live && setDetail(d))
-      .catch((e) => live && setError(String(e)));
-    return () => {
-      live = false;
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
     };
-  }, [conceptId]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", away, true);
+    ref.current?.querySelector("button")?.focus();
+    return () => window.removeEventListener("pointerdown", away, true);
   }, [onClose]);
-
-  const c = detail?.concept;
-  const open = detail?.misconceptions.filter((m) => !m.resolved) ?? [];
-
-  const chips = (names: string[]) =>
-    names.map((n) => {
-      const id = idByName.get(n);
-      return id ? (
-        <button key={n} type="button" className="chip" onClick={() => onSelect(id)}>
-          {n}
-        </button>
-      ) : (
-        <span key={n} className="chip">
-          {n}
-        </span>
-      );
-    });
-
   return (
-    <aside className="inspector" aria-label="Concept details">
-      <button type="button" className="icon-btn inspector-close" onClick={onClose} aria-label="Close">
-        <X size={16} />
-      </button>
-      {error && <p className="inspector-error">Couldn't load this concept: {error}</p>}
-      {!c && !error && (
-        <div className="inspector-loading" aria-label="Reading the graph">
-          <span className="skel skel-sm" />
-          <span className="skel skel-lg" />
-          <span className="skel" />
-          <span className="skel" />
-          <span className="skel skel-md" />
-        </div>
-      )}
-      {c && (
-        <div className="inspector-body" key={c.id}>
-          <p className="inspector-subject">{subjectName(c.subject)}</p>
-          <h2 className="inspector-title">{c.name}</h2>
-          <div className="mastery">
-            <div className="mastery-track">
-              <span
-                className="mastery-fill"
-                style={{ width: `${Math.max(3, c.mastery * 100)}%`, background: masteryColor(c.mastery) }}
-              />
-            </div>
-            <p className="mastery-text">
-              <strong>{Math.round(c.mastery * 100)}%</strong> understood, {masteryWord(c.mastery)}
-              {c.due_for_review && <span className="due"> and due for review</span>}
-            </p>
-          </div>
-          <p className="inspector-desc">{c.description}</p>
-
-          {open.map((m) => (
-            <div key={m.id} className="shadow-note">
-              <p className="shadow-note-head">Casting a shadow</p>
-              <p className="shadow-note-body">{m.statement}</p>
-            </div>
-          ))}
-
-          {detail!.prerequisites.length > 0 && (
-            <div className="inspector-group">
-              <h3>Rests on</h3>
-              <div className="chips">{chips(detail!.prerequisites)}</div>
-            </div>
-          )}
-          {detail!.unlocks.length > 0 && (
-            <div className="inspector-group">
-              <h3>Opens up</h3>
-              <div className="chips">{chips(detail!.unlocks)}</div>
-            </div>
-          )}
-          {detail!.bridges.length > 0 && (
-            <div className="inspector-group">
-              <h3>Bridges you already have</h3>
-              <div className="chips">{chips(detail!.bridges.map((b) => b.name))}</div>
-            </div>
-          )}
-
-          <div className="inspector-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!canTeach}
-              onClick={() => onTeach(c.id, c.name)}
-            >
-              Teach me {c.name}
-            </button>
-            <button type="button" className="btn" onClick={() => onShowPath(c.id)}>
-              Show the path to it
-            </button>
-          </div>
-        </div>
-      )}
-    </aside>
+    <div ref={ref} className="ctx-menu" style={{ left: x, top: y }} role="menu">
+      {items.map(({ label, Icon, run, hint, disabled }) => (
+        <button
+          key={label}
+          type="button"
+          role="menuitem"
+          disabled={disabled}
+          onClick={() => {
+            onClose();
+            run();
+          }}
+        >
+          <Icon size={14} />
+          <span>{label}</span>
+          {hint && <kbd>{hint}</kbd>}
+        </button>
+      ))}
+    </div>
   );
 };
-
-function subjectName(s: string) {
-  return s === "maths" ? "Mathematics" : s === "physics" ? "Physics" : s === "ai" ? "AI & ML" : s;
-}
 
 function lowerFirst(s: string) {
   const t = s.replace(/\.$/, "");
