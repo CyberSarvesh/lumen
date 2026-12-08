@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import type {
@@ -237,13 +237,15 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
                 <span className="trace-dot" aria-hidden="true" /> Lumen is {driven.action.replace(/_/g, " ")}
               </figcaption>
             )}
-            <Comp
-              manifest={entry.manifest}
-              pendingAction={p.pendingAction}
-              onActionHandled={p.onActionHandled}
-              onStateChange={p.onStateChange}
-              onEmitEvent={p.onEmitEvent}
-            />
+            <Suspense fallback={<div className="instrument-loading">Opening the {entry.manifest.title}…</div>}>
+              <Comp
+                manifest={entry.manifest}
+                pendingAction={p.pendingAction}
+                onActionHandled={p.onActionHandled}
+                onStateChange={p.onStateChange}
+                onEmitEvent={p.onEmitEvent}
+              />
+            </Suspense>
           </figure>
         );
       })}

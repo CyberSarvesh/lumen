@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
@@ -15,14 +15,18 @@ import type {
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
 import { MapView } from "./components/MapView";
-import { LessonView } from "./components/LessonView";
-import { NotesView } from "./components/NotesView";
 import { ApiKeyModal } from "./components/ApiKeyModal";
 import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
-import { ReviewMode, type ReviewRating } from "./components/ReviewMode";
+import type { ReviewRating } from "./components/ReviewMode";
+
+// The map is the front door; the other rooms (and KaTeX, which only they use)
+// load the first time you walk into them.
+const LessonView = lazy(() => import("./components/LessonView").then((m) => ({ default: m.LessonView })));
+const NotesView = lazy(() => import("./components/NotesView").then((m) => ({ default: m.NotesView })));
+const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 
 type Theme = "night" | "day";
@@ -494,6 +498,7 @@ export const App: React.FC = () => {
       />
 
       <main className="stage">
+        <Suspense fallback={<div className="stage-empty" aria-busy="true" />}>
         {view === "map" &&
           (graph ? (
             <MapView
@@ -554,11 +559,13 @@ export const App: React.FC = () => {
             onOpenConcept={openOnMap}
           />
         )}
+        </Suspense>
       </main>
 
       {showTour && view === "map" && graph && !showReview && <WelcomeTour onDone={() => setShowTour(false)} />}
 
       {showReview && graph && (
+        <Suspense fallback={null}>
         <ReviewMode
           concepts={graph.concepts.filter((c) => c.due_for_review)}
           onGrade={reviewGrade}
@@ -571,6 +578,7 @@ export const App: React.FC = () => {
           canAsk={desktop}
           cues={reviewCues}
         />
+        </Suspense>
       )}
 
       {showPalette && (

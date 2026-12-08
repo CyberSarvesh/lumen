@@ -5103,3 +5103,14 @@ mark.find {
   background: var(--accent);
   transform: scale(1.3);
 }
+
+.instrument-loading {
+  display: grid;
+  place-items: center;
+  height: 220px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  color: var(--text-faint);
+  font-size: 13px;
+  animation: breathe 1.6s ease-in-out infinite;
+}

@@ -34,5 +34,6 @@ export interface ComponentProps {
 
 export interface RegisteredComponent {
   manifest: ComponentManifest;
-  Component: React.ComponentType<ComponentProps>;
+  /** Loaded on first render: wrap it in <Suspense>. */
+  Component: React.ComponentType<ComponentProps> | React.LazyExoticComponent<React.ComponentType<ComponentProps>>;
 }
