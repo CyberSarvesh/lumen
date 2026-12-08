@@ -1,0 +1,199 @@
+// Vault helpers shared by the desktop app and the browser preview: parsing notes
+// the same way the Rust side does, a line diff for reviewing suggestions, and a
+// preview store (seeded from /vault, edits kept in localStorage).
+import type { VaultNote, VaultSuggestion } from "../types/lumen";
+
+export function slugify(title: string): string {
+  const s = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 70)
+    .replace(/-+$/, "");
+  return s || "note";
+}
+
+export function splitFrontMatter(raw: string): { fields: Record<string, string>; block: string; body: string } {
+  const text = raw.replace(/^﻿/, "");
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (!m) return { fields: {}, block: "", body: text };
+  const fields: Record<string, string> = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const i = line.indexOf(":");
+    if (i > 0) fields[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+  }
+  return { fields, block: m[0], body: text.slice(m[0].length) };
+}
+
+/** `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` → `Target`. */
+export function extractLinks(body: string): string[] {
+  const out: string[] = [];
+  for (const m of body.matchAll(/\[\[([^\]\n]+)\]\]/g)) {
+    const t = m[1].split(/[|#]/)[0].trim();
+    if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+  }
+  return out;
+}
+
+const unquote = (s: string) => s.replace(/^["']|["']$/g, "");
+
+export function parseNote(path: string, raw: string, updatedAt = ""): VaultNote {
+  const { fields, body } = splitFrontMatter(raw);
+  const heading = body.split(/\r?\n/).find((l) => l.startsWith("# "));
+  const tags = fields.tags
+    ? fields.tags
+        .replace(/^\[|\]$/g, "")
+        .split(",")
+        .map((t) => unquote(t.trim()))
+        .filter(Boolean)
+    : [];
+  return {
+    path,
+    title: unquote(fields.title ?? "") || heading?.slice(2).trim() || path.replace(/\.md$/, "").replace(/-/g, " "),
+    concept: unquote(fields.concept ?? "") || null,
+    tags,
+    links: extractLinks(body),
+    content: raw,
+    body,
+    updated_at: updatedAt,
+  };
+}
+
+/** Replace the body, keeping the front matter. */
+export function withBody(raw: string, body: string): string {
+  return splitFrontMatter(raw).block + body;
+}
+
+/** Set or replace one front-matter field. */
+export function withField(raw: string, key: string, value: string): string {
+  const { fields, body } = splitFrontMatter(raw);
+  const next = { ...fields, [key]: value };
+  const lines = Object.entries(next)
+    .filter(([, v]) => v !== "")
+    .map(([k, v]) => `${k}: ${v}`);
+  return `---\n${lines.join("\n")}\n---\n${body.startsWith("\n") ? body : `\n${body}`}`;
+}
+
+export interface DiffLine {
+  kind: "same" | "add" | "del";
+  text: string;
+}
+
+/** Line diff by longest common subsequence: small notes, so O(n·m) is fine. */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before.split(/\r?\n/);
+  const b = after.split(/\r?\n/);
+  const n = a.length;
+  const m = b.length;
+  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      out.push({ kind: "same", text: a[i] });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ kind: "del", text: a[i++] });
+    else out.push({ kind: "add", text: b[j++] });
+  }
+  while (i < n) out.push({ kind: "del", text: a[i++] });
+  while (j < m) out.push({ kind: "add", text: b[j++] });
+  return out;
+}
+
+/* ------------------------------------------------------- preview store */
+
+const SEED = import.meta.glob<string>("/vault/*.md", { query: "?raw", import: "default", eager: true });
+const KEY = "lumen.vault";
+const SUG_KEY = "lumen.vaultSuggestions";
+
+interface Stored {
+  files: Record<string, { content: string; at: string }>;
+}
+
+function load(): Stored {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (s?.files) return s;
+  } catch {
+    /* fall through to the seed */
+  }
+  const files: Stored["files"] = {};
+  const at = new Date(Date.now() - 2 * 864e5).toISOString();
+  for (const [p, content] of Object.entries(SEED)) files[p.split("/").pop()!] = { content, at };
+  return { files };
+}
+
+function save(s: Stored) {
+  localStorage.setItem(KEY, JSON.stringify(s));
+}
+
+/** One example suggestion so the review flow can be seen without the tutor. */
+function seedSuggestions(files: Stored["files"]): VaultSuggestion[] {
+  const gd = files["gradient-descent.md"]?.content;
+  if (!gd || !gd.includes("Why does it sometimes get stuck?")) return [];
+  const after = gd.replace(
+    "Questions I still have:\n- Why does it sometimes get stuck?",
+    "## Why it can get stuck\n\nIt only ever looks at the slope right where it stands. Where the ground is flat in every direction (a [[Local Minima & Saddle Points|local minimum or a saddle]]), the gradient is $0$ and the steps shrink to nothing, even if a deeper valley is nearby.\n\n[[Stochastic Gradient Descent]] helps: its noisy steps can shake it out of shallow dips."
+  );
+  return [
+    {
+      id: "sug-preview1",
+      path: "gradient-descent.md",
+      title: "Gradient Descent",
+      before: gd,
+      after,
+      reason: "Answers your open question about getting stuck, and links [[Local Minima & Saddle Points]].",
+      created_at: new Date().toISOString(),
+    },
+  ];
+}
+
+export const previewVault = {
+  list(): VaultNote[] {
+    const s = load();
+    return Object.entries(s.files)
+      .map(([p, f]) => parseNote(p, f.content, f.at))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  },
+  save(path: string, content: string): VaultNote {
+    const s = load();
+    const at = new Date().toISOString();
+    s.files[path] = { content, at };
+    save(s);
+    return parseNote(path, content, at);
+  },
+  create(title: string, concept?: string | null, body = ""): VaultNote {
+    const s = load();
+    const base = slugify(title);
+    let path = `${base}.md`;
+    for (let i = 2; s.files[path]; i++) path = `${base}-${i}.md`;
+    const fm = `---\ntitle: ${title.trim()}\n${concept ? `concept: ${concept}\n` : ""}---\n\n`;
+    return previewVault.save(path, `${fm}${body.trim()}\n`);
+  },
+  suggestions(): VaultSuggestion[] {
+    const raw = localStorage.getItem(SUG_KEY);
+    if (raw === null) return seedSuggestions(load().files);
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  },
+  resolve(id: string, accept: boolean): VaultNote | null {
+    const all = previewVault.suggestions();
+    const s = all.find((x) => x.id === id);
+    if (!s) throw new Error(`No suggestion '${id}'`);
+    let note: VaultNote | null = null;
+    if (accept) {
+      const cur = load().files[s.path]?.content;
+      if (cur !== s.before) throw new Error(`'${s.title}' changed after this suggestion was made; it was not applied`);
+      note = previewVault.save(s.path, s.after);
+    }
+    localStorage.setItem(SUG_KEY, JSON.stringify(all.filter((x) => x.id !== id)));
+    return note;
+  },
+};

@@ -9,10 +9,13 @@ import type {
   LearningPathResponse,
   MasteryPoint,
   NotebookPage,
+  VaultNote,
+  VaultSuggestion,
   StartupRecall,
 } from "../types/lumen";
 import { demo } from "./demo";
 import { previewHistory } from "./history";
+import { previewVault } from "./vault";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -77,6 +80,29 @@ export const api = {
     reasoning?: string;
     unsure?: boolean;
   }) => invoke<AssessorOutcome>("submit_check_answer", { submission }),
+
+  listVaultNotes: () =>
+    isTauriRuntime() ? invoke<VaultNote[]>("list_vault_notes") : Promise.resolve(previewVault.list()),
+
+  saveVaultNote: (path: string, content: string) =>
+    isTauriRuntime()
+      ? invoke<VaultNote>("save_vault_note", { path, content })
+      : Promise.resolve(previewVault.save(path, content)),
+
+  createVaultNote: (title: string, concept?: string | null, body?: string) =>
+    isTauriRuntime()
+      ? invoke<VaultNote>("create_vault_note", { title, concept: concept ?? null, body: body ?? null })
+      : Promise.resolve(previewVault.create(title, concept, body)),
+
+  listVaultSuggestions: () =>
+    isTauriRuntime()
+      ? invoke<VaultSuggestion[]>("list_vault_suggestions")
+      : Promise.resolve(previewVault.suggestions()),
+
+  resolveVaultSuggestion: async (id: string, accept: boolean) =>
+    isTauriRuntime()
+      ? invoke<VaultNote | null>("resolve_vault_suggestion", { id, accept })
+      : previewVault.resolve(id, accept),
 
   listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 

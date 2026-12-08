@@ -103,6 +103,29 @@ export interface ConceptDetail {
   history?: MasteryPoint[];
 }
 
+/** One note in the vault (Obsidian-style Markdown with front matter). */
+export interface VaultNote {
+  path: string;
+  title: string;
+  concept: string | null;
+  tags: string[];
+  links: string[];
+  content: string;
+  body: string;
+  updated_at: string;
+}
+
+/** A rewrite the tutor proposed; nothing changes until the learner accepts. */
+export interface VaultSuggestion {
+  id: string;
+  path: string;
+  title: string;
+  before: string;
+  after: string;
+  reason: string;
+  created_at: string;
+}
+
 export interface MasteryPoint {
   concept_id: string;
   mastery: number;
