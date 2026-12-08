@@ -349,6 +349,14 @@ export const App: React.FC = () => {
     [send]
   );
 
+  const openOnMap = useCallback(
+    (id: string) => {
+      setMapSelect({ id, n: Date.now() });
+      setView("map");
+    },
+    [setView]
+  );
+
   const focus = useMemo(
     () => graph?.concepts.find((c) => c.id === (focusId ?? path?.target_id)) ?? null,
     [graph, focusId, path]
@@ -437,6 +445,8 @@ export const App: React.FC = () => {
             focus={focus}
             path={path}
             concepts={graph?.concepts ?? []}
+            graph={graph}
+            onOpenConcept={openOnMap}
             instrumentAnchors={anchors}
             pendingAction={pendingAction}
             onActionHandled={() => setPendingAction(null)}
@@ -454,10 +464,7 @@ export const App: React.FC = () => {
             onRefresh={refreshNotes}
             desktop={desktop}
             concepts={graph?.concepts ?? []}
-            onOpenConcept={(id) => {
-              setMapSelect({ id, n: Date.now() });
-              setView("map");
-            }}
+            onOpenConcept={openOnMap}
           />
         )}
       </main>

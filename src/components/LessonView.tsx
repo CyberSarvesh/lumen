@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import type {
   AssessorOutcome,
   CheckCardData,
   ConceptNode,
+  FullGraphResponse,
   LearningPathResponse,
   ToolChip,
   TutorTurn,
@@ -14,6 +15,8 @@ import { masteryColor, masteryWord } from "../lib/light";
 import { CheckCard, type CheckAnswer } from "./CheckCard";
 import { Composer } from "./Composer";
 import { PathRail } from "./PathRail";
+import { LessonStrip } from "./LessonStrip";
+import { analyse } from "../lib/graphMath";
 
 interface LessonViewProps {
   turns: TutorTurn[];
@@ -22,6 +25,8 @@ interface LessonViewProps {
   focus: ConceptNode | null;
   path: LearningPathResponse | null;
   concepts: ConceptNode[];
+  graph: FullGraphResponse | null;
+  onOpenConcept: (id: string) => void;
   instrumentAnchors: Record<string, string>;
   pendingAction: PendingComponentAction | null;
   onActionHandled: (id: string) => void;
@@ -46,10 +51,22 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   }, [turns]);
 
   const title = focus?.name ?? path?.target_name ?? "Your lesson";
+  const analysis = useMemo(
+    () => analyse(props.graph?.concepts ?? props.concepts, props.graph?.edges ?? []),
+    [props.graph, props.concepts]
+  );
 
   return (
     <div className="lesson">
       <div className="lesson-scroll">
+        <LessonStrip
+          focus={focus}
+          path={path}
+          analysis={analysis}
+          onOpenConcept={props.onOpenConcept}
+          onTeach={(name) => onSend(`Teach me ${name}.`)}
+          canTeach={canTeach}
+        />
         <article className="lesson-doc" aria-label="Lesson">
           <header className="lesson-head">
             <h1

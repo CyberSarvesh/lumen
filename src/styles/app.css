@@ -3808,3 +3808,209 @@ input[type="range"]:disabled {
     width: min(520px, calc(100% - 440px));
   }
 }
+
+/* ================================================== lesson: live strip */
+
+.strip {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 0 auto;
+  padding: 10px 28px 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 93%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: fade-up 420ms var(--ease) both;
+}
+
+.ego {
+  flex: none;
+  overflow: visible;
+}
+
+.ego-edge {
+  fill: none;
+  stroke-width: 1.3;
+}
+
+.ego-edge.is-out {
+  stroke-dasharray: 2 3;
+}
+
+.ego-node {
+  cursor: pointer;
+}
+
+.ego-glow {
+  filter: blur(4px);
+  transition: opacity var(--t-med);
+}
+
+[data-theme="day"] .ego-glow {
+  display: none;
+}
+
+.ego-core {
+  transition: r 200ms var(--ease);
+  animation: ego-ignite 1300ms var(--ease) both;
+}
+
+.ego-node:hover .ego-core {
+  r: 8;
+}
+
+.ego-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.8;
+  stroke-width: 1.2;
+}
+
+@keyframes ego-ignite {
+  0% {
+    filter: brightness(2.4) drop-shadow(0 0 8px var(--k5000));
+  }
+  100% {
+    filter: none;
+  }
+}
+
+.strip-path {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+}
+
+.strip-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.strip-line strong {
+  color: var(--text);
+  font-weight: 620;
+}
+
+.strip-count {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-hint {
+  color: var(--text-faint);
+}
+
+.strip-bar {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip-bar li {
+  flex: 1;
+}
+
+.strip-bar li.is-goal {
+  flex: 1.6;
+}
+
+.strip-bar button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 8px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--line);
+  cursor: pointer;
+  transition: transform 200ms var(--spring);
+}
+
+.strip-bar button:hover {
+  transform: scaleY(1.5);
+}
+
+.strip-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--c);
+  opacity: calc(0.25 + var(--m) * 0.75);
+  transform-origin: left;
+  transform: scaleX(var(--m));
+  animation: strip-heat 1100ms var(--ease) both;
+}
+
+.strip-bar li.is-lit .strip-fill {
+  transform: none;
+  opacity: 1;
+  box-shadow: 0 0 10px var(--c);
+}
+
+.strip-bar li.is-next button {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+  animation: next-pulse 2.2s ease-in-out infinite;
+}
+
+.strip-bar li.is-goal button {
+  outline: 1px solid var(--line-strong);
+  outline-offset: 2px;
+}
+
+@keyframes strip-heat {
+  from {
+    transform: scaleX(0);
+    filter: brightness(2);
+  }
+}
+
+@keyframes next-pulse {
+  50% {
+    outline-color: transparent;
+  }
+}
+
+.strip-next {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 620;
+}
+
+.strip-next:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lesson-doc {
+  padding-top: 56px;
+}
+
+@media (max-width: 720px) {
+  .ego {
+    display: none;
+  }
+}
