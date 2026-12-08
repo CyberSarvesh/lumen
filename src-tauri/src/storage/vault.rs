@@ -1,0 +1,382 @@
+//! The vault: one Markdown note per idea, Obsidian-compatible.
+//!
+//! Notes are plain `.md` files with a small front-matter block and `[[wikilinks]]`,
+//! so the folder can be opened in Obsidian as-is. The tutor may create notes, but
+//! never overwrites one: it files a *suggestion* (stored under `.suggestions/`) that
+//! the learner accepts or rejects. A suggestion only applies if the note hasn't
+//! changed since it was made, so nothing the learner wrote is ever lost.
+
+use crate::graph::GraphStore;
+use anyhow::{anyhow, bail, Result};
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VaultNote {
+    /// File name inside the vault, e.g. `derivative.md`.
+    pub path: String,
+    pub title: String,
+    /// The map concept this note is about, if any.
+    pub concept: Option<String>,
+    pub tags: Vec<String>,
+    /// Targets of `[[wikilinks]]` in the body, in order, without duplicates.
+    pub links: Vec<String>,
+    /// The whole file, front matter included.
+    pub content: String,
+    /// The note without its front matter.
+    pub body: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VaultSuggestion {
+    pub id: String,
+    pub path: String,
+    pub title: String,
+    /// The note's full content when the suggestion was made.
+    pub before: String,
+    /// The full content the suggestion would write.
+    pub after: String,
+    pub reason: String,
+    pub created_at: String,
+}
+
+pub fn vault_dir() -> PathBuf {
+    GraphStore::find_repo_root().join("vault")
+}
+
+fn suggestions_dir(dir: &Path) -> PathBuf {
+    dir.join(".suggestions")
+}
+
+/// Only flat, lower-case `name.md` files: no paths, no traversal, no surprises.
+pub fn safe_name(name: &str) -> Result<String> {
+    let n = name.trim();
+    let stem = n.strip_suffix(".md").ok_or_else(|| anyhow!("Note names end in .md: '{}'", n))?;
+    let ok = !stem.is_empty()
+        && stem.len() <= 80
+        && stem.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && stem.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+    if !ok {
+        bail!("Not a valid note name: '{}'", n);
+    }
+    Ok(n.to_string())
+}
+
+/// `"Chain Rule (calculus)"` → `chain-rule-calculus`.
+pub fn slugify(title: &str) -> String {
+    let mut out = String::new();
+    for c in title.to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let s: String = out.trim_matches('-').chars().take(70).collect();
+    let s = s.trim_end_matches('-').to_string();
+    if s.is_empty() {
+        "note".to_string()
+    } else {
+        s
+    }
+}
+
+/// Split `---\nkey: value\n---\nbody` into (front matter lines, body).
+fn split_front_matter(raw: &str) -> (Vec<(String, String)>, &str) {
+    let text = raw.strip_prefix('\u{feff}').unwrap_or(raw);
+    let Some(rest) = text.strip_prefix("---\n").or_else(|| text.strip_prefix("---\r\n")) else {
+        return (Vec::new(), text);
+    };
+    let mut fields = Vec::new();
+    let mut offset = 0;
+    for line in rest.split_inclusive('\n') {
+        offset += line.len();
+        let l = line.trim_end_matches(['\r', '\n']);
+        if l == "---" {
+            return (fields, &rest[offset..]);
+        }
+        if let Some((k, v)) = l.split_once(':') {
+            fields.push((k.trim().to_lowercase(), v.trim().to_string()));
+        }
+    }
+    // No closing fence: treat the whole thing as body.
+    (Vec::new(), text)
+}
+
+fn front_matter_block(raw: &str) -> &str {
+    let (fields, body) = split_front_matter(raw);
+    if fields.is_empty() && body.len() == raw.len() {
+        return "";
+    }
+    &raw[..raw.len() - body.len()]
+}
+
+fn parse_list(v: &str) -> Vec<String> {
+    v.trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|s| s.trim().trim_matches(['"', '\'']).to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` → `Target`.
+pub fn extract_links(body: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = body;
+    while let Some(i) = rest.find("[[") {
+        rest = &rest[i + 2..];
+        let Some(j) = rest.find("]]") else { break };
+        let inner = &rest[..j];
+        rest = &rest[j + 2..];
+        if inner.contains('\n') {
+            continue;
+        }
+        let target = inner.split(['|', '#']).next().unwrap_or("").trim();
+        if !target.is_empty() && !out.iter().any(|t| t.eq_ignore_ascii_case(target)) {
+            out.push(target.to_string());
+        }
+    }
+    out
+}
+
+pub fn parse_note(path: &str, raw: &str, updated_at: String) -> VaultNote {
+    let (fields, body) = split_front_matter(raw);
+    let get = |k: &str| fields.iter().find(|(key, _)| key == k).map(|(_, v)| v.trim_matches(['"', '\'']).to_string());
+    let title = get("title")
+        .filter(|t| !t.is_empty())
+        .or_else(|| body.lines().find(|l| l.starts_with("# ")).map(|l| l[2..].trim().to_string()))
+        .unwrap_or_else(|| path.trim_end_matches(".md").replace('-', " "));
+    VaultNote {
+        path: path.to_string(),
+        title,
+        concept: get("concept").filter(|c| !c.is_empty()),
+        tags: fields.iter().find(|(k, _)| k == "tags").map(|(_, v)| parse_list(v)).unwrap_or_default(),
+        links: extract_links(body),
+        content: raw.to_string(),
+        body: body.to_string(),
+        updated_at,
+    }
+}
+
+fn modified(path: &Path) -> String {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .map(|t| chrono::DateTime::<Utc>::from(t).to_rfc3339())
+        .unwrap_or_default()
+}
+
+/// Write via a temporary file and rename, so a crash never leaves half a note.
+fn atomic_write(path: &Path, content: &str) -> Result<()> {
+    let dir = path.parent().ok_or_else(|| anyhow!("no parent directory"))?;
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!(".{}.tmp", Uuid::new_v4()));
+    std::fs::write(&tmp, content)?;
+    std::fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })?;
+    Ok(())
+}
+
+pub fn list_notes(dir: &Path) -> Result<Vec<VaultNote>> {
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut notes = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else { continue };
+        if safe_name(name).is_err() || !path.is_file() {
+            continue;
+        }
+        let raw = std::fs::read_to_string(&path).unwrap_or_default();
+        notes.push(parse_note(name, &raw, modified(&path)));
+    }
+    notes.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    Ok(notes)
+}
+
+pub fn read_note(dir: &Path, name: &str) -> Result<VaultNote> {
+    let name = safe_name(name)?;
+    let path = dir.join(&name);
+    let raw = std::fs::read_to_string(&path).map_err(|_| anyhow!("No note named '{}'", name))?;
+    Ok(parse_note(&name, &raw, modified(&path)))
+}
+
+/// The learner's own save: writes exactly what they typed.
+pub fn write_note(dir: &Path, name: &str, content: &str) -> Result<VaultNote> {
+    let name = safe_name(name)?;
+    let path = dir.join(&name);
+    atomic_write(&path, content)?;
+    Ok(parse_note(&name, content, modified(&path)))
+}
+
+/// Create a new note from a title; never overwrites. Returns the new note.
+pub fn create_note(dir: &Path, title: &str, concept: Option<&str>, body: &str) -> Result<VaultNote> {
+    let title = title.trim();
+    if title.is_empty() {
+        bail!("A note needs a title");
+    }
+    let base = slugify(title);
+    let name = (1..100)
+        .map(|i| if i == 1 { format!("{base}.md") } else { format!("{base}-{i}.md") })
+        .find(|n| !dir.join(n).exists())
+        .ok_or_else(|| anyhow!("Too many notes named '{}'", title))?;
+    let mut fm = format!("---\ntitle: {}\n", title.replace('\n', " "));
+    if let Some(c) = concept.map(str::trim).filter(|c| !c.is_empty()) {
+        fm.push_str(&format!("concept: {c}\n"));
+    }
+    fm.push_str("---\n\n");
+    let content = format!("{fm}{}\n", body.trim());
+    write_note(dir, &name, &content)
+}
+
+/// File a suggested rewrite of a note's body. The front matter is kept as is.
+pub fn suggest_edit(dir: &Path, name: &str, new_body: &str, reason: &str) -> Result<VaultSuggestion> {
+    let note = read_note(dir, name)?;
+    let after = format!("{}{}\n", front_matter_block(&note.content), new_body.trim());
+    if after == note.content {
+        bail!("That suggestion would not change '{}'", note.path);
+    }
+    let s = VaultSuggestion {
+        id: format!("sug-{}", &Uuid::new_v4().to_string()[..8]),
+        path: note.path.clone(),
+        title: note.title.clone(),
+        before: note.content,
+        after,
+        reason: reason.trim().to_string(),
+        created_at: Utc::now().to_rfc3339(),
+    };
+    atomic_write(&suggestions_dir(dir).join(format!("{}.json", s.id)), &serde_json::to_string_pretty(&s)?)?;
+    Ok(s)
+}
+
+pub fn list_suggestions(dir: &Path) -> Result<Vec<VaultSuggestion>> {
+    let sd = suggestions_dir(dir);
+    if !sd.exists() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(&sd)? {
+        let path = entry?.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        if let Ok(s) = serde_json::from_str::<VaultSuggestion>(&std::fs::read_to_string(&path).unwrap_or_default()) {
+            out.push(s);
+        }
+    }
+    out.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    Ok(out)
+}
+
+fn suggestion_path(dir: &Path, id: &str) -> Result<PathBuf> {
+    let ok = id.starts_with("sug-") && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    if !ok {
+        bail!("Not a suggestion id: '{}'", id);
+    }
+    Ok(suggestions_dir(dir).join(format!("{id}.json")))
+}
+
+/// Accept (apply) or reject (discard) a suggestion. Accepting fails, and keeps the
+/// suggestion, if the note was edited after the suggestion was made.
+pub fn resolve_suggestion(dir: &Path, id: &str, accept: bool) -> Result<Option<VaultNote>> {
+    let sp = suggestion_path(dir, id)?;
+    let s: VaultSuggestion = serde_json::from_str(
+        &std::fs::read_to_string(&sp).map_err(|_| anyhow!("No suggestion '{}'", id))?,
+    )?;
+    if !accept {
+        std::fs::remove_file(&sp)?;
+        return Ok(None);
+    }
+    let current = read_note(dir, &s.path)?;
+    if current.content != s.before {
+        bail!("'{}' changed after this suggestion was made; it was not applied", s.title);
+    }
+    let note = write_note(dir, &s.path, &s.after)?;
+    std::fs::remove_file(&sp)?;
+    Ok(Some(note))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp() -> PathBuf {
+        let d = std::env::temp_dir().join(format!("lumen-vault-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn names_are_flat_and_safe() {
+        assert!(safe_name("derivative.md").is_ok());
+        assert!(safe_name("chain-rule_2.md").is_ok());
+        for bad in ["../x.md", "a/b.md", "x.txt", ".hidden.md", "Upper.md", "", ".md", "a b.md", "..\\x.md"] {
+            assert!(safe_name(bad).is_err(), "{bad} should be rejected");
+        }
+        assert_eq!(slugify("Chain Rule (calculus)!"), "chain-rule-calculus");
+        assert_eq!(slugify("∂/∂x"), "x");
+        assert_eq!(slugify("???"), "note");
+    }
+
+    #[test]
+    fn parses_front_matter_and_links() {
+        let raw = "---\ntitle: Derivative\nconcept: derivative\ntags: [maths, calculus]\n---\n\nSee [[Slope]], [[Limit|limits]] and [[slope#rise]].\n[[\nnot a link]]";
+        let n = parse_note("derivative.md", raw, String::new());
+        assert_eq!(n.title, "Derivative");
+        assert_eq!(n.concept.as_deref(), Some("derivative"));
+        assert_eq!(n.tags, vec!["maths", "calculus"]);
+        assert_eq!(n.links, vec!["Slope", "Limit"]);
+        assert!(n.body.starts_with("\nSee"));
+
+        let plain = parse_note("my-idea.md", "# A heading\ntext", String::new());
+        assert_eq!(plain.title, "A heading");
+        assert!(plain.concept.is_none());
+        assert_eq!(parse_note("my-idea.md", "text", String::new()).title, "my idea");
+    }
+
+    #[test]
+    fn create_never_overwrites() {
+        let d = tmp();
+        let a = create_note(&d, "Slope", Some("slope"), "Rise over run.").unwrap();
+        let b = create_note(&d, "Slope", None, "Another.").unwrap();
+        assert_eq!(a.path, "slope.md");
+        assert_eq!(b.path, "slope-2.md");
+        assert_eq!(read_note(&d, "slope.md").unwrap().body.trim(), "Rise over run.");
+        assert_eq!(list_notes(&d).unwrap().len(), 2);
+        assert!(read_note(&d, "../slope.md").is_err());
+    }
+
+    #[test]
+    fn suggestions_keep_front_matter_and_respect_learner_edits() {
+        let d = tmp();
+        create_note(&d, "Slope", Some("slope"), "Rise over run.").unwrap();
+
+        // Accept: front matter kept, body replaced.
+        let s = suggest_edit(&d, "slope.md", "Rise over run, with an example.", "add an example").unwrap();
+        assert_eq!(list_suggestions(&d).unwrap().len(), 1);
+        let n = resolve_suggestion(&d, &s.id, true).unwrap().unwrap();
+        assert_eq!(n.concept.as_deref(), Some("slope"));
+        assert_eq!(n.body.trim(), "Rise over run, with an example.");
+        assert!(list_suggestions(&d).unwrap().is_empty());
+
+        // Conflict: the learner edited after the suggestion, so it is not applied.
+        let s2 = suggest_edit(&d, "slope.md", "Something else.", "rewrite").unwrap();
+        write_note(&d, "slope.md", &format!("{}My own words.\n", front_matter_block(&n.content))).unwrap();
+        assert!(resolve_suggestion(&d, &s2.id, true).is_err());
+        assert_eq!(read_note(&d, "slope.md").unwrap().body.trim(), "My own words.");
+        assert_eq!(list_suggestions(&d).unwrap().len(), 1);
+
+        // Reject discards it.
+        assert!(resolve_suggestion(&d, &s2.id, false).unwrap().is_none());
+        assert!(list_suggestions(&d).unwrap().is_empty());
+
+        // No-op suggestions and bad ids are refused.
+        assert!(suggest_edit(&d, "slope.md", "My own words.", "same").is_err());
+        assert!(resolve_suggestion(&d, "../../etc", true).is_err());
+    }
+}

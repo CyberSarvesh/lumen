@@ -5,6 +5,7 @@ pub mod prompt;
 use crate::agent::keychain::LlmProvider;
 use crate::agent::prompt::{build_system_prompt, ComponentManifest, InteractionEvent};
 use crate::graph::GraphStore;
+use crate::storage::vault;
 use crate::storage::{append_session_log, write_notebook_page, AgentActionLogEntry};
 use anyhow::{anyhow, Result};
 use chrono::Utc;
@@ -36,6 +37,7 @@ fn tool_category(name: &str) -> &'static str {
     } else if matches!(
         name,
         "open_component" | "close_component" | "arrange_layout" | "ask_check_question"
+            | "vault_list" | "vault_read" | "vault_create_note" | "vault_suggest_edit"
     ) {
         "workspace"
     } else {
@@ -192,6 +194,46 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                     "concept_ids": { "type": "array", "items": { "type": "string" } }
                 },
                 "required": ["title", "summary", "markdown_body", "concept_ids"]
+            }
+        }),
+        json!({
+            "name": "vault_list",
+            "description": "List the learner's vault notes (one Markdown note per idea, Obsidian-style): path, title, linked concept and outgoing [[wikilinks]]. Bodies are not included; use vault_read.",
+            "input_schema": { "type": "object", "properties": {} }
+        }),
+        json!({
+            "name": "vault_read",
+            "description": "Read one vault note in full.",
+            "input_schema": {
+                "type": "object",
+                "properties": { "path": { "type": "string", "description": "File name from vault_list, e.g. 'derivative.md'" } },
+                "required": ["path"]
+            }
+        }),
+        json!({
+            "name": "vault_create_note",
+            "description": "Create a NEW vault note (never overwrites; use vault_suggest_edit for existing notes). Write Markdown + KaTeX, link related ideas with [[Idea Name]] using names from the map, and keep it short and in plain words. Link it to a map concept with concept_id when there is one.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "concept_id": { "type": "string", "description": "Optional map concept this note is about" },
+                    "markdown": { "type": "string", "description": "The note body (no front matter)" }
+                },
+                "required": ["title", "markdown"]
+            }
+        }),
+        json!({
+            "name": "vault_suggest_edit",
+            "description": "Suggest a rewrite of an EXISTING vault note. The learner sees a before/after and accepts or rejects it; nothing changes until they accept. Give the full new body (no front matter). Keep the learner's own words where they are right; add, correct or connect rather than replace.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string" },
+                    "markdown": { "type": "string", "description": "The full new body" },
+                    "reason": { "type": "string", "description": "One short sentence the learner will see, e.g. 'Adds a worked example and links [[Chain Rule]]'" }
+                },
+                "required": ["path", "markdown", "reason"]
             }
         }),
         json!({
@@ -440,6 +482,34 @@ pub fn execute_tool(
                 }
                 (Err(e), _) | (_, Err(e)) => Err(e),
             }
+        }
+        "vault_list" => vault::list_notes(&vault::vault_dir()).map(|notes| {
+            json!(notes
+                .iter()
+                .map(|n| json!({ "path": n.path, "title": n.title, "concept": n.concept, "links": n.links }))
+                .collect::<Vec<_>>())
+        }),
+        "vault_read" => {
+            let path = input.get("path").and_then(|v| v.as_str()).unwrap_or("");
+            vault::read_note(&vault::vault_dir(), path).map(|n| json!({ "path": n.path, "title": n.title, "concept": n.concept, "content": n.content }))
+        }
+        "vault_create_note" => {
+            let title = input.get("title").and_then(|v| v.as_str()).unwrap_or("");
+            let concept = input.get("concept_id").and_then(|v| v.as_str());
+            let body = input.get("markdown").and_then(|v| v.as_str()).unwrap_or("");
+            vault::create_note(&vault::vault_dir(), title, concept, body).map(|n| {
+                let _ = app.emit("vault:updated", json!({ "reason": "created", "path": n.path }));
+                json!({ "status": "created", "path": n.path, "title": n.title })
+            })
+        }
+        "vault_suggest_edit" => {
+            let path = input.get("path").and_then(|v| v.as_str()).unwrap_or("");
+            let body = input.get("markdown").and_then(|v| v.as_str()).unwrap_or("");
+            let reason = input.get("reason").and_then(|v| v.as_str()).unwrap_or("");
+            vault::suggest_edit(&vault::vault_dir(), path, body, reason).map(|s| {
+                let _ = app.emit("vault:suggestion", &s);
+                json!({ "status": "waiting_for_learner", "suggestion_id": s.id, "note": "The learner will accept or reject this; do not assume it was applied." })
+            })
         }
         "open_component" => {
             let cid = input.get("component_id").and_then(|v| v.as_str()).unwrap_or("");

@@ -16,3 +16,6 @@ dist/
 Thumbs.db
 
 # Note: data/learner.rl IS intentionally tracked for judges!
+
+# Vault: pending AI suggestions are per-machine state
+vault/.suggestions/

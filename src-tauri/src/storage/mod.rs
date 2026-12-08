@@ -1,3 +1,5 @@
+pub mod vault;
+
 use crate::graph::GraphStore;
 use anyhow::Result;
 use chrono::Utc;

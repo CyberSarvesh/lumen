@@ -8,6 +8,7 @@ use crate::agent::prompt::{ComponentManifest, InteractionEvent};
 use crate::agent::{run_agent_turn, ChatMessage};
 use crate::graph::types::*;
 use crate::graph::GraphStore;
+use crate::storage::vault::{self, VaultNote, VaultSuggestion};
 use crate::storage::{append_session_log, list_notebook_pages, AgentActionLogEntry, NotebookPage};
 use chrono::Utc;
 use serde_json::{json, Value as JsonValue};
@@ -220,6 +221,32 @@ fn list_notes() -> Result<Vec<NotebookPage>, String> {
 }
 
 #[tauri::command]
+fn list_vault_notes() -> Result<Vec<VaultNote>, String> {
+    vault::list_notes(&vault::vault_dir()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_vault_note(path: String, content: String) -> Result<VaultNote, String> {
+    vault::write_note(&vault::vault_dir(), &path, &content).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn create_vault_note(title: String, concept: Option<String>, body: Option<String>) -> Result<VaultNote, String> {
+    vault::create_note(&vault::vault_dir(), &title, concept.as_deref(), body.as_deref().unwrap_or(""))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_vault_suggestions() -> Result<Vec<VaultSuggestion>, String> {
+    vault::list_suggestions(&vault::vault_dir()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn resolve_vault_suggestion(id: String, accept: bool) -> Result<Option<VaultNote>, String> {
+    vault::resolve_suggestion(&vault::vault_dir(), &id, accept).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn get_api_key_status() -> JsonValue {
     let active = keychain::get_active_provider();
     let gemini_src = keychain::provider_key_source(keychain::LlmProvider::Gemini);
@@ -316,6 +343,11 @@ pub fn run() {
             send_tutor_message,
             submit_check_answer,
             list_notes,
+            list_vault_notes,
+            save_vault_note,
+            create_vault_note,
+            list_vault_suggestions,
+            resolve_vault_suggestion,
             get_api_key_status,
             save_api_key,
             delete_api_key,
