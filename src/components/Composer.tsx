@@ -9,6 +9,8 @@ interface ComposerProps {
   disabledHint?: string;
   busy?: boolean;
   large?: boolean;
+  /** One-tap replies shown above the field. */
+  chips?: { label: string; text: string }[];
 }
 
 /** One writing field for the whole app: Enter sends, Shift+Enter breaks a line. */
@@ -19,6 +21,7 @@ export const Composer: React.FC<ComposerProps> = ({
   disabledHint,
   busy = false,
   large = false,
+  chips,
 }) => {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -39,6 +42,22 @@ export const Composer: React.FC<ComposerProps> = ({
 
   return (
     <div className={`composer ${large ? "composer-large" : ""} ${disabled ? "is-disabled" : ""}`}>
+      {chips && chips.length > 0 && (
+        <div className={`composer-chips ${busy ? "is-busy" : ""}`} role="group" aria-label="Quick replies">
+          {chips.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              className="composer-chip"
+              disabled={disabled || busy}
+              title={disabled ? disabledHint : c.text}
+              onClick={() => onSend(c.text)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="composer-field">
         <textarea
           ref={ref}

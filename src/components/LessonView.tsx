@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import type {
@@ -19,6 +19,19 @@ import { LessonStrip } from "./LessonStrip";
 import { analyse, readyAfter, type Analysis } from "../lib/graphMath";
 import { CalibrationBadge } from "./CalibrationBadge";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
+
+interface Driven {
+  id: string;
+  action: string;
+  n: number;
+}
+
+const CHIPS = [
+  { label: "Explain it differently", text: "Explain that another way, from a different angle." },
+  { label: "Give me an example", text: "Give me a concrete example of that." },
+  { label: "Simpler, please", text: "That's a lot. Can you say it more simply?" },
+  { label: "Quiz me", text: "Quiz me on this with a check." },
+];
 
 interface LessonViewProps {
   turns: TutorTurn[];
@@ -61,6 +74,21 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   const conceptList = useMemo(() => [...analysis.byId.values()], [analysis]);
   const matcher = useConceptMatcher(conceptList);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // When the tutor drives an instrument, light it up for a moment and bring it into view.
+  const [driven, setDriven] = useState<Driven | null>(null);
+  useEffect(() => {
+    const a = props.pendingAction;
+    if (!a) return;
+    setDriven({ id: a.componentId, action: a.action, n: a.timestamp });
+    const el = document.getElementById(`instrument-${a.componentId}`);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 110 || r.top > window.innerHeight - 160) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    const t = window.setTimeout(() => setDriven(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [props.pendingAction]);
 
   // Only the newest check listens to the keyboard.
   const activeCheckTurn = useMemo(() => {
@@ -109,6 +137,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               activeCheck={turn.id === activeCheckTurn}
               analysis={analysis}
               matcher={matcher}
+              driven={driven}
               {...props}
             />
           ))}
@@ -121,6 +150,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
           placeholder="Reply, ask, or think out loud…"
           onSend={onSend}
           busy={isStreaming}
+          chips={turns.length > 0 ? CHIPS : undefined}
           disabled={!canTeach}
           disabledHint="This is a preview. The tutor runs in the desktop app (npm run tauri:dev)."
         />
@@ -146,12 +176,13 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   );
 };
 
-const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher> }> = ({
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; driven: Driven | null }> = ({
   turn,
   live,
   activeCheck,
   analysis,
   matcher,
+  driven,
   canTeach,
   concepts,
   ...p
@@ -196,7 +227,16 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
         if (!entry) return null;
         const Comp = entry.Component;
         return (
-          <figure key={id} className="instrument" id={`instrument-${id}`}>
+          <figure
+            key={id}
+            className={`instrument ${driven?.id === id ? "is-driven" : ""}`}
+            id={`instrument-${id}`}
+          >
+            {driven?.id === id && (
+              <figcaption key={driven.n} className="instrument-driven">
+                <span className="trace-dot" aria-hidden="true" /> Lumen is {driven.action.replace(/_/g, " ")}
+              </figcaption>
+            )}
             <Comp
               manifest={entry.manifest}
               pendingAction={p.pendingAction}
@@ -234,11 +274,25 @@ const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
   const running = tools.some((t) => !t.done);
   const failed = tools.filter((t) => t.isError).length;
   const phrases = [...new Set(tools.map((t) => toolPhrase(t.name)))];
+  const current = tools.find((t) => !t.done);
   return (
     <details className={`trace ${running ? "is-running" : ""}`}>
-      <summary>
+      <summary aria-live="polite">
         <span className="trace-dot" aria-hidden="true" />
-        {sentence(phrases)}
+        {current ? (
+          <span key={current.id} className="trace-now">
+            {nowPhrase(current.name)}…
+          </span>
+        ) : (
+          sentence(phrases)
+        )}
+        {running && (
+          <span className="trace-steps" aria-hidden="true">
+            {tools.map((t) => (
+              <i key={t.id} className={t.done ? (t.isError ? "is-error" : "is-done") : "is-live"} />
+            ))}
+          </span>
+        )}
         {failed > 0 && <span className="trace-failed"> ({failed} failed and retried)</span>}
       </summary>
       <ol className="trace-list">
@@ -321,6 +375,34 @@ const TOOL_PHRASES: Record<string, string> = {
   close_component: "closed an instrument",
   arrange_layout: "arranged the lesson",
 };
+
+const TOOL_NOW: Record<string, string> = {
+  get_subgraph: "Reading the ideas around this one",
+  learning_path: "Tracing your path",
+  find_bridges: "Looking for bridges from what you know",
+  blocking_misconceptions: "Checking for shadows",
+  update_mastery: "Updating your map",
+  record_misconception: "Marking a misconception",
+  resolve_misconception: "Clearing a misconception",
+  add_concept: "Adding an idea to your map",
+  add_edge: "Connecting two ideas",
+  log_check: "Logging a check",
+  suggest_next: "Choosing what comes next",
+  save_session_summary: "Saving notes",
+  ask_check_question: "Writing a check",
+  open_component: "Opening an instrument",
+  close_component: "Closing an instrument",
+  arrange_layout: "Arranging the lesson",
+};
+
+/** What the tutor is doing right now, in the present tense. */
+function nowPhrase(name: string): string {
+  if (name.includes("__")) {
+    const [component, action] = name.split("__");
+    return `Working the ${componentById[component]?.manifest.title ?? component}: ${action.replace(/_/g, " ")}`;
+  }
+  return TOOL_NOW[name] ?? sentence([name.replace(/_/g, " ")]);
+}
 
 function toolPhrase(name: string): string {
   if (name.includes("__")) {
