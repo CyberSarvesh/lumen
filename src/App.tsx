@@ -310,6 +310,29 @@ export const App: React.FC = () => {
 
   const submitCheck = useCallback(
     async (card: CheckCardData, a: CheckAnswer): Promise<AssessorOutcome | null> => {
+      // Preview: no Assessor, so grade against the answer key here and light the
+      // local map, so the reward and the strip can be seen without the desktop app.
+      if (!desktop) {
+        await new Promise((r) => setTimeout(r, 420));
+        const prev = graph?.concepts.find((c) => c.id === card.concept_id)?.mastery ?? 0;
+        const graded = Boolean(card.expected_answer) && !a.unsure;
+        const correct = graded && norm(a.answer) === norm(card.expected_answer!);
+        const delta = !graded ? 0 : correct ? 0.08 + 0.1 * a.confidence : -(0.04 + 0.06 * a.confidence);
+        const next = Math.min(1, Math.max(0, prev + delta));
+        setGraph((g) =>
+          g ? { ...g, concepts: g.concepts.map((c) => (c.id === card.concept_id ? { ...c, mastery: next } : c)) } : g
+        );
+        return {
+          concept_id: card.concept_id,
+          graded,
+          correct,
+          mastery_delta: next - prev,
+          new_mastery: next,
+          check_id: `preview-${Date.now()}`,
+          misconception_recorded: null,
+          transaction_mode: "preview",
+        };
+      }
       // Grading happens in the Rust Assessor; the UI only shows its verdict.
       let outcome: AssessorOutcome | null = null;
       try {
@@ -346,7 +369,7 @@ export const App: React.FC = () => {
       void send(`My answer to the check on \`${card.concept_id}\`: "${a.answer}" (${verdict}).${sure}${why}`);
       return outcome;
     },
-    [send]
+    [send, desktop, graph]
   );
 
   const openOnMap = useCallback(
@@ -505,3 +528,7 @@ export const App: React.FC = () => {
 };
 
 export default App;
+
+function norm(s: string) {
+  return s.replace(/\s+/g, " ").trim().toLowerCase();
+}

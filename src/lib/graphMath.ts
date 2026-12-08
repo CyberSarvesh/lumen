@@ -110,6 +110,16 @@ export interface Simulation {
 }
 
 /** What would change if this idea were mastered? */
+/** Ideas that became ready (all prerequisites lit) when `id` went from `from` to `to`. */
+export function readyAfter(a: Analysis, id: string, from: number, to: number): string[] {
+  const m = new Map([...a.byId.values()].map((c) => [c.id, c.mastery]));
+  m.set(id, from);
+  const before = frontierOf(a, m);
+  m.set(id, to);
+  const after = frontierOf(a, m);
+  return [...after].filter((x) => !before.has(x) && x !== id);
+}
+
 export function simulate(a: Analysis, id: string): Simulation {
   const mastery = new Map([...a.byId.values()].map((c) => [c.id, c.mastery]));
   mastery.set(id, 0.92);

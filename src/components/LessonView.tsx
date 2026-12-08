@@ -16,7 +16,8 @@ import { CheckCard, type CheckAnswer } from "./CheckCard";
 import { Composer } from "./Composer";
 import { PathRail } from "./PathRail";
 import { LessonStrip } from "./LessonStrip";
-import { analyse } from "../lib/graphMath";
+import { analyse, readyAfter, type Analysis } from "../lib/graphMath";
+import { CalibrationBadge } from "./CalibrationBadge";
 
 interface LessonViewProps {
   turns: TutorTurn[];
@@ -56,6 +57,12 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     [props.graph, props.concepts]
   );
 
+  // Only the newest check listens to the keyboard.
+  const activeCheckTurn = useMemo(() => {
+    for (let i = turns.length - 1; i >= 0; i--) if (turns[i].checkCard && !turns[i].checkCard!.answered) return turns[i].id;
+    return null;
+  }, [turns]);
+
   return (
     <div className="lesson">
       <div className="lesson-scroll">
@@ -66,7 +73,9 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
           onOpenConcept={props.onOpenConcept}
           onTeach={(name) => onSend(`Teach me ${name}.`)}
           canTeach={canTeach}
-        />
+        >
+          <CalibrationBadge />
+        </LessonStrip>
         <article className="lesson-doc" aria-label="Lesson">
           <header className="lesson-head">
             <h1
@@ -92,6 +101,8 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               key={turn.id}
               turn={turn}
               live={isStreaming && i === turns.length - 1}
+              activeCheck={turn.id === activeCheckTurn}
+              analysis={analysis}
               {...props}
             />
           ))}
@@ -121,9 +132,11 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   );
 };
 
-const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean }> = ({
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis }> = ({
   turn,
   live,
+  activeCheck,
+  analysis,
   canTeach,
   concepts,
   ...p
@@ -181,7 +194,17 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean }> 
       })}
 
       {turn.checkCard && (
-        <CheckCard card={turn.checkCard} onSubmit={p.onSubmitCheck} disabled={!canTeach} />
+        <CheckCard
+          card={turn.checkCard}
+          onSubmit={p.onSubmitCheck}
+          active={activeCheck}
+          conceptName={nameOf(concepts, turn.checkCard.concept_id)}
+          nowReady={(id, from, to) =>
+            readyAfter(analysis, id, from, to).map((x) => analysis.byId.get(x)?.name ?? x)
+          }
+          onAsk={p.onSend}
+          canAsk={canTeach}
+        />
       )}
 
       {turn.assessorNote && (
