@@ -46,8 +46,8 @@ export function readPalette(): Palette {
     accent: hexToRgb(v("--accent") || "#ffbf7a"),
     text: hexToRgb(v("--text") || "#ede8df"),
     textSoft: hexToRgb(v("--text-soft") || "#b8bccb"),
-    bg: hexToRgb(v("--bg") || "#121a30"),
-    line: v("--line-strong") || "rgba(190,202,240,0.26)",
+    bg: hexToRgb(v("--bg") || "#0b0b0c"),
+    line: v("--line-strong") || "rgba(236,230,220,0.18)",
     night: document.documentElement.getAttribute("data-theme") !== "day",
   };
 }

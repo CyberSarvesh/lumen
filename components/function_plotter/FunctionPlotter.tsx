@@ -313,7 +313,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
       const bx = Math.max(12, Math.min(W - boxW - 12, ax - boxW / 2));
       const by = Math.max(10, ay - boxH / 2);
 
-      ctx.fillStyle = "rgba(24, 30, 44, 0.9)";
+      ctx.fillStyle = "rgba(18, 18, 20, 0.9)";
       ctx.beginPath();
       ctx.roundRect(bx, by, boxW, boxH, 6);
       ctx.fill();

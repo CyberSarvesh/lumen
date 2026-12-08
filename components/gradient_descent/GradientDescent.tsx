@@ -336,7 +336,7 @@ export const GradientDescent: React.FC<ComponentProps> = ({
       ctx.font = '500 12px "Source Serif 4", Georgia, serif';
       const tw = ctx.measureText(annotation).width;
       const boxW = Math.min(W - 24, tw + 22);
-      ctx.fillStyle = "rgba(24, 30, 44, 0.9)";
+      ctx.fillStyle = "rgba(18, 18, 20, 0.9)";
       ctx.beginPath();
       ctx.roundRect(12, 12, boxW, 28, 6);
       ctx.fill();
