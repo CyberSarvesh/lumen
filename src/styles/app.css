@@ -4844,3 +4844,149 @@ input[type="range"]:disabled {
   place-content: center;
   text-align: center;
 }
+
+/* --------------------------------------------- notes: timeline & search */
+
+.notes-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 10px;
+  padding: 0 6px 0 11px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--text-faint);
+  transition: border-color var(--t-fast);
+}
+
+.notes-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.notes-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.notes-search input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.notes-search-count {
+  margin: 0 12px 10px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.notes-timeline {
+  position: relative;
+}
+
+/* A thread through the sessions; each bead glows with how warm its ideas are now. */
+.notes-timeline::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 6px;
+  width: 1px;
+  background: linear-gradient(var(--line-strong), var(--line) 80%, transparent);
+}
+
+.notes-timeline li {
+  position: relative;
+  padding-left: 14px;
+}
+
+.notes-timeline li::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--w);
+  box-shadow: 0 0 8px var(--w);
+}
+
+.note-link-mine {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  color: var(--text-faint);
+}
+
+mark.find {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: inherit;
+}
+
+.concept-chip-pct {
+  margin-left: 4px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.note-since {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.note-since-bar {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.note-since-bar i {
+  width: 18px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.note-mine {
+  margin-top: 48px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.note-mine h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.note-mine-saved {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.note-mine textarea {
+  width: 100%;
+  min-height: 110px;
+  resize: vertical;
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.55;
+}

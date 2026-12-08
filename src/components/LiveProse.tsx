@@ -119,7 +119,9 @@ export const ConceptLinkLayer: React.FC<{
   onOpen: (id: string) => void;
   onAsk: (text: string) => void;
   canAsk: boolean;
-}> = ({ rootRef, matcher, onOpen, onAsk, canAsk }) => {
+  /** Offer select-to-ask on prose selections. */
+  selectable?: boolean;
+}> = ({ rootRef, matcher, onOpen, onAsk, canAsk, selectable = true }) => {
   const [card, setCard] = useState<Card | null>(null);
   const hideT = useRef<number | undefined>(undefined);
   const [sel, setSel] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -155,6 +157,7 @@ export const ConceptLinkLayer: React.FC<{
       if (el?.dataset.id && e.key === "Enter") onOpen(el.dataset.id);
     };
     const up = () => {
+      if (!selectable) return;
       window.setTimeout(() => {
         const s = window.getSelection();
         const text = s?.toString().trim() ?? "";
@@ -183,7 +186,7 @@ export const ConceptLinkLayer: React.FC<{
       root.removeEventListener("mouseup", up);
       root.removeEventListener("scroll", scroll, true);
     };
-  }, [rootRef, show, onOpen]);
+  }, [rootRef, show, onOpen, selectable]);
 
   useEffect(() => {
     if (!sel) return;

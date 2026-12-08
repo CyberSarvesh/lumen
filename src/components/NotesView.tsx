@@ -1,7 +1,49 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PenLine, Search, X } from "lucide-react";
 import type { ConceptNode, NotebookPage } from "../types/lumen";
-import { RichMarkdown } from "../lib/markdown";
 import { masteryColor } from "../lib/light";
+import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
+
+const MINE_KEY = "lumen.myNotes";
+const LIT = 0.6;
+
+function readMine(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(MINE_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** Wrap every match of `q` under `root` in <mark>, skipping maths. */
+function highlight(root: HTMLElement, q: string) {
+  root.querySelectorAll("mark.find").forEach((m) => m.replaceWith(...Array.from(m.childNodes)));
+  root.normalize();
+  if (q.length < 2) return 0;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(".katex, textarea") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  let count = 0;
+  for (let node of nodes) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(node.data))) {
+      const mid = node.splitText(m.index);
+      const tail = mid.splitText(m[0].length);
+      const mark = document.createElement("mark");
+      mark.className = "find";
+      mark.textContent = mid.data;
+      mid.replaceWith(mark);
+      count++;
+      node = tail;
+      re.lastIndex = 0;
+    }
+  }
+  return count;
+}
 
 interface NotesViewProps {
   notes: NotebookPage[];
@@ -82,8 +124,47 @@ export const NotesView: React.FC<NotesViewProps> = ({
     [notes]
   );
   const [selected, setSelected] = useState<string>(notes[0]?.filename ?? "");
-  const active = parsed.find((p) => p.page.filename === selected) ?? parsed[0] ?? null;
+  const [query, setQuery] = useState("");
+  const [mine, setMine] = useState(readMine);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const byId = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
+  const matcher = useConceptMatcher(concepts);
+  const pageRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [hits, setHits] = useState(0);
+
+  const q = query.trim().toLowerCase();
+  const shown = useMemo(() => {
+    if (!q) return parsed;
+    return parsed.filter(({ page, note }) => {
+      const names = note.conceptIds.map((id) => byId.get(id)?.name ?? id).join(" ");
+      return `${note.title} ${note.body} ${names} ${mine[page.filename] ?? ""}`.toLowerCase().includes(q);
+    });
+  }, [parsed, q, byId, mine]);
+  const active = shown.find((p) => p.page.filename === selected) ?? shown[0] ?? null;
+
+  // Mark matches in the open page after it renders (and after concept links are placed).
+  useLayoutEffect(() => {
+    if (sheetRef.current) setHits(highlight(sheetRef.current, q));
+  });
+
+  // Own notes save as you type, quietly.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(MINE_KEY, JSON.stringify(mine));
+      } catch {
+        /* storage blocked */
+      }
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [mine]);
+
+  const litNow = (ids: string[]) => ids.filter((id) => (byId.get(id)?.mastery ?? 0) >= LIT).length;
+  const warmth = (ids: string[]) => {
+    const ms = ids.map((id) => byId.get(id)?.mastery).filter((m): m is number => m !== undefined);
+    return ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : 0;
+  };
 
   return (
     <div className="notes">
@@ -96,16 +177,40 @@ export const NotesView: React.FC<NotesViewProps> = ({
             </button>
           )}
         </div>
+        {notes.length > 0 && (
+          <label className="notes-search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              value={query}
+              placeholder="Search your notes"
+              aria-label="Search your notes"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            />
+            {query && (
+              <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setQuery("")}>
+                <X size={13} />
+              </button>
+            )}
+          </label>
+        )}
+        {q && (
+          <p className="notes-search-count">
+            {shown.length === 0 ? "No page mentions that." : `${shown.length} page${shown.length > 1 ? "s" : ""}`}
+            {active && hits > 0 && ` · ${hits} match${hits > 1 ? "es" : ""} here`}
+          </p>
+        )}
         {notes.length === 0 && (
           <p className="rail-note notes-shelf-empty">
             When a lesson ends, Lumen writes it up here as a page you can come back to.
           </p>
         )}
-        <ul>
-          {parsed.map(({ page, note }) => {
+        <ul className="notes-timeline">
+          {shown.map(({ page, note }) => {
             const on = active?.page.filename === page.filename;
+            const w = warmth(note.conceptIds);
             return (
-              <li key={page.filename}>
+              <li key={page.filename} style={{ ["--w" as string]: masteryColor(w) }}>
                 <button
                   type="button"
                   className={`note-link ${on ? "is-on" : ""}`}
@@ -119,6 +224,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                       {shortDate(note.date)}
                     </time>
                   )}
+                  {mine[page.filename]?.trim() && <PenLine size={12} className="note-link-mine" aria-label="Has your notes" />}
                 </button>
               </li>
             );
@@ -126,9 +232,9 @@ export const NotesView: React.FC<NotesViewProps> = ({
         </ul>
       </nav>
 
-      <article className="note-page">
+      <article className="note-page" ref={pageRef}>
         {active ? (
-          <div className="note-sheet" key={active.page.filename}>
+          <div className="note-sheet" key={active.page.filename} ref={sheetRef}>
             <header className="note-head">
               {active.note.number && (
                 <p className="note-session">Session {active.note.number}</p>
@@ -159,13 +265,42 @@ export const NotesView: React.FC<NotesViewProps> = ({
                           }}
                         />
                         {c?.name ?? id}
+                        {c && <span className="concept-chip-pct">{Math.round(c.mastery * 100)}%</span>}
                       </button>
                     );
                   })}
                 </div>
               )}
+              {active.note.conceptIds.length > 0 && (
+                <p className="note-since">
+                  Since this session: {litNow(active.note.conceptIds)} of {active.note.conceptIds.length} idea
+                  {active.note.conceptIds.length > 1 ? "s" : ""} lit now.
+                  <span className="note-since-bar" aria-hidden="true">
+                    {active.note.conceptIds.map((id) => {
+                      const m = byId.get(id)?.mastery ?? 0;
+                      return <i key={id} style={{ background: masteryColor(m), opacity: 0.35 + m * 0.65 }} />;
+                    })}
+                  </span>
+                </p>
+              )}
             </header>
-            <RichMarkdown content={active.note.body} className="prose" />
+            <LiveProse content={active.note.body} matcher={matcher} />
+            <section className="note-mine">
+              <h2>
+                <PenLine size={15} /> Your notes
+                {savedAt && mine[active.page.filename] !== undefined && <span className="note-mine-saved">Saved on this device</span>}
+              </h2>
+              <textarea
+                value={mine[active.page.filename] ?? ""}
+                placeholder="What clicked, what's still fuzzy, a question for next time…"
+                rows={4}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setMine((m) => ({ ...m, [active.page.filename]: v }));
+                  setSavedAt(Date.now());
+                }}
+              />
+            </section>
           </div>
         ) : (
           <div className="note-empty">
@@ -177,6 +312,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
           </div>
         )}
       </article>
+      <ConceptLinkLayer rootRef={pageRef} matcher={matcher} onOpen={onOpenConcept} onAsk={() => {}} canAsk={false} selectable={false} />
     </div>
   );
 };
