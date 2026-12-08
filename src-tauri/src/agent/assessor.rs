@@ -44,6 +44,20 @@ const CORRECT_DELTA: f64 = 0.18;
 const INCORRECT_DELTA: f64 = -0.05;
 const UNSURE_DELTA: f64 = -0.02;
 
+/// A self-review ("how well did you recall it?") rather than a graded question.
+pub const REVIEW_KIND: &str = "review";
+
+/// Self-reviews move mastery gently: recalling an idea is weaker evidence than
+/// answering a question about it, and forgetting is not a misconception.
+fn review_delta(rating: &str) -> Option<(bool, f64)> {
+    match normalize(rating).as_str() {
+        "got it" => Some((true, 0.08)),
+        "shaky" => Some((false, -0.02)),
+        "forgot" => Some((false, -0.08)),
+        _ => None,
+    }
+}
+
 /// Mastery change, calibrated by how sure the learner said they were: a lucky
 /// guess earns less than a confident right answer, and a confident wrong answer
 /// costs more than a hesitant one, because it signals a firmly held misconception.
@@ -86,6 +100,9 @@ pub fn assess_submission(
 
 /// Grade and write to the graph, without touching the session log on disk.
 fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorOutcome> {
+    if sub.kind == REVIEW_KIND {
+        return assess_review(store, sub);
+    }
     // "I'm not sure yet" is an honest answer, not a wrong one: it is logged as
     // incorrect but never recorded as a misconception.
     let correct = if sub.unsure {
@@ -138,6 +155,35 @@ fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorO
         transaction_mode: "Single Relate ACID transaction".to_string(),
     };
     Ok(outcome)
+}
+
+/// A self-review: the rating is the learner's own judgement of their recall.
+/// It never records a misconception; an unknown rating is logged ungraded.
+fn assess_review(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorOutcome> {
+    let rated = review_delta(&sub.answer_given);
+    let correct = rated.map(|(c, _)| c);
+    let delta = rated.map(|(_, d)| d).unwrap_or(0.0);
+    let assessed = store.assess_check(
+        &sub.concept_id,
+        &sub.prompt,
+        REVIEW_KIND,
+        &sub.answer_given,
+        correct,
+        None,
+        delta,
+        &format!("Self-review: {}", sub.answer_given.trim()),
+        &CheckReflection::default(),
+    )?;
+    Ok(AssessorOutcome {
+        concept_id: sub.concept_id.clone(),
+        graded: correct.is_some(),
+        correct: correct.unwrap_or(false),
+        mastery_delta: delta,
+        new_mastery: assessed.concept.mastery,
+        check_id: assessed.check.id,
+        misconception_recorded: None,
+        transaction_mode: "Single Relate ACID transaction".to_string(),
+    })
 }
 
 /// Grade an answer against the expected answer.
@@ -351,5 +397,66 @@ mod tests {
         assert!(!out.graded);
         assert!(out.misconception_recorded.is_none());
         assert!((out.new_mastery - 0.45).abs() < 1e-9);
+    }
+
+    fn review(rating: &str) -> CheckSubmission {
+        CheckSubmission {
+            concept_id: "slope".into(),
+            prompt: "Self-review: what is Slope?".into(),
+            kind: REVIEW_KIND.into(),
+            options: opts(&["Forgot", "Shaky", "Got it"]),
+            expected_answer: Some("Got it".into()),
+            answer_given: rating.into(),
+            misconception_hint: Some("should never be recorded".into()),
+            confidence: Some(0.9),
+            reasoning: None,
+            unsure: false,
+        }
+    }
+
+    #[test]
+    fn self_review_is_gentle_and_never_a_misconception() {
+        let store = GraphStore::open_memory().unwrap();
+        store.add_concept("slope", "Slope", "maths", "", 0.5, 0.8).unwrap();
+
+        let shaky = assess(&store, &review("Shaky")).unwrap();
+        assert!(shaky.graded && !shaky.correct);
+        assert!(shaky.misconception_recorded.is_none());
+        assert!((shaky.new_mastery - 0.48).abs() < 1e-9);
+
+        let got = assess(&store, &review(" got it ")).unwrap();
+        assert!(got.correct);
+        assert!((got.new_mastery - 0.56).abs() < 1e-9);
+
+        let forgot = assess(&store, &review("Forgot")).unwrap();
+        assert!((forgot.new_mastery - 0.48).abs() < 1e-9);
+
+        // An unknown rating is logged but changes nothing.
+        let odd = assess(&store, &review("meh")).unwrap();
+        assert!(!odd.graded);
+        assert!((odd.new_mastery - 0.48).abs() < 1e-9);
+
+        let m = store.query("MATCH (m:Misconception) RETURN count(m)").unwrap();
+        assert_eq!(format!("{:?}", m.rows[0][0]), format!("{:?}", relate::Value::Int(0)));
+    }
+
+    #[test]
+    fn every_mastery_change_leaves_a_history_point() {
+        let store = GraphStore::open_memory().unwrap();
+        store.add_concept("slope", "Slope", "maths", "", 0.5, 0.8).unwrap();
+        assess(&store, &review("Got it")).unwrap();
+        store.update_mastery("slope", 0.6, "tutor saw it click").unwrap();
+        assess(&store, &review("meh")).unwrap(); // ungraded: no point
+
+        let h = store.mastery_history(Some("slope")).unwrap();
+        assert_eq!(h.len(), 2);
+        assert_eq!(h[0].source, "review");
+        assert!((h[0].mastery - 0.58).abs() < 1e-9);
+        assert_eq!(h[1].source, "tutor");
+        // Clamped at 1.0, so the recorded delta is what was really applied.
+        assert!((h[1].mastery - 1.0).abs() < 1e-9);
+        assert!((h[1].delta - 0.42).abs() < 1e-9);
+        assert_eq!(store.mastery_history(None).unwrap().len(), 2);
+        assert_eq!(store.get_concept_detail("slope").unwrap().history.len(), 2);
     }
 }

@@ -138,6 +138,24 @@ pub struct ConceptDetail {
     pub unlocks: Vec<String>,
     pub bridges: Vec<BridgeConcept>,
     pub components: Vec<String>,
+    /// Every recorded mastery change for this concept, oldest first.
+    #[serde(default)]
+    pub history: Vec<MasteryPoint>,
+}
+
+/// One mastery change, written in the same transaction as the change itself.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MasteryPoint {
+    pub concept_id: String,
+    /// Mastery after the change, 0..1.
+    pub mastery: f64,
+    /// The change actually applied (after clamping to 0..1).
+    pub delta: f64,
+    /// RFC 3339 timestamp.
+    pub at: String,
+    /// "check" (Assessor), "review" (self-review) or "tutor" (update_mastery tool).
+    pub source: String,
+    pub evidence: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

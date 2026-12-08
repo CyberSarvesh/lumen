@@ -42,6 +42,17 @@ fn get_concept_detail(state: State<AppState>, concept_id: String) -> Result<Conc
 }
 
 #[tauri::command]
+fn get_mastery_history(
+    state: State<AppState>,
+    concept_id: Option<String>,
+) -> Result<Vec<MasteryPoint>, String> {
+    state
+        .store
+        .mastery_history(concept_id.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn get_learning_path(
     app: AppHandle,
     state: State<AppState>,
@@ -296,6 +307,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_full_graph,
             get_concept_detail,
+            get_mastery_history,
             get_learning_path,
             get_startup_recall,
             register_components,

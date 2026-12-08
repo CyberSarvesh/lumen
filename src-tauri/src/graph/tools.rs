@@ -363,7 +363,7 @@ impl GraphStore {
         delta: f64,
         evidence: &str,
     ) -> Result<ConceptNode> {
-        self.with_transaction(|conn| tx_update_mastery(conn, concept_id, delta, evidence))
+        self.with_transaction(|conn| tx_update_mastery(conn, concept_id, delta, evidence, "tutor"))
     }
 
     /// `record_misconception(concept_id, statement)` — creates or links a Misconception node.
@@ -428,7 +428,8 @@ impl GraphStore {
                 .map_err(|e| anyhow!("{}", e))?;
             }
             let concept = if correct.is_some() {
-                tx_update_mastery(conn, concept_id, mastery_delta, evidence)?
+                let source = if kind == "review" { "review" } else { "check" };
+                tx_update_mastery(conn, concept_id, mastery_delta, evidence, source)?
             } else {
                 tx_read_concept(conn, concept_id)?
             };
@@ -759,6 +760,8 @@ impl GraphStore {
 
         let bridges = self.find_bridges(concept_id)?;
 
+        let history = self.mastery_history(Some(concept_id))?;
+
         Ok(ConceptDetail {
             concept,
             misconceptions,
@@ -768,7 +771,22 @@ impl GraphStore {
             unlocks,
             bridges,
             components,
+            history,
         })
+    }
+
+    /// Recorded mastery changes, oldest first: for one concept, or for all.
+    pub fn mastery_history(&self, concept_id: Option<&str>) -> Result<Vec<MasteryPoint>> {
+        let ret = "RETURN p.concept_id, p.mastery, p.delta, p.at, p.source, p.evidence ORDER BY p.at";
+        let res = match concept_id {
+            Some(id) => {
+                let mut p = BTreeMap::new();
+                p.insert("id".to_string(), v_str(id));
+                self.query_params(&format!("MATCH (p:MasteryPoint {{concept_id: $id}}) {ret}"), p)?
+            }
+            None => self.query(&format!("MATCH (p:MasteryPoint) {ret}"))?,
+        };
+        Ok(res.rows.iter().map(|r| point_from_row(r)).collect())
     }
 
     /// Register a component manifest into Relate. Reports missing concept IDs instead of silently creating them.
@@ -935,6 +953,7 @@ pub(crate) fn tx_update_mastery(
     concept_id: &str,
     delta: f64,
     evidence: &str,
+    source: &str,
 ) -> Result<ConceptNode> {
     let mut p = BTreeMap::new();
     p.insert("id".to_string(), v_str(concept_id));
@@ -989,7 +1008,43 @@ pub(crate) fn tx_update_mastery(
         .rows
         .first()
         .ok_or_else(|| anyhow!("Concept '{}' not found", concept_id))?;
-    Ok(concept_from_row(row))
+    let concept = concept_from_row(row);
+
+    // History: one point per change, in the same transaction, so the record of
+    // how understanding moved can never disagree with the mastery itself.
+    let mut hp = BTreeMap::new();
+    hp.insert("id".to_string(), v_str(concept_id));
+    hp.insert("mastery".to_string(), Value::Float(new_mastery));
+    hp.insert("delta".to_string(), Value::Float(new_mastery - old_mastery));
+    hp.insert("at".to_string(), v_str(now_iso().as_str()));
+    hp.insert("source".to_string(), v_str(source));
+    hp.insert("evidence".to_string(), v_str(evidence));
+    conn.query_with_params(
+        "MATCH (c:Concept {id: $id})
+         CREATE (p:MasteryPoint {
+           concept_id: $id,
+           mastery: $mastery,
+           delta: $delta,
+           at: $at,
+           source: $source,
+           evidence: $evidence
+         })
+         CREATE (p)-[:OF]->(c)",
+        hp,
+    )
+    .map_err(|e| anyhow!("{}", e))?;
+    Ok(concept)
+}
+
+fn point_from_row(r: &[Value]) -> MasteryPoint {
+    MasteryPoint {
+        concept_id: val_str(&r[0]),
+        mastery: val_f64(&r[1]),
+        delta: val_f64(&r[2]),
+        at: val_str(&r[3]),
+        source: val_str(&r[4]),
+        evidence: val_str(&r[5]),
+    }
 }
 
 pub(crate) fn tx_record_misconception(
