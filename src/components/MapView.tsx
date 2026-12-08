@@ -206,7 +206,7 @@ export const MapView: React.FC<MapViewProps> = ({
         else setSelected(null);
         return;
       }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".palette, .modal-backdrop, .review")) return;
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".palette, .modal-backdrop, .review, .tour")) return;
       const k = e.key;
       const arrows: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0],

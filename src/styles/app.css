@@ -5016,3 +5016,90 @@ mark.find {
   object-fit: contain;
   object-position: left top;
 }
+
+/* ----------------------------------------------------------- welcome tour */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+/* The spotlight: everything but the hole is dimmed by one huge shadow. */
+.tour-hole {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 0 200vmax rgba(0, 0, 0, 0.62);
+  transition: left 420ms var(--ease-in-out), top 420ms var(--ease-in-out), width 420ms var(--ease-in-out),
+    height 420ms var(--ease-in-out);
+  pointer-events: none;
+}
+
+.tour-hole.is-none {
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.5);
+}
+
+.tour-card {
+  position: fixed;
+  padding: 18px 20px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: var(--elev-2), 0 0 60px -20px var(--accent-glow);
+  animation: fade-up 320ms var(--ease) both;
+}
+
+.tour-step {
+  margin: 0;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+
+.tour-card h2 {
+  margin: 6px 0 0;
+  font-family: var(--font-text);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.tour-card > p:not(.tour-step) {
+  margin: 8px 0 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.tour-actions .link-btn {
+  margin-right: auto;
+  font-size: 12.5px;
+}
+
+.tour-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 6px;
+}
+
+.tour-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: background var(--t-fast), transform var(--t-fast);
+}
+
+.tour-dots i.is-on {
+  background: var(--accent);
+  transform: scale(1.3);
+}

@@ -23,6 +23,7 @@ import { CommandPalette, type PaletteAction } from "./components/CommandPalette"
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 import { ReviewMode, type ReviewRating } from "./components/ReviewMode";
+import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 
 type Theme = "night" | "day";
 const THEME_KEY = "lumen.theme";
@@ -81,6 +82,7 @@ export const App: React.FC = () => {
   });
   const [showSettings, setShowSettings] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
 
   const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
@@ -448,6 +450,14 @@ export const App: React.FC = () => {
         run: () => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 3 }),
       },
       { id: "review", label: "Review what's fading", run: () => setShowReview(true) },
+      {
+        id: "tour",
+        label: "Take the welcome tour",
+        run: () => {
+          setView("map");
+          window.setTimeout(() => setShowTour(true), 450);
+        },
+      },
       ...(desktop ? [{ id: "key", label: "Change model or API key", run: () => setShowSettings(true) }] : []),
     ],
     [theme, desktop, setView, toggleTheme]
@@ -545,6 +555,8 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+
+      {showTour && view === "map" && graph && !showReview && <WelcomeTour onDone={() => setShowTour(false)} />}
 
       {showReview && graph && (
         <ReviewMode

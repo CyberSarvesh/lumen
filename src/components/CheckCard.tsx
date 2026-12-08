@@ -87,7 +87,7 @@ export const CheckCard: React.FC<CheckCardProps> = ({
       const t = e.target as HTMLElement | null;
       const typing =
         t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "radio" && (t as HTMLInputElement).type !== "range") || t.isContentEditable);
-      if (typing || document.querySelector(".palette, .modal-backdrop, .review")) return;
+      if (typing || document.querySelector(".palette, .modal-backdrop, .review, .tour")) return;
       if (e.key === "Enter") {
         if (answer) {
           e.preventDefault();
