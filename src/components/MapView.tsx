@@ -36,6 +36,8 @@ interface MapViewProps {
   canTeach: boolean;
   /** Select a concept from outside (the Ctrl+K palette); n changes on every request. */
   selectRequest?: { id: string; n: number } | null;
+  /** Open the review room for fading ideas. */
+  onReview?: () => void;
 }
 
 const SUBJECTS = [
@@ -72,6 +74,7 @@ export const MapView: React.FC<MapViewProps> = ({
   theme,
   canTeach,
   selectRequest,
+  onReview,
 }) => {
   const sky = useRef<SkyHandle>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -203,7 +206,7 @@ export const MapView: React.FC<MapViewProps> = ({
         else setSelected(null);
         return;
       }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".palette, .modal-backdrop")) return;
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".palette, .modal-backdrop, .review")) return;
       const k = e.key;
       const arrows: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0],
@@ -598,8 +601,9 @@ export const MapView: React.FC<MapViewProps> = ({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={!canTeach}
-                    onClick={() => onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)}
+                    onClick={() =>
+                      onReview ? onReview() : onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)
+                    }
                   >
                     Review them
                   </button>

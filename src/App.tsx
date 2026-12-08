@@ -22,6 +22,7 @@ import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
+import { ReviewMode, type ReviewRating } from "./components/ReviewMode";
 
 type Theme = "night" | "day";
 const THEME_KEY = "lumen.theme";
@@ -79,6 +80,7 @@ export const App: React.FC = () => {
     anthropic: { configured: false, source: "none" },
   });
   const [showSettings, setShowSettings] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const focusRef = useRef<string | null>(null);
 
   const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
@@ -380,6 +382,56 @@ export const App: React.FC = () => {
     [setView]
   );
 
+  // Review: self-assessed recall, recorded through the Assessor like any check.
+  const reviewGrade = useCallback(
+    async (c: { id: string; name: string; mastery: number }, r: ReviewRating): Promise<number | null> => {
+      if (!desktop) {
+        const delta = r === "Got it" ? 0.08 : r === "Shaky" ? -0.02 : -0.08;
+        const next = Math.min(1, Math.max(0, c.mastery + delta));
+        setGraph((g) =>
+          g
+            ? {
+                ...g,
+                concepts: g.concepts.map((x) =>
+                  x.id === c.id ? { ...x, mastery: next, due_for_review: r !== "Got it" } : x
+                ),
+              }
+            : g
+        );
+        return next;
+      }
+      try {
+        const out = await api.submitCheckAnswer({
+          concept_id: c.id,
+          prompt: `Self-review: what is ${c.name}, and why does it matter?`,
+          kind: "mcq",
+          options: ["Forgot", "Shaky", "Got it"],
+          expected_answer: "Got it",
+          answer_given: r,
+          confidence: r === "Got it" ? 0.8 : r === "Shaky" ? 0.45 : 0.2,
+          unsure: false,
+        });
+        refreshGraph();
+        return out.new_mastery;
+      } catch (err) {
+        console.error("Review grade failed:", err);
+        return null;
+      }
+    },
+    [desktop, refreshGraph]
+  );
+
+  const reviewCues = useCallback(
+    (id: string) => {
+      if (!graph) return [];
+      const name = new Map(graph.concepts.map((c) => [c.id, c.name]));
+      return graph.edges
+        .filter((e) => e.edge_type === "PREREQUISITE_OF" && e.target === id)
+        .map((e) => name.get(e.source) ?? e.source);
+    },
+    [graph]
+  );
+
   const focus = useMemo(
     () => graph?.concepts.find((c) => c.id === (focusId ?? path?.target_id)) ?? null,
     [graph, focusId, path]
@@ -395,6 +447,7 @@ export const App: React.FC = () => {
         label: theme === "night" ? "Switch to daylight" : "Switch to night",
         run: () => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 3 }),
       },
+      { id: "review", label: "Review what's fading", run: () => setShowReview(true) },
       ...(desktop ? [{ id: "key", label: "Change model or API key", run: () => setShowSettings(true) }] : []),
     ],
     [theme, desktop, setView, toggleTheme]
@@ -453,6 +506,7 @@ export const App: React.FC = () => {
               theme={theme}
               canTeach={desktop}
               selectRequest={mapSelect}
+              onReview={() => setShowReview(true)}
             />
           ) : (
             <div className="stage-empty">
@@ -491,6 +545,21 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+
+      {showReview && graph && (
+        <ReviewMode
+          concepts={graph.concepts.filter((c) => c.due_for_review)}
+          onGrade={reviewGrade}
+          onClose={() => setShowReview(false)}
+          onQuiz={(names) => {
+            setShowReview(false);
+            setView("lesson");
+            send(`Quiz me on what felt shaky in my review: ${names.join(", ")}.`);
+          }}
+          canAsk={desktop}
+          cues={reviewCues}
+        />
+      )}
 
       {showPalette && (
         <CommandPalette
