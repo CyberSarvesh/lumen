@@ -18,6 +18,7 @@ import { PathRail } from "./PathRail";
 import { LessonStrip } from "./LessonStrip";
 import { analyse, readyAfter, type Analysis } from "../lib/graphMath";
 import { CalibrationBadge } from "./CalibrationBadge";
+import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
 
 interface LessonViewProps {
   turns: TutorTurn[];
@@ -57,6 +58,10 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     [props.graph, props.concepts]
   );
 
+  const conceptList = useMemo(() => [...analysis.byId.values()], [analysis]);
+  const matcher = useConceptMatcher(conceptList);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   // Only the newest check listens to the keyboard.
   const activeCheckTurn = useMemo(() => {
     for (let i = turns.length - 1; i >= 0; i--) if (turns[i].checkCard && !turns[i].checkCard!.answered) return turns[i].id;
@@ -65,7 +70,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
 
   return (
     <div className="lesson">
-      <div className="lesson-scroll">
+      <div className="lesson-scroll" ref={scrollRef}>
         <LessonStrip
           focus={focus}
           path={path}
@@ -103,6 +108,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               live={isStreaming && i === turns.length - 1}
               activeCheck={turn.id === activeCheckTurn}
               analysis={analysis}
+              matcher={matcher}
               {...props}
             />
           ))}
@@ -120,6 +126,14 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         />
       </div>
 
+      <ConceptLinkLayer
+        rootRef={scrollRef}
+        matcher={matcher}
+        onOpen={props.onOpenConcept}
+        onAsk={onSend}
+        canAsk={canTeach}
+      />
+
       <PathRail
         path={path}
         focusId={focus?.id ?? null}
@@ -132,11 +146,12 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   );
 };
 
-const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis }> = ({
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher> }> = ({
   turn,
   live,
   activeCheck,
   analysis,
+  matcher,
   canTeach,
   concepts,
   ...p
@@ -167,7 +182,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
     <section className="teach">
       {turn.tools.length > 0 && <ToolTrace tools={turn.tools} />}
       {turn.text ? (
-        <RichMarkdown content={turn.text} className="prose" />
+        <LiveProse content={turn.text} matcher={matcher} />
       ) : (
         live && (
           <p className="thinking">
