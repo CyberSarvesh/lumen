@@ -17,6 +17,8 @@ interface DemoData {
   notes: NotebookPage[];
 }
 
+import { previewHistory } from "./history";
+
 let cache: Promise<DemoData> | null = null;
 
 function load(): Promise<DemoData> {
@@ -45,7 +47,7 @@ export const demo = {
   async detail(id: string): Promise<ConceptDetail> {
     const d = (await load()).details[id];
     if (!d) throw new Error(`Concept '${id}' not found`);
-    return d;
+    return { ...d, history: previewHistory(id) };
   },
   async notes(): Promise<NotebookPage[]> {
     return (await load()).notes ?? [];

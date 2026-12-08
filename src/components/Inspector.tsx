@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, FlaskConical, Route, Waypoints, X } from "lucide-react";
-import type { ConceptDetail } from "../types/lumen";
+import type { ConceptDetail, MasteryPoint } from "../types/lumen";
 import { api } from "../lib/tauri";
 import { masteryColor, masteryWord } from "../lib/light";
 import { LIT, simulate, walk, weakestLink, type Analysis } from "../lib/graphMath";
@@ -34,9 +34,13 @@ export const Inspector: React.FC<InspectorProps> = ({
   const [detail, setDetail] = useState<ConceptDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const liveMastery = analysis.byId.get(conceptId)?.mastery;
+  const lastId = React.useRef<string | null>(null);
   useEffect(() => {
     let live = true;
-    setDetail(null);
+    // Clear only when switching concepts; a mastery change refetches in place.
+    if (lastId.current !== conceptId) setDetail(null);
+    lastId.current = conceptId;
     setError(null);
     api
       .getConceptDetail(conceptId)
@@ -45,7 +49,7 @@ export const Inspector: React.FC<InspectorProps> = ({
     return () => {
       live = false;
     };
-  }, [conceptId]);
+  }, [conceptId, liveMastery]);
 
   const derived = useMemo(() => {
     const up = walk(analysis, conceptId, "up");
@@ -55,7 +59,13 @@ export const Inspector: React.FC<InspectorProps> = ({
     return { up, down, sim, weak };
   }, [analysis, conceptId]);
 
-  const c = detail?.concept ?? analysis.byId.get(conceptId) ?? null;
+  // The graph is the live source for mastery; the detail fetch may lag behind it.
+  const liveC = analysis.byId.get(conceptId);
+  const c = detail
+    ? liveC
+      ? { ...detail.concept, mastery: liveC.mastery, due_for_review: liveC.due_for_review }
+      : detail.concept
+    : liveC ?? null;
   const open = detail?.misconceptions.filter((m) => !m.resolved) ?? [];
   const prereqs = (analysis.prereqs.get(conceptId) ?? []).map((id) => analysis.byId.get(id)!).filter(Boolean);
   const unlocks = (analysis.unlocks.get(conceptId) ?? []).map((id) => analysis.byId.get(id)!).filter(Boolean);
@@ -90,6 +100,8 @@ export const Inspector: React.FC<InspectorProps> = ({
               </p>
             </div>
           </div>
+
+          {detail?.history && detail.history.length > 0 && <MasteryTrail points={detail.history} />}
 
           <div className="pills">
             {ready && <span className="pill pill-ready">Ready to learn</span>}
@@ -293,3 +305,48 @@ function fmtDate(iso: string) {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+/** How this idea's mastery has moved: a line through every recorded change. */
+const MasteryTrail: React.FC<{ points: MasteryPoint[] }> = ({ points }) => {
+  const W = 260;
+  const H = 46;
+  const start = Math.max(0, Math.min(1, points[0].mastery - points[0].delta));
+  const vals = [start, ...points.map((p) => p.mastery)];
+  // Zoom to the range the idea has actually moved through, so small steps show.
+  const lo = Math.max(0, Math.min(...vals) - 0.08);
+  const hi = Math.min(1, Math.max(...vals) + 0.08);
+  const y = (v: number) => H - 6 - ((v - lo) / Math.max(0.05, hi - lo)) * (H - 12);
+  const xs = vals.map((_, i) => 6 + (i / Math.max(1, vals.length - 1)) * (W - 12));
+  const ys = vals.map(y);
+  const d = xs.map((x, i) => `${i ? "L" : "M"}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(" ");
+  const last = points[points.length - 1];
+  const first = new Date(points[0].at);
+  const label = (src: string) => (src === "review" ? "review" : src === "tutor" ? "tutor" : "check");
+  return (
+    <figure className="trail" aria-label={`Mastery over ${points.length} changes`}>
+      <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+        {LIT > lo && LIT < hi && <line x1="0" x2={W} y1={y(LIT)} y2={y(LIT)} className="trail-lit" />}
+        <path d={d} className="trail-line" style={{ stroke: masteryColor(last.mastery) }} />
+        {points.map((p, i) => (
+          <circle
+            key={i}
+            cx={xs[i + 1]}
+            cy={ys[i + 1]}
+            r={2.6}
+            className={`trail-dot is-${label(p.source)}`}
+            style={{ fill: masteryColor(p.mastery) }}
+          >
+            <title>
+              {`${Math.round(p.mastery * 100)}% (${p.delta >= 0 ? "+" : ""}${Math.round(p.delta * 100)}) · ${label(p.source)} · ${new Date(p.at).toLocaleDateString()}`}
+            </title>
+          </circle>
+        ))}
+      </svg>
+      <figcaption>
+        {points.length} change{points.length > 1 ? "s" : ""} since {first.toLocaleDateString([], { day: "numeric", month: "short" })}
+        {" · "}
+        {Math.round(start * 100)}% → {Math.round(last.mastery * 100)}%
+      </figcaption>
+    </figure>
+  );
+};

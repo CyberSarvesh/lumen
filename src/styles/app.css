@@ -5114,3 +5114,54 @@ mark.find {
   font-size: 13px;
   animation: breathe 1.6s ease-in-out infinite;
 }
+
+.concept-chip-pct.is-up {
+  color: var(--k3500);
+}
+
+.concept-chip-pct.is-down {
+  color: var(--shadow-text);
+}
+
+/* ------------------------------------------- inspector: mastery trail */
+
+.trail {
+  margin: 14px 0 0;
+}
+
+.trail svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trail-lit {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.trail-line {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 4px var(--accent-glow));
+}
+
+.trail-dot {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.trail-dot.is-review {
+  stroke: var(--text-soft);
+}
+
+.trail figcaption {
+  margin-top: 4px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}

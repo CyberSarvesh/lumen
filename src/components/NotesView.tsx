@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PenLine, Search, X } from "lucide-react";
-import type { ConceptNode, NotebookPage } from "../types/lumen";
+import type { ConceptNode, MasteryPoint, NotebookPage } from "../types/lumen";
+import { endOfDay, masteryAt } from "../lib/history";
 import { masteryColor } from "../lib/light";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
 
@@ -50,6 +51,8 @@ interface NotesViewProps {
   onRefresh: () => void;
   desktop: boolean;
   concepts: ConceptNode[];
+  /** Recorded mastery changes, for "then vs now". */
+  history?: MasteryPoint[];
   onOpenConcept: (id: string) => void;
 }
 
@@ -100,6 +103,19 @@ function parseNote(page: NotebookPage): ParsedNote {
   };
 }
 
+/** One sentence on how the ideas of a session have moved since. */
+function sinceLine(xs: { then: number; now: number }[]): string {
+  const n = xs.length;
+  const lit = xs.filter((x) => x.now >= LIT).length;
+  const up = xs.filter((x) => x.now - x.then > 0.005).length;
+  const down = xs.filter((x) => x.then - x.now > 0.005).length;
+  const parts: string[] = [];
+  if (up) parts.push(`${up} brighter`);
+  if (down) parts.push(`${down} fading`);
+  const moved = parts.length ? `Since this session: ${parts.join(", ")}.` : "Unchanged since this session.";
+  return `${moved} ${lit} of ${n} lit now.`;
+}
+
 const longDate = (d: string) => {
   const t = new Date(d);
   return isNaN(t.getTime())
@@ -117,6 +133,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   onRefresh,
   desktop,
   concepts,
+  history = [],
   onOpenConcept,
 }) => {
   const parsed = useMemo(
@@ -160,6 +177,13 @@ export const NotesView: React.FC<NotesViewProps> = ({
     return () => window.clearTimeout(t);
   }, [mine]);
 
+  // Mastery as it stood when the session was written, from recorded history.
+  const thenOf = (id: string, date: string | null) => {
+    const c = byId.get(id);
+    const when = date ? endOfDay(date) : null;
+    if (!c || !when) return c?.mastery ?? 0;
+    return masteryAt(history, id, when, c.mastery);
+  };
   const litNow = (ids: string[]) => ids.filter((id) => (byId.get(id)?.mastery ?? 0) >= LIT).length;
   const warmth = (ids: string[]) => {
     const ms = ids.map((id) => byId.get(id)?.mastery).filter((m): m is number => m !== undefined);
@@ -265,7 +289,17 @@ export const NotesView: React.FC<NotesViewProps> = ({
                           }}
                         />
                         {c?.name ?? id}
-                        {c && <span className="concept-chip-pct">{Math.round(c.mastery * 100)}%</span>}
+                        {c && (() => {
+                          const then = Math.round(thenOf(id, active.note.date) * 100);
+                          const now = Math.round(c.mastery * 100);
+                          return then === now ? (
+                            <span className="concept-chip-pct">{now}%</span>
+                          ) : (
+                            <span className={`concept-chip-pct ${now > then ? "is-up" : "is-down"}`}>
+                              {then} → {now}%
+                            </span>
+                          );
+                        })()}
                       </button>
                     );
                   })}
@@ -273,8 +307,12 @@ export const NotesView: React.FC<NotesViewProps> = ({
               )}
               {active.note.conceptIds.length > 0 && (
                 <p className="note-since">
-                  Since this session: {litNow(active.note.conceptIds)} of {active.note.conceptIds.length} idea
-                  {active.note.conceptIds.length > 1 ? "s" : ""} lit now.
+                  {sinceLine(
+                    active.note.conceptIds.map((id) => ({
+                      then: thenOf(id, active.note.date),
+                      now: byId.get(id)?.mastery ?? 0,
+                    }))
+                  )}
                   <span className="note-since-bar" aria-hidden="true">
                     {active.note.conceptIds.map((id) => {
                       const m = byId.get(id)?.mastery ?? 0;

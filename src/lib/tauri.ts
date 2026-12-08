@@ -7,10 +7,12 @@ import type {
   ConceptDetail,
   FullGraphResponse,
   LearningPathResponse,
+  MasteryPoint,
   NotebookPage,
   StartupRecall,
 } from "../types/lumen";
 import { demo } from "./demo";
+import { previewHistory } from "./history";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -26,6 +28,11 @@ export const api = {
     isTauriRuntime()
       ? invoke<ConceptDetail>("get_concept_detail", { conceptId })
       : demo.detail(conceptId),
+
+  getMasteryHistory: (conceptId?: string | null) =>
+    isTauriRuntime()
+      ? invoke<MasteryPoint[]>("get_mastery_history", { conceptId: conceptId ?? null })
+      : Promise.resolve(previewHistory(conceptId)),
 
   getLearningPath: (targetId: string) =>
     isTauriRuntime()

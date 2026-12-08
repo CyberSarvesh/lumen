@@ -9,6 +9,7 @@ import type {
   CheckCardData,
   FullGraphResponse,
   LearningPathResponse,
+  MasteryPoint,
   NotebookPage,
   StartupRecall,
   TutorTurn,
@@ -20,6 +21,7 @@ import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
+import { recordPreviewPoint } from "./lib/history";
 import type { ReviewRating } from "./components/ReviewMode";
 
 // The map is the front door; the other rooms (and KaTeX, which only they use)
@@ -65,6 +67,7 @@ export const App: React.FC = () => {
     return window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
   });
   const [graph, setGraph] = useState<FullGraphResponse | null>(null);
+  const [history, setHistory] = useState<MasteryPoint[]>([]);
   const [recall, setRecall] = useState<StartupRecall | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [path, setPath] = useState<LearningPathResponse | null>(null);
@@ -136,9 +139,14 @@ export const App: React.FC = () => {
 
   const refreshGraph = useCallback(async () => {
     try {
-      const [g, r] = await Promise.all([api.getFullGraph(null), api.getStartupRecall()]);
+      const [g, r, h] = await Promise.all([
+        api.getFullGraph(null),
+        api.getStartupRecall(),
+        api.getMasteryHistory(null).catch(() => [] as MasteryPoint[]),
+      ]);
       setGraph(g);
       setRecall(r);
+      setHistory(h);
     } catch (err) {
       setLoadError(String(err));
     }
@@ -330,6 +338,16 @@ export const App: React.FC = () => {
         setGraph((g) =>
           g ? { ...g, concepts: g.concepts.map((c) => (c.id === card.concept_id ? { ...c, mastery: next } : c)) } : g
         );
+        if (graded) {
+          recordPreviewPoint({
+            concept_id: card.concept_id,
+            mastery: next,
+            delta: next - prev,
+            source: "check",
+            evidence: `${correct ? "Correct" : "Incorrect"} check: ${a.answer}`,
+          });
+          setHistory((h) => [...h, { concept_id: card.concept_id, mastery: next, delta: next - prev, at: new Date().toISOString(), source: "check", evidence: a.answer }]);
+        }
         return {
           concept_id: card.concept_id,
           graded,
@@ -404,13 +422,17 @@ export const App: React.FC = () => {
               }
             : g
         );
+        const point = { concept_id: c.id, mastery: next, delta: next - c.mastery, source: "review", evidence: `Self-review: ${r}` };
+        recordPreviewPoint(point);
+        setHistory((h) => [...h, { ...point, at: new Date().toISOString() }]);
         return next;
       }
       try {
+        // "review" is graded gently by the Assessor and never becomes a misconception.
         const out = await api.submitCheckAnswer({
           concept_id: c.id,
           prompt: `Self-review: what is ${c.name}, and why does it matter?`,
-          kind: "mcq",
+          kind: "review",
           options: ["Forgot", "Shaky", "Got it"],
           expected_answer: "Got it",
           answer_given: r,
@@ -556,6 +578,7 @@ export const App: React.FC = () => {
             onRefresh={refreshNotes}
             desktop={desktop}
             concepts={graph?.concepts ?? []}
+            history={history}
             onOpenConcept={openOnMap}
           />
         )}

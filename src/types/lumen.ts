@@ -99,6 +99,17 @@ export interface ConceptDetail {
   unlocks: string[];
   bridges: BridgeConcept[];
   components: string[];
+  /** Recorded mastery changes, oldest first (desktop; preview fills it locally). */
+  history?: MasteryPoint[];
+}
+
+export interface MasteryPoint {
+  concept_id: string;
+  mastery: number;
+  delta: number;
+  at: string;
+  source: "check" | "review" | "tutor" | string;
+  evidence: string;
 }
 
 export interface StartupRecall {
