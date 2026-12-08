@@ -54,6 +54,8 @@ interface NotesViewProps {
   /** Recorded mastery changes, for "then vs now". */
   history?: MasteryPoint[];
   onOpenConcept: (id: string) => void;
+  /** The Ideas / Sessions switch. */
+  tabs?: React.ReactNode;
 }
 
 interface ParsedNote {
@@ -135,6 +137,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   concepts,
   history = [],
   onOpenConcept,
+  tabs,
 }) => {
   const parsed = useMemo(
     () => notes.map((n) => ({ page: n, note: parseNote(n) })),
@@ -193,8 +196,9 @@ export const NotesView: React.FC<NotesViewProps> = ({
   return (
     <div className="notes">
       <nav className="notes-shelf" aria-label="Saved lessons">
+        {tabs}
         <div className="notes-shelf-head">
-          <h1>Notes</h1>
+          <h1>Sessions</h1>
           {desktop && (
             <button type="button" className="btn btn-quiet btn-sm" onClick={onRefresh}>
               Refresh

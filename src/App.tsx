@@ -13,6 +13,8 @@ import type {
   NotebookPage,
   StartupRecall,
   TutorTurn,
+  VaultNote,
+  VaultSuggestion,
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
 import { MapView } from "./components/MapView";
@@ -28,6 +30,7 @@ import type { ReviewRating } from "./components/ReviewMode";
 // load the first time you walk into them.
 const LessonView = lazy(() => import("./components/LessonView").then((m) => ({ default: m.LessonView })));
 const NotesView = lazy(() => import("./components/NotesView").then((m) => ({ default: m.NotesView })));
+const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ default: m.VaultView })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 
@@ -75,6 +78,11 @@ export const App: React.FC = () => {
   const [focusId, setFocusId] = useState<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
   const [notes, setNotes] = useState<NotebookPage[]>([]);
+  const [vault, setVault] = useState<VaultNote[]>([]);
+  const [suggestions, setSuggestions] = useState<VaultSuggestion[]>([]);
+  const [notesTab, setNotesTab] = useState<"vault" | "sessions">(
+    () => (localStorage.getItem("lumen.notesTab") as "vault" | "sessions") ?? "vault"
+  );
   const [anchors, setAnchors] = useState<Record<string, string>>({});
   const [pendingAction, setPendingAction] = useState<PendingComponentAction | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>([]);
@@ -160,10 +168,25 @@ export const App: React.FC = () => {
     }
   }, [desktop]);
 
+  const refreshVault = useCallback(async () => {
+    try {
+      const [v, sg] = await Promise.all([api.listVaultNotes(), api.listVaultSuggestions()]);
+      setVault(v);
+      setSuggestions(sg);
+    } catch (err) {
+      console.error("Failed to load the vault:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("lumen.notesTab", notesTab);
+  }, [notesTab]);
+
   // Startup: read the learner's graph (from Relate, or the demo snapshot in a browser).
   useEffect(() => {
     (async () => {
       await refreshGraph();
+      refreshVault();
       if (!desktop) {
         refreshNotes();
         // Browser preview: show a sample lesson so the design can be judged with content.
@@ -184,7 +207,7 @@ export const App: React.FC = () => {
         console.error("Startup failed:", err);
       }
     })();
-  }, [desktop, refreshGraph, refreshNotes]);
+  }, [desktop, refreshGraph, refreshNotes, refreshVault]);
 
   /** Put an instrument into the lesson at the latest tutor turn (or a new block). */
   const anchorInstrument = useCallback((componentId: string) => {
@@ -277,6 +300,8 @@ export const App: React.FC = () => {
     );
     subs.push(onTauriEvent<AssessorOutcome>("agent:assessor_event", (o) => patchLast((t) => ({ ...t, assessorNote: o }), null)));
     subs.push(onTauriEvent("notes:updated", () => refreshNotes()));
+    subs.push(onTauriEvent("vault:updated", () => refreshVault()));
+    subs.push(onTauriEvent("vault:suggestion", () => refreshVault()));
     subs.push(onTauriEvent("agent:done", () => setIsStreaming(false)));
     subs.push(
       onTauriEvent<{ error: string }>("agent:error", ({ error }) => {
@@ -288,17 +313,18 @@ export const App: React.FC = () => {
       })
     );
     return () => subs.forEach((p) => p.then((off) => off()));
-  }, [anchorInstrument, refreshGraph, refreshNotes]);
+  }, [anchorInstrument, refreshGraph, refreshNotes, refreshVault]);
 
   const send = useCallback(
-    async (text: string) => {
+    /** `stay`: keep the current room (e.g. asking about a vault note from the vault). */
+    async (text: string, opts?: { stay?: boolean }) => {
       if (!desktop) return;
       if (!apiKeyStatus.configured) {
         setShowSettings(true);
         return;
       }
       const now = new Date().toISOString();
-      setView("lesson");
+      if (!opts?.stay) setView("lesson");
       setTurns((prev) => [
         ...prev,
         { id: `u-${Date.now()}`, role: "user", text, tools: [], timestamp: now },
@@ -572,8 +598,37 @@ export const App: React.FC = () => {
           />
         )}
 
-        {view === "notes" && (
+        {view === "notes" && notesTab === "vault" && (
+          <VaultView
+            notes={vault}
+            suggestions={suggestions}
+            concepts={graph?.concepts ?? []}
+            onSave={async (path, content) => {
+              const n = await api.saveVaultNote(path, content);
+              setVault((v) => v.map((x) => (x.path === n.path ? n : x)));
+              return n;
+            }}
+            onCreate={async (title, concept, body) => {
+              const n = await api.createVaultNote(title, concept, body);
+              setVault((v) => [...v, n].sort((a, b) => a.title.localeCompare(b.title)));
+              return n;
+            }}
+            onResolve={async (id, accept) => {
+              const n = await api.resolveVaultSuggestion(id, accept);
+              setSuggestions((sg) => sg.filter((x) => x.id !== id));
+              if (n) setVault((v) => v.map((x) => (x.path === n.path ? n : x)));
+            }}
+            onOpenConcept={openOnMap}
+            onAsk={(text) => send(text, { stay: true })}
+            canAsk={desktop}
+            busy={isStreaming}
+            tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}
+          />
+        )}
+
+        {view === "notes" && notesTab === "sessions" && (
           <NotesView
+            tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}
             notes={notes}
             onRefresh={refreshNotes}
             desktop={desktop}
@@ -644,3 +699,19 @@ export default App;
 function norm(s: string) {
   return s.replace(/\s+/g, " ").trim().toLowerCase();
 }
+
+/** Ideas (the vault) or Sessions (lesson write-ups), at the top of the Notes shelf. */
+const NotesTabs: React.FC<{ tab: "vault" | "sessions"; onTab: (t: "vault" | "sessions") => void; pending: number }> = ({
+  tab,
+  onTab,
+  pending,
+}) => (
+  <div className="notes-tabs" role="tablist" aria-label="Notes">
+    <button type="button" role="tab" aria-selected={tab === "vault"} className={tab === "vault" ? "is-on" : ""} onClick={() => onTab("vault")}>
+      Ideas{pending > 0 && <span className="notes-tabs-dot" title={`${pending} suggestion${pending > 1 ? "s" : ""} waiting`} />}
+    </button>
+    <button type="button" role="tab" aria-selected={tab === "sessions"} className={tab === "sessions" ? "is-on" : ""} onClick={() => onTab("sessions")}>
+      Sessions
+    </button>
+  </div>
+);
