@@ -7,29 +7,33 @@
  * Gaps are not "errors" in red; they are shadow, drawn in a cool violet, the
  * colour of an absorption line in a spectrum.
  *
- * So the palette has exactly two families:
- *   light  — the blackbody ramp (--k*), used for mastery, progress, focus, "correct"
- *   shadow — violet (--shadow*), used for misconceptions, blocked paths, "wrong"
- * and quiet indigo/paper neutrals for everything else.
+ * The room is an observatory at night: deep ink-blue, surfaces that are layers
+ * of glass rather than flat fills, and one source of warm light. Nothing else
+ * competes with the light.
  *
- * Type: STIX Two Text for anything you read (it was drawn to sit beside
- * mathematics, so KaTeX and prose share one voice); Atkinson Hyperlegible Next
- * for the interface (designed for legibility, fitting a learning tool).
+ * Type: Newsreader for anything you read. Its optical-size axis lets one
+ * family be a fine text face at 18px and a sharp display face at 64px.
+ * Instrument Sans for the interface: quiet, precise, slightly narrow, the way
+ * labels on a good instrument are.
  */
 
 :root,
 [data-theme="night"] {
   color-scheme: dark;
 
-  /* Neutrals: a Prussian night sky, not a black. */
-  --bg: #121a30;
-  --surface: #18213a;
-  --surface-raised: #202a47;
-  --line: rgba(190, 202, 240, 0.13);
-  --line-strong: rgba(190, 202, 240, 0.26);
-  --text: #ede8df; /* paper under warm light */
-  --text-soft: #b8bccb;
-  --text-faint: #848aa5;
+  /* Neutrals: ink, not black. Each step up is lighter and a little bluer. */
+  --bg: #0d1324;
+  --bg-deep: #090e1c;
+  --surface: #131a2f;
+  --surface-raised: #1a233d;
+  --glass: rgba(24, 33, 60, 0.62);
+  --glass-strong: rgba(22, 30, 55, 0.86);
+  --line: rgba(186, 198, 240, 0.1);
+  --line-strong: rgba(186, 198, 240, 0.2);
+  --hairline-hi: rgba(255, 255, 255, 0.06); /* top edge of glass, catching light */
+  --text: #f1ebe1; /* paper under warm light */
+  --text-soft: #b5b9cb;
+  --text-faint: #7d84a1;
 
   /* Blackbody ramp (approximate sRGB of incandescence, 1000K → 6500K). */
   --k1000: #8a2b17;
@@ -41,78 +45,98 @@
 
   /* Shadow: absorption violet. */
   --shadow: #8e7df7;
-  --shadow-soft: rgba(142, 125, 247, 0.16);
+  --shadow-soft: rgba(142, 125, 247, 0.14);
   --shadow-text: #c3baff;
 
   /* Roles. */
   --accent: var(--k3500);
-  --accent-ink: #2a1a08; /* text on an accent fill */
-  --accent-soft: rgba(255, 191, 122, 0.14);
+  --accent-ink: #2a1806; /* text on an accent fill */
+  --accent-soft: rgba(255, 191, 122, 0.13);
+  --accent-glow: rgba(255, 170, 90, 0.35);
   --focus: var(--k3500);
 
+  --elev-1: 0 1px 0 var(--hairline-hi) inset, 0 1px 2px rgba(3, 6, 16, 0.4);
+  --elev-2: 0 1px 0 var(--hairline-hi) inset, 0 12px 32px -12px rgba(3, 6, 16, 0.7),
+    0 2px 6px rgba(3, 6, 16, 0.35);
+  --elev-3: 0 1px 0 var(--hairline-hi) inset, 0 30px 80px -20px rgba(2, 4, 12, 0.85),
+    0 6px 18px rgba(2, 4, 12, 0.45);
+
   /* Instruments (lab canvases) share the sky. */
-  --canvas-bg: #141d35;
-  --canvas-grid: rgba(190, 202, 240, 0.07);
-  --canvas-axis: rgba(190, 202, 240, 0.34);
+  --canvas-bg: #0f162b;
+  --canvas-grid: rgba(186, 198, 240, 0.06);
+  --canvas-axis: rgba(186, 198, 240, 0.32);
   --canvas-curve: #9fb4ff;
   --canvas-tangent: var(--k2500);
   --canvas-height: #6fd3c1;
+
+  --grain-opacity: 0.05;
 }
 
 [data-theme="day"] {
   color-scheme: light;
 
-  /* Daylight: cool white, indigo ink. */
-  --bg: #eceff6;
-  --surface: #f7f8fc;
+  /* Daylight: a cool, bright reading room; ink-indigo type. */
+  --bg: #eef0f6;
+  --bg-deep: #e4e7f0;
+  --surface: #f8f9fc;
   --surface-raised: #ffffff;
-  --line: rgba(24, 32, 58, 0.11);
-  --line-strong: rgba(24, 32, 58, 0.22);
-  --text: #18203a;
-  --text-soft: #4a5170;
-  --text-faint: #767c97;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --line: rgba(20, 28, 56, 0.09);
+  --line-strong: rgba(20, 28, 56, 0.18);
+  --hairline-hi: rgba(255, 255, 255, 0.9);
+  --text: #141b34;
+  --text-soft: #464d6b;
+  --text-faint: #6f7592;
 
   /* In daylight nothing glows, so the ramp is deepened to read as pigment. */
-  --k1000: #7c2614;
-  --k1800: #b3441d;
-  --k2500: #c96a18;
-  --k3500: #b9821f;
-  --k5000: #c9a35a;
-  --k6500: #d9bd80;
+  --k1000: #8a3a2a;
+  --k1800: #b4461d;
+  --k2500: #c9661a;
+  --k3500: #c27f12;
+  --k5000: #a8780f;
+  --k6500: #8a6410;
 
   --shadow: #5d4bd6;
-  --shadow-soft: rgba(93, 75, 214, 0.1);
+  --shadow-soft: rgba(93, 75, 214, 0.09);
   --shadow-text: #4a39b8;
 
-  --accent: #c25f14;
+  --accent: #bf5a12;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(194, 95, 20, 0.1);
-  --focus: #c25f14;
+  --accent-soft: rgba(191, 90, 18, 0.09);
+  --accent-glow: rgba(191, 90, 18, 0.18);
+  --focus: #bf5a12;
+
+  --elev-1: 0 1px 2px rgba(20, 28, 56, 0.06);
+  --elev-2: 0 12px 32px -14px rgba(20, 28, 56, 0.22), 0 2px 6px rgba(20, 28, 56, 0.06);
+  --elev-3: 0 30px 80px -24px rgba(20, 28, 56, 0.35), 0 6px 18px rgba(20, 28, 56, 0.08);
 
   --canvas-bg: #fbfbfe;
-  --canvas-grid: rgba(24, 32, 58, 0.07);
-  --canvas-axis: rgba(24, 32, 58, 0.4);
+  --canvas-grid: rgba(20, 28, 56, 0.06);
+  --canvas-axis: rgba(20, 28, 56, 0.38);
   --canvas-curve: #3653c9;
-  --canvas-tangent: #c25f14;
+  --canvas-tangent: #bf5a12;
   --canvas-height: #138a78;
+
+  --grain-opacity: 0.035;
 }
 
 :root {
   /* Type families. */
-  --font-text: "STIX Two Text Variable", "STIX Two Text", Cambria, Georgia, serif;
-  --font-ui: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
-  --font-code: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-text: "Newsreader Variable", "Newsreader", Georgia, serif;
+  --font-ui: "Instrument Sans Variable", "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-code: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
 
-  /* Type scale: a 1.25 (major third) ladder from a 15px interface size;
-     prose reads one step larger. */
+  /* Type scale: a 1.25 (major third) ladder from a 14.5px interface size;
+     prose reads larger, and display sizes jump a perfect fourth. */
   --fs-xs: 12px;
-  --fs-sm: 13.5px;
-  --fs-ui: 15px;
-  --fs-prose: 18px;
-  --fs-h3: 22px;
-  --fs-h2: 28px;
+  --fs-sm: 13px;
+  --fs-ui: 14.5px;
+  --fs-prose: 19px;
+  --fs-h3: 23px;
+  --fs-h2: 29px;
   --fs-h1: 44px;
-  --fs-display: 60px;
+  --fs-display: 64px;
 
   /* Spacing: 4px base. */
   --s1: 4px;
@@ -124,15 +148,25 @@
   --s7: 48px;
   --s8: 64px;
 
-  /* Radii carry hierarchy: controls are tight, panels softer, the composer round. */
-  --r-control: 6px;
-  --r-panel: 10px;
+  /* Radii carry hierarchy: controls are tight, panels softer, the composer rounder. */
+  --r-control: 7px;
+  --r-panel: 14px;
+  --r-sheet: 20px;
   --r-pill: 999px;
 
-  --measure: 68ch;
+  --titlebar-h: 34px;
+  --measure: 66ch;
+
+  /* Motion: one curve for things arriving, one for things settling with a little life. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.077 22.8%,
+    1.104 26.4%, 1.098 30.4%, 1.052 38.9%, 1.006 49.2%, 0.993 56.4%, 1.001 77.1%, 1
+  );
   --t-fast: 140ms var(--ease);
-  --t-med: 240ms var(--ease);
+  --t-med: 260ms var(--ease);
+  --t-slow: 520ms var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {

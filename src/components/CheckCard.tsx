@@ -84,9 +84,10 @@ export const CheckCard: React.FC<CheckCardProps> = ({ card, onSubmit, disabled =
       {hasOptions ? (
         <fieldset className="check-options" disabled={locked}>
           <legend className="sr-only">Your answer</legend>
-          {options.map((opt) => (
+          {options.map((opt, i) => (
             <label
               key={opt}
+              data-letter={opt === UNSURE ? "?" : String.fromCharCode(65 + i)}
               className={`check-option ${choice === opt ? "is-chosen" : ""} ${
                 opt === UNSURE ? "is-unsure" : ""
               }`}
@@ -161,13 +162,13 @@ export const CheckCard: React.FC<CheckCardProps> = ({ card, onSubmit, disabled =
 
       {verdict === null ? (
         <div className="check-actions">
-          <button type="submit" className="btn btn-primary" disabled={!answer || locked}>
+          <button type="submit" className={`btn btn-primary ${pending ? "is-pending" : ""}`} disabled={!answer || locked}>
             {pending ? "Checking…" : "Check my answer"}
           </button>
           {disabled && <span className="check-note">Checks are graded in the desktop app.</span>}
         </div>
       ) : (
-        <p className="check-verdict" role="status">
+        <p className={`check-verdict is-${verdict}`} role="status">
           {verdictText(verdict, card, outcome)}
         </p>
       )}

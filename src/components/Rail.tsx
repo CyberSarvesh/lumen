@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, KeyRound, Moon, NotebookPen, Orbit, RotateCcw, Sun } from "lucide-react";
+import { BookOpen, KeyRound, Moon, NotebookPen, Orbit, RotateCcw, Search, Sun } from "lucide-react";
 
 export type View = "map" | "lesson" | "notes";
 
@@ -9,10 +9,18 @@ interface RailProps {
   theme: "night" | "day";
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onOpenPalette: () => void;
   onReset?: () => void;
   keyConfigured: boolean;
   lessonActive: boolean;
+  preview: boolean;
 }
+
+const VIEWS: { id: View; label: string; Icon: typeof Orbit; key: string }[] = [
+  { id: "map", label: "Map", Icon: Orbit, key: "1" },
+  { id: "lesson", label: "Lesson", Icon: BookOpen, key: "2" },
+  { id: "notes", label: "Notes", Icon: NotebookPen, key: "3" },
+];
 
 /** The left rail: where you are, and the few things you can change about the app. */
 export const Rail: React.FC<RailProps> = ({
@@ -21,56 +29,88 @@ export const Rail: React.FC<RailProps> = ({
   theme,
   onToggleTheme,
   onOpenSettings,
+  onOpenPalette,
   onReset,
   keyConfigured,
   lessonActive,
+  preview,
 }) => {
-  const item = (v: View, label: string, Icon: typeof Orbit) => (
-    <button
-      type="button"
-      className={`rail-item ${view === v ? "is-on" : ""}`}
-      aria-current={view === v ? "page" : undefined}
-      onClick={() => onView(v)}
-    >
-      <Icon size={20} strokeWidth={1.6} />
-      <span>{label}</span>
-      {v === "lesson" && lessonActive && view !== "lesson" && <i className="rail-live" aria-label="in progress" />}
-    </button>
-  );
+  const index = VIEWS.findIndex((v) => v.id === view);
 
   return (
     <nav className="rail" aria-label="Lumen">
       <div className="mark" title="Lumen">
         <LumenMark />
       </div>
-      {item("map", "Map", Orbit)}
-      {item("lesson", "Lesson", BookOpen)}
-      {item("notes", "Notes", NotebookPen)}
+
+      <div className="rail-items" style={{ ["--i" as string]: index }}>
+        {/* One filament marks where you are; it slides when you move. */}
+        <span className="rail-filament" aria-hidden="true" />
+        {VIEWS.map(({ id, label, Icon, key }) => (
+          <button
+            key={id}
+            type="button"
+            className={`rail-item ${view === id ? "is-on" : ""}`}
+            aria-current={view === id ? "page" : undefined}
+            onClick={() => onView(id)}
+            title={`${label}  Ctrl+${key}`}
+          >
+            <Icon size={19} strokeWidth={1.5} />
+            <span>{label}</span>
+            {id === "lesson" && lessonActive && view !== "lesson" && (
+              <i className="rail-live" aria-label="in progress" />
+            )}
+          </button>
+        ))}
+      </div>
 
       <div className="rail-foot">
+        <button
+          type="button"
+          className="rail-icon"
+          onClick={onOpenPalette}
+          title="Find an idea  Ctrl+K"
+          aria-label="Find an idea"
+        >
+          <Search size={16} strokeWidth={1.6} />
+        </button>
         {onReset && (
-          <button type="button" className="rail-icon" onClick={onReset} title="Restore the seeded learner">
-            <RotateCcw size={17} strokeWidth={1.6} />
+          <button
+            type="button"
+            className="rail-icon"
+            onClick={onReset}
+            title="Restore the seeded learner"
+            aria-label="Restore the seeded learner"
+          >
+            <RotateCcw size={16} strokeWidth={1.6} />
           </button>
         )}
         <button
           type="button"
-          className="rail-icon"
+          className="rail-icon theme-toggle"
           onClick={onToggleTheme}
           title={theme === "night" ? "Switch to daylight" : "Switch to night"}
           aria-label={theme === "night" ? "Switch to daylight" : "Switch to night"}
         >
-          {theme === "night" ? <Sun size={17} strokeWidth={1.6} /> : <Moon size={17} strokeWidth={1.6} />}
+          <Sun size={16} strokeWidth={1.6} className="tt-sun" />
+          <Moon size={16} strokeWidth={1.6} className="tt-moon" />
         </button>
-        <button
-          type="button"
-          className={`rail-icon ${keyConfigured ? "" : "needs-key"}`}
-          onClick={onOpenSettings}
-          title={keyConfigured ? "Model and API key" : "Add an API key to start teaching"}
-          aria-label="Model and API key"
-        >
-          <KeyRound size={17} strokeWidth={1.6} />
-        </button>
+        {!preview && (
+          <button
+            type="button"
+            className={`rail-icon ${keyConfigured ? "" : "needs-key"}`}
+            onClick={onOpenSettings}
+            title={keyConfigured ? "Model and API key" : "Add an API key to start teaching"}
+            aria-label="Model and API key"
+          >
+            <KeyRound size={16} strokeWidth={1.6} />
+          </button>
+        )}
+        {preview && (
+          <span className="rail-preview" title="Browser preview. The tutor and grading run in the desktop app.">
+            Preview
+          </span>
+        )}
       </div>
     </nav>
   );
@@ -78,7 +118,7 @@ export const Rail: React.FC<RailProps> = ({
 
 /** A filament inside a bulb's glow: the mark is the idea of the product. */
 const LumenMark: React.FC = () => (
-  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="mark-svg">
     <defs>
       <radialGradient id="lm-glow" cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="var(--k5000)" stopOpacity="0.9" />
@@ -86,13 +126,15 @@ const LumenMark: React.FC = () => (
         <stop offset="1" stopColor="var(--k1000)" stopOpacity="0" />
       </radialGradient>
     </defs>
-    <circle cx="17" cy="17" r="16" fill="url(#lm-glow)" />
+    <circle className="mark-glow" cx="17" cy="17" r="16" fill="url(#lm-glow)" />
     <path
+      className="mark-filament"
       d="M10.5 20.5c1.6-5 3-5 3.9-2.4.9 2.6 2.3 2.6 3.2 0 .9-2.6 2.3-2.6 3.2 0 .6 1.6 1.2 2.4 2.7 2.4"
       fill="none"
       stroke="var(--k6500)"
       strokeWidth="1.6"
       strokeLinecap="round"
+      pathLength={1}
     />
   </svg>
 );

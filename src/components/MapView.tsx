@@ -22,6 +22,8 @@ interface MapViewProps {
   flashId: string | null;
   theme: string;
   canTeach: boolean;
+  /** Select a concept from outside (the Ctrl+K palette); n changes on every request. */
+  selectRequest?: { id: string; n: number } | null;
 }
 
 const SUBJECTS = [
@@ -42,9 +44,16 @@ export const MapView: React.FC<MapViewProps> = ({
   flashId,
   theme,
   canTeach,
+  selectRequest,
 }) => {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(selectRequest?.id ?? null);
   const [subject, setSubject] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectRequest) return;
+    setSubject(null);
+    setSelected(selectRequest.id);
+  }, [selectRequest]);
 
   const idByName = useMemo(
     () => new Map(graph.concepts.map((c) => [c.name, c.id])),
@@ -75,6 +84,8 @@ export const MapView: React.FC<MapViewProps> = ({
     .sort((a, b) => b.blocked_concepts.length - a.blocked_concepts.length)[0];
   const due = recall?.due_concepts ?? [];
 
+  const subjectIndex = SUBJECTS.findIndex((s) => s.id === subject);
+
   return (
     <section className={`map-view ${selected ? "has-inspector" : ""}`} aria-label="Your map">
       <SkyCanvas
@@ -84,62 +95,70 @@ export const MapView: React.FC<MapViewProps> = ({
         selectedId={selected}
         onSelect={setSelected}
         flashId={flashId}
-        bottomInset={176}
-        rightInset={selected ? 380 : 0}
+        bottomInset={worst || due.length > 0 ? 262 : 130}
+        rightInset={selected ? 400 : 0}
         theme={theme}
       />
 
       <header className="map-head">
         <h1 className="map-title">
-          {lit} of {graph.concepts.length} ideas are lit.
+          <span className="map-count">{lit}</span> of {graph.concepts.length} ideas are lit
         </h1>
         <p className="map-sub">
-          Foundations sit at the centre; each ring is one step further out. Brighter means better
+          Foundations burn at the centre. Each ring out is one more step, and brighter means better
           understood.
         </p>
-        <div className="map-legend" aria-hidden="true">
-          <span className="legend-ramp" />
-          <span className="legend-ends">
-            <span>unlit</span>
-            <span>mastered</span>
-          </span>
-          <span className="legend-shadow">
-            <span className="legend-shadow-swatch" /> shadow cast by a misconception
-          </span>
-        </div>
-      </header>
 
-      <nav className="map-filter" aria-label="Filter by subject">
-        {SUBJECTS.map((s) => (
-          <button
-            key={s.label}
-            type="button"
-            className={`seg ${subject === s.id ? "on" : ""}`}
-            aria-pressed={subject === s.id}
-            onClick={() => setSubject(s.id)}
-          >
-            {s.label}
-          </button>
-        ))}
+        <div className="seg-group" role="group" aria-label="Show subject" style={{ ["--i" as string]: subjectIndex, ["--n" as string]: SUBJECTS.length }}>
+          <span className="seg-thumb" aria-hidden="true" />
+          {SUBJECTS.map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              className={`seg ${subject === s.id ? "on" : ""}`}
+              aria-pressed={subject === s.id}
+              onClick={() => setSubject(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
         {path && (
-          <button type="button" className="seg seg-path" onClick={onClearPath}>
-            Hide path to {path.target_name}
+          <button type="button" className="btn btn-quiet path-clear" onClick={onClearPath}>
+            Hide the path to {path.target_name}
           </button>
         )}
-      </nav>
+      </header>
+
+      <div className="map-key" aria-hidden="true">
+        <span className="key-row">
+          <span className="key-ramp" />
+          <span className="key-ends">
+            <span>Unlit</span>
+            <span>Mastered</span>
+          </span>
+        </span>
+        <span className="key-row key-shadow">
+          <span className="key-ring" />
+          A misconception, and the ideas in its shadow
+        </span>
+      </div>
 
       <div className="map-dock">
         {(worst || due.length > 0) && (
           <div className="recall">
             {worst && (
-              <p>
-                Your idea that <q>{lowerFirst(worst.statement)}</q> is casting a shadow over{" "}
-                {worst.blocked_concepts.length > 0
-                  ? `${worst.blocked_concepts.length} ideas built on ${worst.root_concept_name}.`
-                  : `${worst.root_concept_name}.`}
+              <div className="recall-row is-shadow">
+                <span className="recall-mark" aria-hidden="true" />
+                <p>
+                  Your idea that <q>{lowerFirst(worst.statement)}</q> is dimming{" "}
+                  {worst.blocked_concepts.length > 0
+                    ? `${worst.blocked_concepts.length} ideas built on ${worst.root_concept_name}.`
+                    : `${worst.root_concept_name}.`}
+                </p>
                 <button
                   type="button"
-                  className="link-btn"
+                  className="btn btn-sm"
                   disabled={!canTeach}
                   onClick={() =>
                     onSend(
@@ -147,16 +166,17 @@ export const MapView: React.FC<MapViewProps> = ({
                     )
                   }
                 >
-                  Clear it up first
+                  Clear it up
                 </button>
-              </p>
+              </div>
             )}
             {due.length > 0 && (
-              <p className="recall-due">
-                Fading since last time: {listNames(due.map((c) => c.name))}.
+              <div className="recall-row is-due">
+                <span className="recall-mark" aria-hidden="true" />
+                <p>Fading since last time: {listNames(due.map((c) => c.name))}.</p>
                 <button
                   type="button"
-                  className="link-btn"
+                  className="btn btn-sm"
                   disabled={!canTeach}
                   onClick={() =>
                     onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)
@@ -164,7 +184,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 >
                   Review them
                 </button>
-              </p>
+              </div>
             )}
           </div>
         )}
@@ -256,9 +276,17 @@ const Inspector: React.FC<InspectorProps> = ({
         <X size={16} />
       </button>
       {error && <p className="inspector-error">Couldn't load this concept: {error}</p>}
-      {!c && !error && <p className="inspector-loading">Reading the graph…</p>}
+      {!c && !error && (
+        <div className="inspector-loading" aria-label="Reading the graph">
+          <span className="skel skel-sm" />
+          <span className="skel skel-lg" />
+          <span className="skel" />
+          <span className="skel" />
+          <span className="skel skel-md" />
+        </div>
+      )}
       {c && (
-        <>
+        <div className="inspector-body" key={c.id}>
           <p className="inspector-subject">{subjectName(c.subject)}</p>
           <h2 className="inspector-title">{c.name}</h2>
           <div className="mastery">
@@ -311,10 +339,10 @@ const Inspector: React.FC<InspectorProps> = ({
               Teach me {c.name}
             </button>
             <button type="button" className="btn" onClick={() => onShowPath(c.id)}>
-              Show the path here
+              Show the path to it
             </button>
           </div>
-        </>
+        </div>
       )}
     </aside>
   );

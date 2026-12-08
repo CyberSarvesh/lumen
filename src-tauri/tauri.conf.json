@@ -13,14 +13,17 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Lumen — Agentic Learning Lab",
+        "title": "Lumen",
         "width": 1400,
         "height": 880,
         "minWidth": 1024,
         "minHeight": 680,
         "resizable": true,
-        "decorations": true,
-        "center": true
+        "decorations": false,
+        "center": true,
+        "label": "main",
+        "backgroundColor": "#0d1324",
+        "shadow": true
       }
     ],
     "security": {

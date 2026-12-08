@@ -139,7 +139,11 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean }> 
       {turn.text ? (
         <RichMarkdown content={turn.text} className="prose" />
       ) : (
-        live && <p className="thinking">Lumen is reading your map…</p>
+        live && (
+          <p className="thinking">
+            <span className="thinking-text">Lumen is reading your map</span>
+          </p>
+        )
       )}
 
       {instruments.map((id) => {
@@ -197,11 +201,20 @@ const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
 const LightChange: React.FC<{ note: AssessorOutcome; name: string }> = ({ note, name }) => {
   const before = Math.max(0, Math.min(1, note.new_mastery - note.mastery_delta));
   const up = note.mastery_delta > 0;
+  // The signature moment: a filament heats (or cools) from the old colour to the new one.
   return (
-    <p className="light-change">
-      <span className="swatch" style={{ background: masteryColor(before) }} />
-      <span className="swatch-arrow" aria-hidden="true" />
-      <span className="swatch" style={{ background: masteryColor(note.new_mastery) }} />
+    <p
+      className={`light-change ${up ? "is-up" : note.mastery_delta < 0 ? "is-down" : ""}`}
+      style={{
+        ["--from" as string]: masteryColor(before),
+        ["--to" as string]: masteryColor(note.new_mastery),
+        ["--w0" as string]: `${Math.max(4, before * 100)}%`,
+        ["--w1" as string]: `${Math.max(4, note.new_mastery * 100)}%`,
+      }}
+    >
+      <span className="lc-filament" aria-hidden="true">
+        <i />
+      </span>
       {note.mastery_delta === 0
         ? `${name} stays at ${pct(note.new_mastery)}.`
         : `${name} ${up ? "brightened" : "dimmed"} from ${pct(before)} to ${pct(note.new_mastery)}.`}
@@ -226,7 +239,7 @@ const EmptyLesson: React.FC<{
       </p>
       <div className="starters">
         {asks.map((a) => (
-          <button key={a} type="button" className="btn" disabled={!canTeach} onClick={() => onSend(a)}>
+          <button key={a} type="button" className="btn starter" disabled={!canTeach} onClick={() => onSend(a)}>
             {a}
           </button>
         ))}

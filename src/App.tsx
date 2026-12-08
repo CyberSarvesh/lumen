@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { allManifests } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import { api, isTauriRuntime, onTauriEvent } from "./lib/tauri";
@@ -17,15 +18,41 @@ import { MapView } from "./components/MapView";
 import { LessonView } from "./components/LessonView";
 import { NotesView } from "./components/NotesView";
 import { ApiKeyModal } from "./components/ApiKeyModal";
+import { TitleBar } from "./components/TitleBar";
+import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 
 type Theme = "night" | "day";
 const THEME_KEY = "lumen.theme";
 
+/**
+ * Run a state change as a View Transition where the webview supports it, so
+ * moving between rooms cross-fades instead of cutting. Falls back to a plain update.
+ */
+function withTransition(update: () => void, kind: "view" | "theme" = "view") {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!doc.startViewTransition || reduce) {
+    update();
+    return;
+  }
+  document.documentElement.dataset.vt = kind;
+  const t = doc.startViewTransition(() => flushSync(update)) as { finished?: Promise<void> };
+  t.finished?.finally(() => delete document.documentElement.dataset.vt);
+}
+
 export const App: React.FC = () => {
   const desktop = isTauriRuntime();
-  const [view, setView] = useState<View>("map");
+  const [view, setViewRaw] = useState<View>("map");
+  const viewRef = useRef<View>("map");
+  viewRef.current = view;
+  const setView = useCallback((v: View) => {
+    if (v === viewRef.current) return;
+    withTransition(() => setViewRaw(v));
+  }, []);
+  const [showPalette, setShowPalette] = useState(false);
+  const [mapSelect, setMapSelect] = useState<{ id: string; n: number } | null>(null);
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === "night" || saved === "day") return saved;
@@ -53,6 +80,40 @@ export const App: React.FC = () => {
   });
   const [showSettings, setShowSettings] = useState(false);
   const focusRef = useRef<string | null>(null);
+
+  const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
+    const root = document.documentElement;
+    root.style.setProperty("--vt-x", `${origin?.x ?? 40}px`);
+    root.style.setProperty("--vt-y", `${origin?.y ?? window.innerHeight - 80}px`);
+    withTransition(
+      () =>
+        setTheme((t) => {
+          const next = t === "night" ? "day" : "night";
+          // Set it now, not after render, so canvases redraw in the new light
+          // before the transition takes its snapshot.
+          root.setAttribute("data-theme", next);
+          return next;
+        }),
+      "theme"
+    );
+  }, []);
+
+  // Keyboard: Ctrl+K finds an idea, Ctrl+1/2/3 moves between rooms.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "k") {
+        e.preventDefault();
+        setShowPalette((s) => !s);
+      } else if (k === "1" || k === "2" || k === "3") {
+        e.preventDefault();
+        setView(k === "1" ? "map" : k === "2" ? "lesson" : "notes");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setView]);
   const turnsRef = useRef<TutorTurn[]>([]);
   turnsRef.current = turns;
 
@@ -293,13 +354,37 @@ export const App: React.FC = () => {
     [graph, focusId, path]
   );
 
+  const paletteActions: PaletteAction[] = useMemo(
+    () => [
+      { id: "go-map", label: "Go to your map", hint: "Ctrl+1", run: () => setView("map") },
+      { id: "go-lesson", label: "Go to the lesson", hint: "Ctrl+2", run: () => setView("lesson") },
+      { id: "go-notes", label: "Go to your notes", hint: "Ctrl+3", run: () => setView("notes") },
+      {
+        id: "theme",
+        label: theme === "night" ? "Switch to daylight" : "Switch to night",
+        run: () => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 3 }),
+      },
+      ...(desktop ? [{ id: "key", label: "Change model or API key", run: () => setShowSettings(true) }] : []),
+    ],
+    [theme, desktop, setView, toggleTheme]
+  );
+
+  const windowTitle =
+    view === "lesson" && focus ? `Lumen  ·  ${focus.name}` : view === "notes" ? "Lumen  ·  Notes" : "Lumen";
+
   return (
-    <div className="app">
+    <div className={`app ${desktop ? "is-desktop" : "is-preview"}`}>
+      {desktop && <TitleBar title={windowTitle} />}
       <Rail
         view={view}
         onView={setView}
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === "night" ? "day" : "night"))}
+        onToggleTheme={() => {
+          const btn = document.querySelector(".theme-toggle")?.getBoundingClientRect();
+          toggleTheme(btn ? { x: btn.left + btn.width / 2, y: btn.top + btn.height / 2 } : undefined);
+        }}
+        onOpenPalette={() => setShowPalette(true)}
+        preview={!desktop}
         onOpenSettings={() => setShowSettings(true)}
         onReset={
           desktop
@@ -315,11 +400,6 @@ export const App: React.FC = () => {
       />
 
       <main className="stage">
-        {!desktop && (
-          <p className="preview-note">
-            Browser preview with your seeded map. The tutor and grading run in the desktop app.
-          </p>
-        )}
         {view === "map" &&
           (graph ? (
             <MapView
@@ -341,6 +421,7 @@ export const App: React.FC = () => {
               flashId={flashId}
               theme={theme}
               canTeach={desktop}
+              selectRequest={mapSelect}
             />
           ) : (
             <div className="stage-empty">
@@ -367,8 +448,31 @@ export const App: React.FC = () => {
           />
         )}
 
-        {view === "notes" && <NotesView notes={notes} onRefresh={refreshNotes} desktop={desktop} />}
+        {view === "notes" && (
+          <NotesView
+            notes={notes}
+            onRefresh={refreshNotes}
+            desktop={desktop}
+            concepts={graph?.concepts ?? []}
+            onOpenConcept={(id) => {
+              setMapSelect({ id, n: Date.now() });
+              setView("map");
+            }}
+          />
+        )}
       </main>
+
+      {showPalette && (
+        <CommandPalette
+          concepts={graph?.concepts ?? []}
+          actions={paletteActions}
+          onClose={() => setShowPalette(false)}
+          onPickConcept={(id) => {
+            setMapSelect({ id, n: Date.now() });
+            setView("map");
+          }}
+        />
+      )}
 
       {showSettings && desktop && (
         <ApiKeyModal

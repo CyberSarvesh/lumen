@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FullGraphResponse, LearningPathResponse } from "../types/lumen";
 import {
   layoutConcepts,
@@ -6,6 +6,7 @@ import {
   ringRadius,
   rgba,
   temperature,
+  masteryWord,
   type Layout,
   type Palette,
   type PlacedConcept,
@@ -33,8 +34,20 @@ interface SkyCanvasProps {
 
 const IGNITE_MS = 1800;
 const FLASH_MS = 1400;
-const LABEL_FONT = '500 12px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
-const SECTOR_FONT = 'italic 400 15px "STIX Two Text Variable", Georgia, serif';
+const LABEL_FONT = '500 12px "Instrument Sans Variable", system-ui, sans-serif';
+const SECTOR_FONT = 'italic 400 16px "Newsreader Variable", Georgia, serif';
+
+/** A fixed, seeded scatter of faint stars, so the sky is the same every visit. */
+function makeStars(count: number) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  return Array.from({ length: count }, () => ({
+    x: rnd(),
+    y: rnd(),
+    r: rnd() < 0.08 ? 1.1 : 0.6,
+    a: 0.08 + rnd() * 0.22,
+  }));
+}
 
 const smooth = (t: number) => {
   const c = Math.min(1, Math.max(0, t));
@@ -67,6 +80,7 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
   const frame = useRef<number | null>(null);
   const positions = useRef<{ id: string; x: number; y: number; r: number }[]>([]);
 
+  const stars = useMemo(() => makeStars(140), []);
   const layout: Layout = useMemo(
     () => layoutConcepts(graph.concepts, graph.edges),
     [graph.concepts, graph.edges]
@@ -97,8 +111,12 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
   const geometry = useCallback((): Geometry => {
     const usableW = size.w - rightInset;
     const usableH = size.h - bottomInset;
-    const R = Math.max(80, Math.min(usableW / 2 - 150, usableH / 2 - 62));
-    return { cx: usableW / 2, cy: usableH / 2 + 18, R };
+    // On narrower windows the headline column would sit on the map, so the map
+    // moves into the space to its right instead.
+    const left = usableW < 1300 && rightInset === 0 ? 330 : 0;
+    const regionW = usableW - left;
+    const R = Math.max(80, Math.min(regionW / 2 - 150, usableH / 2 - 62));
+    return { cx: left + regionW / 2, cy: usableH / 2 + 18, R };
   }, [size, bottomInset, rightInset]);
 
   const draw = useCallback(
@@ -116,6 +134,7 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
       ctx.clearRect(0, 0, size.w, size.h);
 
       const pal = readPalette();
+      const night = pal.night;
       const geo = geometry();
       const { cx, cy, R } = geo;
       const px = (n: PlacedConcept) => ({ x: cx + n.x * R, y: cy + n.y * R });
@@ -127,25 +146,57 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
 
       const pathNodes = new Set(path?.highlighted_node_ids ?? []);
       if (path) pathNodes.add(path.target_id);
-      const dimmed = (id: string) => path !== null && !pathNodes.has(id);
       const blocked = new Set(shadows.flatMap((s) => s.blocked));
       const roots = new Set(shadows.map((s) => s.rootId));
 
+      // What you are looking at: the hovered idea, else the selected one. Its
+      // neighbours stay bright and everything else steps back a little.
+      const lookId = hoverId ?? selectedId;
+      const near = new Set<string>();
+      if (lookId) {
+        near.add(lookId);
+        for (const e of graph.edges) {
+          if (e.source === lookId) near.add(e.target);
+          if (e.target === lookId) near.add(e.source);
+        }
+      }
+      const fadeOf = (id: string) => {
+        let f = 1;
+        if (path && !pathNodes.has(id)) f *= 0.3;
+        if (lookId && !near.has(id)) f *= 0.42;
+        return f;
+      };
+      // A shadow is drawn in full only while you look at it.
+      const litShadow = (s: Shadow) =>
+        lookId !== null && (s.rootId === lookId || s.blocked.includes(lookId));
+
+      // 0. The night sky: faint fixed stars behind everything, for depth.
+      if (night) {
+        ctx.save();
+        for (const st of stars) {
+          ctx.fillStyle = rgba(pal.textSoft, st.a * Math.min(1, t * 1.4 + 0.2));
+          ctx.beginPath();
+          ctx.arc(st.x * size.w, st.y * size.h, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // 1. The source: foundations sit in the light.
-      const src = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.05);
+      const src = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.1);
       const warm = temperature(pal, 0.75);
-      src.addColorStop(0, rgba(warm, pal.night ? 0.16 * Math.min(1, t * 2) : 0.1));
-      src.addColorStop(0.45, rgba(warm, pal.night ? 0.05 : 0.03));
+      src.addColorStop(0, rgba(warm, night ? 0.15 * Math.min(1, t * 2) : 0.09));
+      src.addColorStop(0.4, rgba(warm, night ? 0.045 : 0.025));
       src.addColorStop(1, rgba(warm, 0));
       ctx.fillStyle = src;
       ctx.fillRect(0, 0, size.w, size.h);
 
       // 2. Isolux rings: one per prerequisite step.
       ctx.save();
-      ctx.setLineDash([1.5, 7]);
+      ctx.setLineDash([1, 6]);
       ctx.lineWidth = 1;
       for (let d = 0; d <= layout.maxDepth; d++) {
-        ctx.strokeStyle = rgba(pal.textSoft, pal.night ? 0.16 : 0.22);
+        ctx.strokeStyle = rgba(pal.textSoft, night ? 0.13 : 0.2);
         ctx.beginPath();
         ctx.arc(cx, cy, ringRadius(d, layout.maxDepth) * R, 0, Math.PI * 2);
         ctx.stroke();
@@ -155,45 +206,54 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
       // 3. Subject names, set along the outside like a dial.
       ctx.save();
       ctx.font = SECTOR_FONT;
-      ctx.fillStyle = rgba(pal.textSoft, 0.75);
+      ctx.fillStyle = rgba(pal.textSoft, night ? 0.62 : 0.8);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      const sectorBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
       for (const s of layout.sectors) {
         if (!graph.concepts.some((c) => c.subject === s.subject)) continue;
         const a = (s.start + s.end) / 2;
-        const r = R + 44;
-        ctx.fillText(s.label, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        const r = R + 46;
+        const sx = cx + Math.cos(a) * r;
+        const sy = cy + Math.sin(a) * r;
+        ctx.fillText(s.label, sx, sy);
+        const w = ctx.measureText(s.label).width;
+        sectorBoxes.push({ x0: sx - w / 2 - 4, y0: sy - 10, x1: sx + w / 2 + 4, y1: sy + 10 });
       }
       ctx.restore();
 
-      // 4. Shadows: a misconception throws a soft violet ray onto every idea it
-      //    blocks, fading as it travels, and pools around each one it reaches.
+      // 4. Shadows: a misconception throws a violet ray onto every idea it blocks.
+      //    At rest the rays are a whisper; looking at the idea brings them up.
       ctx.save();
       ctx.lineCap = "round";
       for (const s of shadows) {
         const root = layout.byId.get(s.rootId);
         if (!root) continue;
         const pr = px(root);
+        const on = litShadow(s);
         for (const id of s.blocked) {
           const b = layout.byId.get(id);
           if (!b) continue;
           const pb = px(b);
           const g = ctx.createLinearGradient(pr.x, pr.y, pb.x, pb.y);
-          g.addColorStop(0, rgba(pal.shadow, pal.night ? 0.28 : 0.2));
-          g.addColorStop(1, rgba(pal.shadow, pal.night ? 0.05 : 0.04));
+          g.addColorStop(0, rgba(pal.shadow, on ? 0.6 : night ? 0.2 : 0.16));
+          g.addColorStop(1, rgba(pal.shadow, on ? 0.12 : 0.02));
           ctx.strokeStyle = g;
-          ctx.lineWidth = 7;
+          ctx.lineWidth = on ? 2.5 : 1.25;
+          ctx.setLineDash(on ? [] : [2, 5]);
           ctx.beginPath();
           ctx.moveTo(pr.x, pr.y);
           ctx.lineTo(pb.x, pb.y);
           ctx.stroke();
-          const pool = ctx.createRadialGradient(pb.x, pb.y, 0, pb.x, pb.y, 22);
-          pool.addColorStop(0, rgba(pal.shadow, pal.night ? 0.3 : 0.18));
-          pool.addColorStop(1, rgba(pal.shadow, 0));
-          ctx.fillStyle = pool;
-          ctx.beginPath();
-          ctx.arc(pb.x, pb.y, 22, 0, Math.PI * 2);
-          ctx.fill();
+          if (on) {
+            const pool = ctx.createRadialGradient(pb.x, pb.y, 0, pb.x, pb.y, 18);
+            pool.addColorStop(0, rgba(pal.shadow, night ? 0.32 : 0.18));
+            pool.addColorStop(1, rgba(pal.shadow, 0));
+            ctx.fillStyle = pool;
+            ctx.beginPath();
+            ctx.arc(pb.x, pb.y, 18, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
       ctx.restore();
@@ -206,15 +266,17 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
         const pa = px(a);
         const pb = px(b);
         const m = Math.min(a.concept.mastery * ignition(a), b.concept.mastery * ignition(b));
-        const faded = dimmed(e.source) || dimmed(e.target) ? 0.25 : 1;
+        const touches = lookId !== null && (e.source === lookId || e.target === lookId);
+        const faded = touches ? 1 : Math.min(fadeOf(e.source), fadeOf(e.target));
         ctx.save();
         if (e.edge_type === "PREREQUISITE_OF" || e.edge_type === "PART_OF") {
           // Light travels along a prerequisite only as far as you understand it.
           const grad = ctx.createLinearGradient(pa.x, pa.y, pb.x, pb.y);
-          grad.addColorStop(0, rgba(temperature(pal, a.concept.mastery), (0.16 + 0.55 * m) * faded));
-          grad.addColorStop(1, rgba(temperature(pal, b.concept.mastery), (0.1 + 0.4 * m) * faded));
+          const boost = touches ? 0.3 : 0;
+          grad.addColorStop(0, rgba(temperature(pal, a.concept.mastery), (0.14 + 0.5 * m + boost) * faded));
+          grad.addColorStop(1, rgba(temperature(pal, b.concept.mastery), (0.08 + 0.36 * m + boost) * faded));
           ctx.strokeStyle = grad;
-          ctx.lineWidth = 1 + 1.2 * m;
+          ctx.lineWidth = (touches ? 1.6 : 0.9) + 1.1 * m;
           ctx.beginPath();
           ctx.moveTo(pa.x, pa.y);
           ctx.lineTo(pb.x, pb.y);
@@ -222,7 +284,7 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
         } else {
           // Bridges between subjects bow through the source.
           ctx.setLineDash([2, 5]);
-          ctx.strokeStyle = rgba(pal.textSoft, (pal.night ? 0.3 : 0.35) * faded);
+          ctx.strokeStyle = rgba(pal.textSoft, (night ? 0.24 : 0.3) * faded + (touches ? 0.3 : 0));
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(pa.x, pa.y);
@@ -241,9 +303,9 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
       if (path) {
         ctx.save();
         ctx.lineCap = "round";
-        ctx.strokeStyle = rgba(temperature(pal, 0.92), 0.9);
+        ctx.strokeStyle = rgba(temperature(pal, 0.92), night ? 0.9 : 0.85);
         ctx.shadowColor = rgba(temperature(pal, 0.8), 0.9);
-        ctx.shadowBlur = pal.night ? 14 : 4;
+        ctx.shadowBlur = night ? 14 : 0;
         ctx.lineWidth = 2.5;
         for (const [s, tId] of path.highlighted_edges) {
           const a = layout.byId.get(s);
@@ -262,26 +324,36 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
       // 7. Concepts: a glow (light) and a core (the idea itself).
       const placed: { id: string; x: number; y: number; r: number }[] = [];
       ctx.save();
-      ctx.globalCompositeOperation = pal.night ? "lighter" : "source-over";
+      ctx.globalCompositeOperation = night ? "lighter" : "source-over";
       for (const n of layout.nodes) {
         const { x, y } = px(n);
         const ig = ignition(n);
         const m = n.concept.mastery * ig;
-        const fade = dimmed(n.concept.id) ? 0.3 : 1;
+        const fade = fadeOf(n.concept.id);
         const col = temperature(pal, m);
-        const glowR = (10 + 34 * m) * (0.6 + 0.4 * n.concept.importance);
+        const glowR = (night ? 9 + 25 * m : 8 + 16 * m) * (0.6 + 0.4 * n.concept.importance);
         const flashAt = flashes.current.get(n.concept.id);
         const flash = flashAt ? 1 - (now - flashAt) / FLASH_MS : 0;
         if (flash > 0) animating = true;
         else if (flashAt) flashes.current.delete(n.concept.id);
 
-        const g = ctx.createRadialGradient(x, y, 0, x, y, glowR * (1 + flash * 1.2));
-        g.addColorStop(0, rgba(col, (pal.night ? 0.55 : 0.28) * m * fade + flash * 0.5));
+        const rr = glowR * (1 + flash * 1.4);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+        g.addColorStop(0, rgba(col, (night ? 0.5 : 0.2) * m * m * fade + flash * 0.55));
         g.addColorStop(1, rgba(col, 0));
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, glowR * (1 + flash * 1.2), 0, Math.PI * 2);
+        ctx.arc(x, y, rr, 0, Math.PI * 2);
         ctx.fill();
+
+        if (flash > 0) {
+          // The idea re-ignites: a ring of light expands from it once.
+          ctx.strokeStyle = rgba(col, flash * 0.8);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(x, y, 8 + (1 - flash) * 46, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
       ctx.restore();
 
@@ -289,102 +361,163 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
         const { x, y } = px(n);
         const id = n.concept.id;
         const m = n.concept.mastery * ignition(n);
-        const fade = dimmed(id) ? 0.35 : 1;
-        const core = 3 + 3.5 * n.concept.importance;
-        ctx.fillStyle = rgba(temperature(pal, m), (0.45 + 0.55 * Math.max(m, 0.2)) * fade);
-        ctx.beginPath();
-        ctx.arc(x, y, core, 0, Math.PI * 2);
-        ctx.fill();
-        if (m < 0.3) {
-          // Unlit ideas are still there: a faint outline keeps them findable.
-          ctx.strokeStyle = rgba(pal.textSoft, 0.3 * fade);
-          ctx.lineWidth = 1;
-          ctx.stroke();
+        const fade = fadeOf(id);
+        const core = 2.6 + 3.4 * n.concept.importance + (night ? 0 : 0.6 * m);
+        const col = temperature(pal, m);
+        if (night) {
+          ctx.fillStyle = rgba(col, (0.4 + 0.6 * Math.max(m, 0.2)) * Math.max(fade, 0.35));
+          ctx.beginPath();
+          ctx.arc(x, y, core, 0, Math.PI * 2);
+          ctx.fill();
+          if (m < 0.3) {
+            // Unlit ideas are still there: a faint outline keeps them findable.
+            ctx.strokeStyle = rgba(pal.textSoft, 0.28 * fade);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          } else if (m > 0.6) {
+            // A hot core: the brightest ideas have a white-hot centre.
+            ctx.fillStyle = rgba(pal.text, 0.85 * (m - 0.6) * 2.5 * fade);
+            ctx.beginPath();
+            ctx.arc(x, y, core * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Daylight: understanding is ink. Lit ideas are solid; unlit ones are hollow.
+          ctx.beginPath();
+          ctx.arc(x, y, core, 0, Math.PI * 2);
+          if (m >= 0.3) {
+            ctx.fillStyle = rgba(col, (0.35 + 0.65 * m) * Math.max(fade, 0.3));
+            ctx.fill();
+            ctx.strokeStyle = rgba(pal.bg, 0.9);
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = rgba(pal.bg, 1);
+            ctx.fill();
+            ctx.strokeStyle = rgba(col, 0.75 * Math.max(fade, 0.35));
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
         }
 
         if (blocked.has(id)) {
-          ctx.strokeStyle = rgba(pal.shadow, 0.55 * fade);
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = rgba(pal.shadow, (lookId ? 0.65 : 0.4) * fade);
+          ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.arc(x, y, core + 3, 0, Math.PI * 2);
           ctx.stroke();
         }
         if (roots.has(id)) {
           // An absorption band: the light is interrupted here.
-          ctx.strokeStyle = rgba(pal.shadow, 0.95);
-          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = rgba(pal.shadow, 0.95 * Math.max(fade, 0.5));
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(x, y, core + 5, 0, Math.PI * 2);
+          ctx.arc(x, y, core + 4.5, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.strokeStyle = rgba(pal.bg, 0.9);
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = rgba(pal.shadow, 0.35 * Math.max(fade, 0.5));
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(x - core - 7, y + core + 7);
-          ctx.lineTo(x + core + 7, y - core - 7);
+          ctx.arc(x, y, core + 8.5, 0, Math.PI * 2);
           ctx.stroke();
         }
         if (id === selectedId || id === hoverId) {
-          ctx.strokeStyle = rgba(pal.text, id === selectedId ? 0.95 : 0.55);
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = rgba(pal.text, id === selectedId ? 0.95 : 0.6);
+          ctx.lineWidth = 1.25;
           ctx.beginPath();
-          ctx.arc(x, y, core + 9, 0, Math.PI * 2);
+          ctx.arc(x, y, core + (roots.has(id) ? 12 : 8), 0, Math.PI * 2);
           ctx.stroke();
         }
         placed.push({ id, x, y, r: Math.max(core + 8, 12) });
       }
       positions.current = placed;
 
-      // 8. Labels, set outward from the source. Placed most-important first;
-      //    a label that would collide is left off until you hover its idea.
+      // 8. Labels, set outward from the source. Placed most-important first; a
+      //    label that would sit on another label or on an idea is left off until
+      //    you hover it. Quiet, unlit, minor ideas wait for a hover too.
       ctx.save();
       ctx.font = LABEL_FONT;
-      const taken: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      const taken: { x0: number; y0: number; x1: number; y1: number }[] = placed.map((p) => {
+        const k = Math.max(3, p.r - 6);
+        return { x0: p.x - k, y0: p.y - k, x1: p.x + k, y1: p.y + k };
+      });
+      taken.push(...sectorBoxes);
       const rank = (n: PlacedConcept) => {
         const id = n.concept.id;
         if (id === selectedId || id === hoverId) return 10;
         if (roots.has(id) || pathNodes.has(id)) return 5;
+        if (near.has(id)) return 4;
         return n.concept.importance + n.concept.mastery * 0.5;
       };
+      const wanted = (n: PlacedConcept) =>
+        rank(n) >= 4 || n.concept.mastery >= 0.45 || n.concept.importance >= 0.7 || graph.concepts.length < 20;
+      ctx.lineJoin = "round";
       for (const n of [...layout.nodes].sort((a, b) => rank(b) - rank(a))) {
+        if (!wanted(n)) continue;
         const { x, y } = px(n);
         const id = n.concept.id;
         const m = n.concept.mastery;
         const emphasis = id === selectedId || id === hoverId;
-        const fade = dimmed(id) ? 0.35 : 1;
+        const fade = fadeOf(id);
         const ux = Math.cos(n.angle);
         const uy = Math.sin(n.angle);
-        const off = 9 + 3.5 * n.concept.importance;
-        const align: CanvasTextAlign = ux > 0.3 ? "left" : ux < -0.3 ? "right" : "center";
-        const tx = x + ux * off;
+        const off = 10 + 3.5 * n.concept.importance + (roots.has(id) ? 5 : 0);
+        let align: CanvasTextAlign = ux > 0.3 ? "left" : ux < -0.3 ? "right" : "center";
+        let tx = x + ux * off;
         const ty = y + uy * off + (uy > 0.3 ? 7 : uy < -0.3 ? -7 : 0);
         const w = ctx.measureText(n.concept.name).width;
+        // Near the canvas edge, a label turns back inward rather than being cut off.
+        if (align === "left" && tx + w > size.w - rightInset - 8) {
+          align = "right";
+          tx = x - off;
+        } else if (align === "right" && tx - w < 8) {
+          align = "left";
+          tx = x + off;
+        }
         const x0 = align === "left" ? tx : align === "right" ? tx - w : tx - w / 2;
-        const box = { x0: x0 - 3, y0: ty - 9, x1: x0 + w + 3, y1: ty + 9 };
-        const clash = taken.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0);
-        if (clash && !emphasis) continue;
+        const box = { x0: x0 - 3, y0: ty - 8, x1: x0 + w + 3, y1: ty + 8 };
+        const own = placed.find((p) => p.id === id)!;
+        const clash = taken.some(
+          (b) =>
+            box.x0 < b.x1 &&
+            box.x1 > b.x0 &&
+            box.y0 < b.y1 &&
+            box.y1 > b.y0 &&
+            // its own idea doesn't count
+            !(Math.abs((b.x0 + b.x1) / 2 - own.x) < 0.5 && Math.abs((b.y0 + b.y1) / 2 - own.y) < 0.5)
+        );
+        // Selected, hovered, misconception and on-path ideas are always named.
+        if (clash && rank(n) < 5) continue;
         taken.push(box);
+        if (id === hoverId && hoverId !== selectedId) continue; // the hover card names it
         ctx.textAlign = align;
         ctx.textBaseline = "middle";
+        const alpha = emphasis ? 1 : (night ? 0.55 + 0.45 * m : 0.7 + 0.3 * m) * fade * Math.min(1, t * 1.5 + 0.3);
+        // A halo of sky behind each label keeps it legible over rays and edges.
+        ctx.strokeStyle = rgba(pal.bg, 0.85 * alpha);
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(n.concept.name, tx, ty);
         ctx.fillStyle = emphasis
           ? rgba(pal.text, 1)
-          : rgba(pal.textSoft, (0.6 + 0.4 * m) * fade * Math.min(1, t * 1.5 + 0.3));
+          : rgba(m >= 0.65 && night ? pal.text : pal.textSoft, alpha);
         ctx.fillText(n.concept.name, tx, ty);
       }
       ctx.restore();
 
       return animating;
     },
-    [size, geometry, graph, layout, path, shadows, selectedId, hoverId]
+    [size, geometry, graph, layout, path, shadows, selectedId, hoverId, stars, rightInset]
   );
 
-  // Draw on every change; keep animating only while light is still spreading.
-  useEffect(() => {
+  // Draw on every change (synchronously, so a view transition's snapshot sees
+  // the new frame); keep animating only while light is still spreading.
+  useLayoutEffect(() => {
     const loop = (now: number) => {
       const more = draw(now);
       frame.current = more ? requestAnimationFrame(loop) : null;
     };
     if (frame.current) cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(loop);
+    const more = draw(performance.now());
+    frame.current = more ? requestAnimationFrame(loop) : null;
     return () => {
       if (frame.current) cancelAnimationFrame(frame.current);
     };
@@ -423,6 +556,7 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
         role="img"
         aria-label={`Map of ${graph.concepts.length} concepts. Brighter means better understood.`}
       />
+      {hoverId && hoverId !== selectedId && <HoverCard id={hoverId} graph={graph} positions={positions.current} />}
       {/* Keyboard and screen-reader access to the same concepts. */}
       <ul className="sr-only">
         {focusOrder.map((n) => (
@@ -433,6 +567,27 @@ export const SkyCanvas: React.FC<SkyCanvasProps> = ({
           </li>
         ))}
       </ul>
+    </div>
+  );
+};
+
+/** A small card that names the idea under the pointer and how bright it is. */
+const HoverCard: React.FC<{
+  id: string;
+  graph: FullGraphResponse;
+  positions: { id: string; x: number; y: number; r: number }[];
+}> = ({ id, graph, positions }) => {
+  const p = positions.find((q) => q.id === id);
+  const c = graph.concepts.find((q) => q.id === id);
+  if (!p || !c) return null;
+  const pal = readPalette();
+  return (
+    <div className="sky-hover" style={{ left: p.x, top: p.y - p.r - 6 }} role="tooltip">
+      <span className="sky-hover-name">{c.name}</span>
+      <span className="sky-hover-meta">
+        <i style={{ background: rgba(temperature(pal, c.mastery), 1) }} />
+        {Math.round(c.mastery * 100)}% {masteryWord(c.mastery)}
+      </span>
     </div>
   );
 };
