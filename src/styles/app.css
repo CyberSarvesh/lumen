@@ -6278,3 +6278,11 @@ mark.find {
 .instrument .readout-box {
   padding: 8px 11px;
 }
+
+/* x0 in prose: a small upright subscript that doesn't push the line apart */
+.math-sub {
+  font-size: 0.7em;
+  font-style: normal;
+  line-height: 0;
+  vertical-align: -0.25em;
+}

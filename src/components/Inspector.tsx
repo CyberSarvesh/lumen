@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Check, FlaskConical, Route, Waypoints, X } from "lucide-react";
 import type { ConceptDetail, MasteryPoint } from "../types/lumen";
 import { api } from "../lib/tauri";
-import { masteryColor, masteryWord, plainMath } from "../lib/light";
+import { masteryColor, masteryWord } from "../lib/light";
+import { MathText } from "../lib/mathText";
 import { LIT, simulate, walk, weakestLink, type Analysis } from "../lib/graphMath";
 
 interface InspectorProps {
@@ -119,7 +120,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           {open.map((m) => (
             <div key={m.id} className="shadow-note">
               <p className="shadow-note-head">Casting a shadow</p>
-              <p className="shadow-note-body">{plainMath(m.statement)}</p>
+              <p className="shadow-note-body"><MathText text={m.statement} /></p>
             </div>
           ))}
 
