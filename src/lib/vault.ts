@@ -123,7 +123,8 @@ function load(): Stored {
   }
   const files: Stored["files"] = {};
   const at = new Date(Date.now() - 2 * 864e5).toISOString();
-  for (const [p, content] of Object.entries(SEED)) files[p.split("/").pop()!] = { content, at };
+  // Git on Windows may check the notes out with CRLF; keep the store in LF.
+  for (const [p, content] of Object.entries(SEED)) files[p.split("/").pop()!] = { content: content.replace(/\r\n/g, "\n"), at };
   return { files };
 }
 

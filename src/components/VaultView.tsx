@@ -642,7 +642,13 @@ const SuggestionReview: React.FC<{
           <WikiText text={s.reason} />
         </p>
         <p className="vault-review-stat">
-          <span className="is-add">+{added}</span> <span className="is-del">−{removed}</span> lines
+          {added + removed === 0 ? (
+            "No change to the text: the note already says this."
+          ) : (
+            <>
+              <span className="is-add">+{added}</span> <span className="is-del">−{removed}</span> lines
+            </>
+          )}
         </p>
         <button type="button" className="icon-btn" aria-label="Close review" onClick={onClose}>
           <X size={16} />
