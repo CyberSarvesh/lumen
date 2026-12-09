@@ -210,3 +210,15 @@ export interface ApiKeyStatus {
   gemini: ProviderKeyInfo;
   anthropic: ProviderKeyInfo;
 }
+
+/** Explain it back: an explanation from memory, graded against the note's key points. */
+export interface ExplainOutcome {
+  concept_id: string;
+  score: number;
+  covered: string[];
+  missed: string[];
+  too_short: boolean;
+  mastery_delta: number;
+  new_mastery: number;
+  check_id: string;
+}

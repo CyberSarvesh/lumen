@@ -11,6 +11,7 @@ import type {
   NotebookPage,
   VaultNote,
   VaultSuggestion,
+  ExplainOutcome,
   StartupRecall,
 } from "../types/lumen";
 import { demo } from "./demo";
@@ -103,6 +104,10 @@ export const api = {
     isTauriRuntime()
       ? invoke<VaultNote | null>("resolve_vault_suggestion", { id, accept })
       : previewVault.resolve(id, accept),
+
+  /** Desktop only: the preview grades in App with the same rubric (lib/explain.ts). */
+  explainVaultNote: (path: string, explanation: string) =>
+    invoke<ExplainOutcome>("explain_vault_note", { path, explanation }),
 
   listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 

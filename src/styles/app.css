@@ -6286,3 +6286,217 @@ mark.find {
   line-height: 0;
   vertical-align: -0.25em;
 }
+
+/* ================================================== vault: explain it back */
+
+.vault-mode.seg-group {
+  --n: 3;
+}
+
+.explain {
+  margin-top: 26px;
+  animation: fade-up 320ms var(--ease) both;
+}
+
+.explain-k {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.explain-title {
+  margin-top: 8px;
+}
+
+.explain-lede {
+  max-width: 58ch;
+  margin: -6px 0 18px;
+  color: var(--text-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.explain-warn {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--shadow) 40%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--shadow) 10%, transparent);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.vault-page .explain-ta {
+  display: block;
+  width: 100%;
+  min-height: 34vh;
+  padding: 18px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 18.5px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.explain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.explain-count {
+  margin-right: auto;
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+
+/* result */
+
+.explain.is-result {
+  display: grid;
+  justify-items: start;
+  padding-bottom: 30px;
+}
+
+.explain-score {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+}
+
+.explain-score svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.explain-ring-bg,
+.explain-ring {
+  fill: none;
+  stroke-width: 5;
+}
+
+.explain-ring-bg {
+  stroke: var(--line);
+}
+
+.explain-ring {
+  stroke: var(--c, var(--accent));
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c, var(--accent)) 60%, transparent));
+  animation: explain-fill 900ms var(--ease) both;
+}
+
+@keyframes explain-fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+.explain-score span {
+  font-family: var(--font-text);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.explain-verdict {
+  margin: 14px 0 4px;
+  font-family: var(--font-text);
+  font-size: 32px;
+  font-weight: 430;
+  letter-spacing: -0.01em;
+}
+
+.explain-sub {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.explain-group {
+  margin-top: 20px;
+}
+
+.explain-group h3 {
+  margin: 0 0 8px;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.explain-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explain-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.explain-chips .is-hit {
+  border: 1px solid color-mix(in srgb, var(--k3500) 45%, transparent);
+  background: color-mix(in srgb, var(--k3500) 12%, transparent);
+  color: var(--text);
+}
+
+.explain-chips .is-miss {
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text-soft);
+}
+
+.explain-quote {
+  justify-self: stretch;
+  margin: 22px 0 0;
+  padding: 2px 0 2px 16px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--text-soft);
+  font-family: var(--font-text);
+  font-size: 16.5px;
+  font-style: italic;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.explain.is-result .explain-actions {
+  justify-self: stretch;
+  justify-content: flex-start;
+  margin-top: 22px;
+}
+
+.explain.is-result .explain-actions .btn-primary {
+  margin-left: auto;
+}
+
+.explain-peek {
+  justify-self: stretch;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--line-strong);
+}

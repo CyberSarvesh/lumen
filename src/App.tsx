@@ -15,6 +15,7 @@ import type {
   TutorTurn,
   VaultNote,
   VaultSuggestion,
+  ExplainOutcome,
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
 import { MapView } from "./components/MapView";
@@ -24,6 +25,7 @@ import { CommandPalette, type PaletteAction } from "./components/CommandPalette"
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
+import { explainDelta, scoreExplanation } from "./lib/explain";
 import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
 import { PreviewMenu } from "./components/PreviewMenu";
 import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./lib/demoTutor";
@@ -558,6 +560,48 @@ export const App: React.FC = () => {
     [setView]
   );
 
+  // Explain it back: graded on the backend against the note's key points. The
+  // preview grades with the same rubric (lib/explain.ts) and lights its local map.
+  const explainNote = useCallback(
+    async (note: VaultNote, text: string): Promise<ExplainOutcome> => {
+      if (!desktop) {
+        const cid = note.concept;
+        if (!cid) throw new Error("Link this note to an idea on your map first, so there is something to light up.");
+        const r = scoreExplanation(note.body, text);
+        const delta = explainDelta(r.score);
+        const prev = graph?.concepts.find((c) => c.id === cid)?.mastery ?? 0;
+        const next = Math.min(1, Math.max(0, prev + delta));
+        setGraph((g) => (g ? { ...g, concepts: g.concepts.map((c) => (c.id === cid ? { ...c, mastery: next } : c)) } : g));
+        const point = {
+          concept_id: cid,
+          mastery: next,
+          delta: next - prev,
+          source: "explain",
+          evidence: `Explained ${note.title} from memory: covered ${r.covered.length} of ${r.covered.length + r.missed.length} key points`,
+        };
+        recordPreviewPoint(point);
+        setHistory((h) => [...h, { ...point, at: new Date().toISOString() }]);
+        return {
+          concept_id: cid,
+          score: r.score,
+          covered: r.covered,
+          missed: r.missed,
+          too_short: r.tooShort,
+          mastery_delta: next - prev,
+          new_mastery: next,
+          check_id: `preview-${Date.now()}`,
+        };
+      }
+      const out = await api.explainVaultNote(note.path, text);
+      setGraph((g) =>
+        g ? { ...g, concepts: g.concepts.map((c) => (c.id === out.concept_id ? { ...c, mastery: out.new_mastery } : c)) } : g
+      );
+      refreshGraph();
+      return out;
+    },
+    [desktop, graph, refreshGraph]
+  );
+
   // Review: self-assessed recall, recorded through the Assessor like any check.
   const reviewGrade = useCallback(
     async (c: { id: string; name: string; mastery: number }, r: ReviewRating): Promise<number | null> => {
@@ -769,6 +813,7 @@ export const App: React.FC = () => {
             }}
             onOpenConcept={openOnMap}
             onAsk={(text) => send(text, { stay: true })}
+            onExplain={explainNote}
             canAsk={desktop}
             busy={isStreaming}
             tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}

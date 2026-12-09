@@ -4,8 +4,8 @@
 // completes [[links]] from your notes and your map. The tutor writes new notes or
 // proposes edits, which you review line by line before anything changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2 } from "lucide-react";
-import type { ConceptNode, VaultNote, VaultSuggestion } from "../types/lumen";
+import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye } from "lucide-react";
+import type { ConceptNode, ExplainOutcome, VaultNote, VaultSuggestion } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
@@ -21,6 +21,8 @@ interface VaultViewProps {
   onResolve: (id: string, accept: boolean) => Promise<void>;
   onOpenConcept: (id: string) => void;
   onAsk: (text: string) => void;
+  /** Explain it back: grade an explanation written from memory. */
+  onExplain: (note: VaultNote, text: string) => Promise<ExplainOutcome>;
   canAsk: boolean;
   busy: boolean;
   /** The Ideas / Sessions switch, rendered in the shelf. */
@@ -40,7 +42,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
   const { notes, suggestions, concepts } = p;
   const [openPath, setOpenPath] = useState<string | null>(() => localStorage.getItem(OPEN_KEY));
   const [query, setQuery] = useState("");
-  const [mode, setMode] = useState<"read" | "edit">("read");
+  const [mode, setMode] = useState<"read" | "edit" | "explain">("read");
   const [creating, setCreating] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
     if (note) localStorage.setItem(OPEN_KEY, note.path);
   }, [note]);
 
-  const open = useCallback((path: string, m: "read" | "edit" = "read") => {
+  const open = useCallback((path: string, m: "read" | "edit" | "explain" = "read") => {
     setOpenPath(path);
     setMode(m);
     setReviewing(null);
@@ -213,10 +215,20 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 <button type="button" role="tab" aria-selected={mode === "edit"} className={mode === "edit" ? "is-on" : ""} onClick={() => setMode("edit")}>
                   <Pencil size={13} /> Edit
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "explain"}
+                  className={mode === "explain" ? "is-on" : ""}
+                  onClick={() => setMode("explain")}
+                  title="Explain it back: hide the note and explain the idea from memory"
+                >
+                  <MessageSquareQuote size={13} /> Explain
+                </button>
               </div>
             </header>
 
-            {pending.length > 0 && !review && (
+            {pending.length > 0 && !review && mode !== "explain" && (
               <div className="vault-sug-banner" role="status">
                 <Sparkles size={15} />
                 <p>
@@ -251,6 +263,18 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               />
             ) : mode === "edit" ? (
               <NoteEditor note={note} notes={notes} concepts={concepts} onSave={p.onSave} />
+            ) : mode === "explain" ? (
+              <ExplainPanel
+                note={note}
+                concept={concept ?? null}
+                onExplain={p.onExplain}
+                onAsk={p.onAsk}
+                canAsk={p.canAsk}
+                onDone={() => setMode("read")}
+                renderNote={() => (
+                  <WikiProse body={note.body} byTitle={byTitle} conceptByName={conceptByName} onFollow={follow} />
+                )}
+              />
             ) : (
               <>
                 <h1 className="vault-title">{note.title}</h1>
@@ -264,7 +288,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               </>
             )}
 
-            {!review && <AskBar note={note} onAsk={p.onAsk} canAsk={p.canAsk} busy={p.busy} />}
+            {!review && mode !== "explain" && <AskBar note={note} onAsk={p.onAsk} canAsk={p.canAsk} busy={p.busy} />}
           </div>
         ) : (
           <div className="note-empty">
@@ -307,6 +331,13 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               </div>
             </section>
           )}
+          {mode === "explain" ? (
+            <section>
+              <h2 className="rail-title">Links hidden</h2>
+              <p className="rail-note">While you explain {note.title}, its links stay out of sight so they don't give the answer away.</p>
+            </section>
+          ) : (
+          <>
           <section>
             <h2 className="rail-title">Backlinks {backlinks.length > 0 && <span className="vault-count">{backlinks.length}</span>}</h2>
             {backlinks.length === 0 ? (
@@ -346,6 +377,8 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               </ul>
             )}
           </section>
+          </>
+          )}
         </aside>
       )}
     </div>
@@ -722,5 +755,203 @@ const AskBar: React.FC<{ note: VaultNote; onAsk: (t: string) => void; canAsk: bo
         {busy && <span className="vault-ask-busy">Lumen is working…</span>}
       </form>
     </div>
+  );
+};
+
+/* ------------------------------------------------------------ explain it back */
+
+const VERDICT: [number, string][] = [
+  [0.75, "You can explain this."],
+  [0.5, "Most of it is there."],
+  [0.25, "Parts of it are there."],
+  [0, "Not yet in your own words."],
+];
+
+/**
+ * Explain it back. The note is hidden; you explain the idea from memory, as if
+ * to a friend who missed the lesson. The Assessor checks it against the note's
+ * key points (its links, bold phrases and headings) and lights the map by how
+ * much you could say. Being able to explain it is the real test of knowing it.
+ */
+const ExplainPanel: React.FC<{
+  note: VaultNote;
+  concept: ConceptNode | null;
+  onExplain: (note: VaultNote, text: string) => Promise<ExplainOutcome>;
+  onAsk: (t: string) => void;
+  canAsk: boolean;
+  onDone: () => void;
+  renderNote: () => React.ReactNode;
+}> = ({ note, concept, onExplain, onAsk, canAsk, onDone, renderNote }) => {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ out: ExplainOutcome; before: number } | null>(null);
+  const [peek, setPeek] = useState(false);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const nWords = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+  useEffect(() => {
+    ta.current?.focus();
+  }, []);
+
+  const submit = async () => {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    const before = concept?.mastery ?? 0;
+    try {
+      const out = await onExplain(note, text);
+      setResult({ out, before });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!result) {
+    return (
+      <section className="explain" aria-label={`Explain ${note.title}`}>
+        <p className="explain-k">
+          <MessageSquareQuote size={14} /> Explain it back
+        </p>
+        <h1 className="vault-title explain-title">{note.title}</h1>
+        <p className="explain-lede">
+          From memory, as if to a friend who missed the lesson. The note stays hidden until you're done; Lumen checks what
+          you say against its key points.
+        </p>
+        {!concept && (
+          <p className="explain-warn">
+            This note isn't linked to an idea on your map yet, so there's nothing to light up. Link it in Edit (concept), or
+            just practise here.
+          </p>
+        )}
+        <textarea
+          ref={ta}
+          className="explain-ta"
+          value={text}
+          placeholder={`${note.title} is…`}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+        />
+        {error && <p className="explain-warn">{error}</p>}
+        <div className="explain-actions">
+          <span className="explain-count">
+            {nWords} {nWords === 1 ? "word" : "words"}
+            {nWords > 0 && nWords < 15 && " · a few more sentences gives a fairer check"}
+          </span>
+          <button type="button" className="btn" onClick={onDone}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary" disabled={!text.trim() || busy || !concept} onClick={() => void submit()}>
+            <Check size={15} /> {busy ? "Checking…" : "Check my explanation"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const { out, before } = result;
+  const total = out.covered.length + out.missed.length;
+  const verdict = VERDICT.find(([t]) => out.score >= t)![1];
+  const pct = Math.round(out.score * 100);
+  return (
+    <section className="explain is-result" aria-label="How your explanation went">
+      <div className="explain-score" style={{ ["--p" as string]: out.score, ["--c" as string]: masteryColor(out.new_mastery) }}>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" className="explain-ring-bg" />
+          <circle cx="32" cy="32" r="27" className="explain-ring" pathLength={100} strokeDasharray={`${pct} 100`} />
+        </svg>
+        <span>{pct}%</span>
+      </div>
+      <h2 className="explain-verdict">{verdict}</h2>
+      <p className="explain-sub">
+        {total > 0 ? (
+          <>
+            You covered {out.covered.length} of the {total} key points in your note
+            {out.too_short ? ", but it was short, so it counts for less" : ""}.
+          </>
+        ) : (
+          <>This note has no links, bold phrases or headings to check against, so this is a light check.</>
+        )}{" "}
+        {concept && (
+          <>
+            {concept.name}{" "}
+            {out.mastery_delta > 0.0005
+              ? `brightened from ${Math.round(before * 100)}% to ${Math.round(out.new_mastery * 100)}%.`
+              : out.mastery_delta < -0.0005
+                ? `dimmed a little, to ${Math.round(out.new_mastery * 100)}%.`
+                : `stays at ${Math.round(out.new_mastery * 100)}%.`}
+          </>
+        )}
+      </p>
+
+      {out.covered.length > 0 && (
+        <div className="explain-group">
+          <h3>You explained</h3>
+          <ul className="explain-chips">
+            {out.covered.map((k) => (
+              <li key={k} className="is-hit">
+                <Check size={12} /> {k}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {out.missed.length > 0 && (
+        <div className="explain-group">
+          <h3>Not in your explanation yet</h3>
+          <ul className="explain-chips">
+            {out.missed.map((k) => (
+              <li key={k} className="is-miss">
+                {k}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <blockquote className="explain-quote">{text}</blockquote>
+
+      <div className="explain-actions">
+        <button type="button" className="btn" onClick={() => setPeek((x) => !x)}>
+          <Eye size={15} /> {peek ? "Hide the note" : "Compare with the note"}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setResult(null);
+            setPeek(false);
+          }}
+        >
+          <RotateCcw size={15} /> Try again
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!canAsk}
+          title={canAsk ? undefined : "Lumen gives feedback in the desktop app"}
+          onClick={() =>
+            onAsk(
+              `I explained my vault note [[${note.title}]] (\`${note.path}\`) from memory: "${text.trim()}". ` +
+                (out.missed.length ? `The check says I left out: ${out.missed.join(", ")}. ` : "") +
+                "Read the note with vault_read, then tell me briefly what I got right, anything I said that is wrong, and the one thing most worth adding. Don't edit the note."
+            )
+          }
+        >
+          <Wand2 size={15} /> Ask Lumen for feedback
+        </button>
+        <button type="button" className="btn btn-primary" onClick={onDone}>
+          Done
+        </button>
+      </div>
+      {peek && <div className="explain-peek">{renderNote()}</div>}
+    </section>
   );
 };
