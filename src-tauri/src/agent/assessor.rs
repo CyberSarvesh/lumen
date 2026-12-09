@@ -460,3 +460,228 @@ mod tests {
         assert_eq!(store.get_concept_detail("slope").unwrap().history.len(), 2);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Explain it back
+// ---------------------------------------------------------------------------
+
+/// Checks of this kind are a learner explaining a note's idea from memory.
+pub const EXPLAIN_KIND: &str = "explain";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExplainOutcome {
+    pub concept_id: String,
+    /// Share of the note's key points the explanation covered, 0..1.
+    pub score: f64,
+    pub covered: Vec<String>,
+    pub missed: Vec<String>,
+    /// Too short to judge fairly; scored, but capped.
+    pub too_short: bool,
+    pub mastery_delta: f64,
+    pub new_mastery: f64,
+    pub check_id: String,
+}
+
+/// The rubric: what a note says matters, in the learner's own words. Links to
+/// other ideas, **bold** phrases and section headings, de-duplicated.
+pub fn key_points(note_body: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut push = |t: &str| {
+        let t = t.trim().trim_matches(|c: char| c == '*' || c == '_' || c == ':' || c == '.');
+        if t.chars().filter(|c| c.is_alphanumeric()).count() < 3 {
+            return;
+        }
+        if !out.iter().any(|o| o.eq_ignore_ascii_case(t)) {
+            out.push(t.to_string());
+        }
+    };
+    for line in note_body.lines() {
+        let l = line.trim();
+        if let Some(h) = l.strip_prefix("## ").or_else(|| l.strip_prefix("### ")) {
+            push(h);
+        }
+        let mut rest = l;
+        while let Some(i) = rest.find("[[") {
+            let after = &rest[i + 2..];
+            let Some(j) = after.find("]]") else { break };
+            let inner = &after[..j];
+            // `[[Target|shown words]]`: the learner would say the target's name.
+            push(inner.split(['|', '#']).next().unwrap_or(inner));
+            rest = &after[j + 2..];
+        }
+        let mut rest = l;
+        while let Some(i) = rest.find("**") {
+            let after = &rest[i + 2..];
+            let Some(j) = after.find("**") else { break };
+            push(&after[..j]);
+            rest = &after[j + 2..];
+        }
+    }
+    out
+}
+
+fn words(s: &str) -> Vec<String> {
+    s.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// A key point counts as covered when most of its meaningful words appear in
+/// the explanation, matched on their stems ("minimum" matches "minima",
+/// "derivatives" matches "derivative").
+pub fn covers(explanation: &str, point: &str) -> bool {
+    const STOP: &[&str] = &["the", "and", "for", "with", "from", "into", "that", "this", "its", "of", "a", "an", "to", "in", "on", "is"];
+    let said = words(explanation);
+    let stem = |w: &str| w.chars().take(5).collect::<String>();
+    let wanted: Vec<String> = words(point)
+        .into_iter()
+        .filter(|w| w.chars().count() >= 3 && !STOP.contains(&w.as_str()))
+        .collect();
+    if wanted.is_empty() {
+        return false;
+    }
+    let hits = wanted
+        .iter()
+        .filter(|w| {
+            let s = stem(w);
+            said.iter().any(|x| x.starts_with(&s) || (x.chars().count() >= 4 && w.starts_with(x.as_str())))
+        })
+        .count();
+    hits * 10 >= wanted.len() * 6 // at least 60%
+}
+
+/// Score an explanation against a note: (score, covered, missed, too_short).
+pub fn score_explanation(note_body: &str, explanation: &str) -> (f64, Vec<String>, Vec<String>, bool) {
+    let points = key_points(note_body);
+    let (covered, missed): (Vec<String>, Vec<String>) = points.into_iter().partition(|p| covers(explanation, p));
+    let total = covered.len() + missed.len();
+    let n_words = words(explanation).len();
+    let too_short = n_words < 15;
+    let mut score = if total == 0 {
+        // Nothing to check against: judge only that they said something real.
+        (n_words as f64 / 40.0).min(0.6)
+    } else {
+        covered.len() as f64 / total as f64
+    };
+    if too_short {
+        score = score.min(0.3);
+    }
+    (score, covered, missed, too_short)
+}
+
+/// Mastery change for an explanation: a good one is strong evidence (you can
+/// say it without looking); a thin one is not held against you much.
+fn explain_delta(score: f64) -> f64 {
+    if score >= 0.75 {
+        0.1
+    } else if score >= 0.5 {
+        0.05
+    } else if score >= 0.25 {
+        0.0
+    } else {
+        -0.03
+    }
+}
+
+/// Grade an explanation of a vault note and record it like a check: one Relate
+/// transaction writes the Check, the mastery change and its history point. An
+/// explanation never records a misconception; what was missed is returned
+/// instead, for the learner to look at.
+pub fn assess_explanation(
+    store: &GraphStore,
+    session_id: &str,
+    concept_id: &str,
+    note_title: &str,
+    note_body: &str,
+    explanation: &str,
+) -> anyhow::Result<ExplainOutcome> {
+    let explanation = explanation.trim();
+    anyhow::ensure!(!explanation.is_empty(), "Write your explanation first.");
+    let (score, covered, missed, too_short) = score_explanation(note_body, explanation);
+    let delta = explain_delta(score);
+    let evidence = format!(
+        "Explained {} from memory: covered {} of {} key points",
+        note_title,
+        covered.len(),
+        covered.len() + missed.len()
+    );
+    let assessed = store.assess_check(
+        concept_id,
+        &format!("Explain it back: {}", note_title),
+        EXPLAIN_KIND,
+        explanation,
+        Some(score >= 0.5),
+        None,
+        delta,
+        &evidence,
+        &CheckReflection::default(),
+    )?;
+    let outcome = ExplainOutcome {
+        concept_id: concept_id.to_string(),
+        score,
+        covered,
+        missed,
+        too_short,
+        mastery_delta: delta,
+        new_mastery: assessed.concept.mastery,
+        check_id: assessed.check.id,
+    };
+    let _ = append_session_log(
+        session_id,
+        AgentActionLogEntry {
+            timestamp: Utc::now().to_rfc3339(),
+            agent: "assessor".to_string(),
+            kind: "transaction_commit".to_string(),
+            name: "assess_explanation".to_string(),
+            payload: json!(outcome),
+        },
+    );
+    Ok(outcome)
+}
+
+#[cfg(test)]
+mod explain_tests {
+    use super::*;
+
+    const NOTE: &str = "Walk downhill on the [[Loss Function]] by stepping against the [[Gradient Vector|gradient]].\n\n- The **learning rate** sets the step size.\n\n## Why it can get stuck\n\nAt a [[Local Minima & Saddle Points|local minimum]] the gradient is zero.";
+
+    #[test]
+    fn key_points_come_from_links_bold_and_headings() {
+        let k = key_points(NOTE);
+        assert_eq!(
+            k,
+            vec!["Loss Function", "Gradient Vector", "learning rate", "Why it can get stuck", "Local Minima & Saddle Points"]
+        );
+    }
+
+    #[test]
+    fn stems_match_other_word_forms() {
+        assert!(covers("you go down the loss functions", "Loss Function"));
+        assert!(covers("it can stop at a local minimum or a saddle point", "Local Minima & Saddle Points"));
+        assert!(!covers("slope", "Loss Function"));
+    }
+
+    #[test]
+    fn a_good_explanation_scores_high_and_a_short_one_is_capped() {
+        let good = "You start somewhere on the loss function and keep stepping against the gradient vector. \
+                    The learning rate decides how big each step is. It can get stuck at a local minimum or a saddle point, \
+                    where the gradient is zero.";
+        let (score, covered, missed, short) = score_explanation(NOTE, good);
+        assert!(score >= 0.75, "score {score}, missed {missed:?}");
+        assert!(!short);
+        assert!(covered.len() >= 4);
+
+        let (score, _, _, short) = score_explanation(NOTE, "loss function gradient vector learning rate");
+        assert!(short);
+        assert!(score <= 0.3);
+    }
+
+    #[test]
+    fn deltas_reward_good_explanations_gently() {
+        assert!(explain_delta(0.9) > explain_delta(0.6));
+        assert_eq!(explain_delta(0.3), 0.0);
+        assert!(explain_delta(0.1) < 0.0);
+    }
+}

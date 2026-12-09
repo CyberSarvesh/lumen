@@ -2,7 +2,7 @@ pub mod agent;
 pub mod graph;
 pub mod storage;
 
-use crate::agent::assessor::{assess_submission, AssessorOutcome, CheckSubmission};
+use crate::agent::assessor::{assess_explanation, assess_submission, AssessorOutcome, CheckSubmission, ExplainOutcome};
 use crate::agent::keychain;
 use crate::agent::prompt::{ComponentManifest, InteractionEvent};
 use crate::agent::{run_agent_turn, ChatMessage};
@@ -215,6 +215,29 @@ fn submit_check_answer(
     Ok(outcome)
 }
 
+/// Explain it back: grade an explanation of a vault note, written from memory,
+/// against the note's key points, and record it on the note's idea.
+#[tauri::command]
+fn explain_vault_note(
+    app: AppHandle,
+    state: State<AppState>,
+    path: String,
+    explanation: String,
+) -> Result<ExplainOutcome, String> {
+    let note = vault::read_note(&vault::vault_dir(), &path).map_err(|e| e.to_string())?;
+    let concept = note
+        .concept
+        .clone()
+        .ok_or_else(|| "Link this note to an idea on your map first, so there is something to light up.".to_string())?;
+    let outcome = assess_explanation(&state.store, &state.session_id, &concept, &note.title, &note.body, &explanation)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit(
+        "graph:updated",
+        json!({ "reason": "explain_it_back", "concept_id": outcome.concept_id, "mastery": outcome.new_mastery }),
+    );
+    Ok(outcome)
+}
+
 #[tauri::command]
 fn list_notes() -> Result<Vec<NotebookPage>, String> {
     list_notebook_pages().map_err(|e| e.to_string())
@@ -348,6 +371,7 @@ pub fn run() {
             create_vault_note,
             list_vault_suggestions,
             resolve_vault_suggestion,
+            explain_vault_note,
             get_api_key_status,
             save_api_key,
             delete_api_key,

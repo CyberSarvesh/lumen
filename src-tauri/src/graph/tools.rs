@@ -428,7 +428,11 @@ impl GraphStore {
                 .map_err(|e| anyhow!("{}", e))?;
             }
             let concept = if correct.is_some() {
-                let source = if kind == "review" { "review" } else { "check" };
+                let source = match kind {
+                    "review" => "review",
+                    "explain" => "explain",
+                    _ => "check",
+                };
                 tx_update_mastery(conn, concept_id, mastery_delta, evidence, source)?
             } else {
                 tx_read_concept(conn, concept_id)?
