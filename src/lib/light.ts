@@ -99,6 +99,8 @@ export interface Layout {
   byId: Map<string, PlacedConcept>;
   maxDepth: number;
   sectors: { subject: string; label: string; start: number; end: number }[];
+  /** Radius of each depth ring, outermost = 1. */
+  radii: number[];
 }
 
 const SUBJECTS: { subject: string; label: string; center: number }[] = [
@@ -110,15 +112,53 @@ const SUBJECTS: { subject: string; label: string; center: number }[] = [
 ];
 const SECTOR_SPAN = (2 * Math.PI) / 3 - 0.22; // leave a dark gap between subjects
 const INNER = 0.22; // radius of the foundations ring
+const MIN_ARC = 0.13; // the least room between two ideas on a ring (outer ring = 1)
+const MIN_STEP = 0.075; // the least room between two rings
+
+/**
+ * Place items on a line as close to where each wants to be as possible, in
+ * order, at least `gap` apart and inside [lo, hi]. This is isotonic
+ * regression (pool adjacent violators) on want − i·gap, so neighbours that
+ * want the same spot share it symmetrically instead of piling to one side.
+ */
+export function spread(items: { id: string; want: number }[], gap: number, lo = -Infinity, hi = Infinity): Map<string, number> {
+  const out = new Map<string, number>();
+  const n = items.length;
+  if (n === 0) return out;
+  const s = [...items].sort((a, b) => a.want - b.want);
+  if (isFinite(lo) && isFinite(hi) && n > 1) gap = Math.min(gap, (hi - lo) / (n - 1));
+  // blocks of [sum, count]
+  const sums: number[] = [];
+  const counts: number[] = [];
+  for (let i = 0; i < n; i++) {
+    sums.push(s[i].want - i * gap);
+    counts.push(1);
+    while (sums.length > 1) {
+      const k = sums.length - 1;
+      if (sums[k - 1] / counts[k - 1] <= sums[k] / counts[k]) break;
+      sums[k - 1] += sums[k];
+      counts[k - 1] += counts[k];
+      sums.pop();
+      counts.pop();
+    }
+  }
+  const qMax = isFinite(hi) ? hi - (n - 1) * gap : Infinity;
+  let i = 0;
+  for (let b = 0; b < sums.length; b++) {
+    const q = Math.min(qMax, Math.max(lo, sums[b] / counts[b]));
+    for (let c = 0; c < counts[b]; c++, i++) out.set(s[i].id, q + i * gap);
+  }
+  return out;
+}
 
 export function layoutConcepts(concepts: ConceptNode[], edges: GraphEdge[]): Layout {
   const ids = new Set(concepts.map((c) => c.id));
   const prereqsOf = new Map<string, string[]>();
+  const unlocksOf = new Map<string, string[]>();
   for (const e of edges) {
     if (e.edge_type !== "PREREQUISITE_OF" || !ids.has(e.source) || !ids.has(e.target)) continue;
-    const list = prereqsOf.get(e.target) ?? [];
-    list.push(e.source);
-    prereqsOf.set(e.target, list);
+    prereqsOf.set(e.target, [...(prereqsOf.get(e.target) ?? []), e.source]);
+    unlocksOf.set(e.source, [...(unlocksOf.get(e.source) ?? []), e.target]);
   }
 
   // Depth = longest prerequisite chain below the concept (cycle-safe).
@@ -143,51 +183,110 @@ export function layoutConcepts(concepts: ConceptNode[], edges: GraphEdge[]): Lay
     start: s.center - SECTOR_SPAN / 2,
     end: s.center + SECTOR_SPAN / 2,
   }));
-  const sectorOf = (subject: string) =>
-    sectors.find((s) => s.subject === subject) ?? sectors[0];
+  const sectorOf = (subject: string) => sectors.find((s) => s.subject === subject) ?? sectors[0];
+  const usable = SECTOR_SPAN * 0.9;
 
-  // Place ring by ring, outward; order each ring by the mean angle of its
-  // prerequisites (barycentre heuristic) so prerequisite lines stay short.
-  const angle = new Map<string, number>();
+  // Rings: the even spacing, opened out wherever a ring is too crowded for
+  // its ideas to sit MIN_ARC apart, then scaled so the outer ring is 1.
+  const groups = new Map<string, ConceptNode[]>(); // `${depth}|${subject}`
+  for (const c of concepts) {
+    const k = `${depth.get(c.id)}|${sectorOf(c.subject).subject}`;
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  }
+  // Area-even rings: a ring's radius follows the square root of how many ideas
+  // sit inside it, so the dial is equally full from the centre to the edge
+  // instead of crowded in the middle and sparse at the rim.
+  const radii: number[] = [];
+  const perRing = Array.from({ length: maxDepth + 1 }, (_, d) =>
+    concepts.filter((c) => depth.get(c.id) === d).length
+  );
+  const total = Math.max(1, concepts.length);
+  let inside = 0;
   for (let d = 0; d <= maxDepth; d++) {
+    let crowd = 0;
+    for (const s of sectors) crowd = Math.max(crowd, groups.get(`${d}|${s.subject}`)?.length ?? 0);
+    const need = crowd > 1 ? ((crowd - 1) * MIN_ARC) / usable : 0;
+    const base = INNER + (1 - INNER) * Math.sqrt((inside + perRing[d] / 2) / total);
+    radii.push(Math.max(base, need, d > 0 ? radii[d - 1] + MIN_STEP : 0));
+    inside += perRing[d];
+  }
+  const outer = radii[maxDepth];
+  for (let d = 0; d <= maxDepth; d++) radii[d] /= outer;
+  const arcGap = (d: number) => MIN_ARC / outer / radii[d];
+
+  // Where an idea elsewhere on the dial pulls one in this sector: to the near edge.
+  const pullFrom = (a: number, sector: { start: number; end: number }) =>
+    a >= sector.start && a <= sector.end ? a : clampAngleToward(a, sector);
+
+  const angle = new Map<string, number>();
+  const placeRing = (d: number, wantOf: (c: ConceptNode, mid: number) => number) => {
     for (const sector of sectors) {
-      const ring = concepts.filter(
-        (c) => depth.get(c.id) === d && sectorOf(c.subject).subject === sector.subject
-      );
-      if (ring.length === 0) continue;
+      const ring = groups.get(`${d}|${sector.subject}`);
+      if (!ring) continue;
       const mid = (sector.start + sector.end) / 2;
-      const want = (c: ConceptNode) => {
-        const parents = (prereqsOf.get(c.id) ?? []).filter((p) => angle.has(p));
-        if (parents.length === 0) return mid;
-        // Pull toward parents inside this sector; parents elsewhere pull to the sector edge.
-        const pulls = parents.map((p) => {
-          const a = angle.get(p)!;
-          return a >= sector.start && a <= sector.end ? a : clampAngleToward(a, sector);
-        });
-        return pulls.reduce((s, a) => s + a, 0) / pulls.length;
-      };
-      ring
-        .map((c) => ({ c, w: want(c) + c.importance * 1e-3 }))
-        .sort((a, b) => a.w - b.w)
-        .forEach(({ c }, i) => {
-          // Spread evenly across most of the sector.
-          const span = SECTOR_SPAN * 0.86;
-          const a =
-            ring.length === 1
-              ? mid
-              : mid - span / 2 + (span * (i + 0.5)) / ring.length;
-          angle.set(c.id, a);
-        });
+      // Order by where each idea wants to be (that is what keeps lines from
+      // crossing), then meet halfway between that and an even share of the
+      // sector, so the ring is used fully instead of clumping at one edge.
+      const ordered = ring
+        .map((c) => ({ id: c.id, want: wantOf(c, mid) + c.importance * 1e-4 }))
+        .sort((a, b) => a.want - b.want);
+      const n = ordered.length;
+      const placed = spread(
+        ordered.map((o, i) => ({
+          id: o.id,
+          want: 0.5 * o.want + 0.5 * (n === 1 ? mid : mid - usable / 2 + (usable * (i + 0.5)) / n) + i * 1e-6,
+        })),
+        arcGap(d),
+        mid - usable / 2,
+        mid + usable / 2
+      );
+      for (const [id, a] of placed) angle.set(id, a);
     }
+  };
+  // Ideas in other subjects pull only weakly, and only toward the near edge:
+  // otherwise every AI idea that rests on maths crowds the shared border.
+  const meanAngle = (list: string[], sector: { start: number; end: number }) => {
+    let sum = 0,
+      weight = 0;
+    for (const p of list) {
+      if (!angle.has(p)) continue;
+      const a = angle.get(p)!;
+      const inside = a >= sector.start && a <= sector.end;
+      const w = inside ? 1 : 0.25;
+      sum += pullFrom(a, sector) * w;
+      weight += w;
+    }
+    return weight ? sum / weight : null;
+  };
+
+  // Outward first: each idea sits over what it rests on. Then a few sweeps in
+  // both directions (the Sugiyama barycentre method, on rings) so foundations
+  // also move under what they open, which straightens the rays and keeps
+  // related ideas together instead of spread evenly for the sake of it.
+  for (let d = 0; d <= maxDepth; d++)
+    placeRing(d, (c, mid) => meanAngle(prereqsOf.get(c.id) ?? [], sectorOf(c.subject)) ?? mid);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let d = maxDepth - 1; d >= 0; d--)
+      placeRing(d, (c) => {
+        const own = angle.get(c.id)!;
+        const m = meanAngle(unlocksOf.get(c.id) ?? [], sectorOf(c.subject));
+        return m === null ? own : 0.35 * own + 0.65 * m;
+      });
+    for (let d = 1; d <= maxDepth; d++)
+      placeRing(d, (c) => {
+        const own = angle.get(c.id)!;
+        const m = meanAngle(prereqsOf.get(c.id) ?? [], sectorOf(c.subject));
+        return m === null ? own : 0.35 * own + 0.65 * m;
+      });
   }
 
   const nodes: PlacedConcept[] = concepts.map((c) => {
     const d = depth.get(c.id) ?? 0;
     const a = angle.get(c.id) ?? 0;
-    const r = ringRadius(d, maxDepth);
+    const r = radii[d];
     return { concept: c, depth: d, angle: a, x: Math.cos(a) * r, y: Math.sin(a) * r };
   });
-  return { nodes, byId: new Map(nodes.map((n) => [n.concept.id, n])), maxDepth, sectors };
+  return { nodes, byId: new Map(nodes.map((n) => [n.concept.id, n])), maxDepth, sectors, radii };
 }
 
 function clampAngleToward(a: number, sector: { start: number; end: number }): number {
@@ -198,17 +297,21 @@ function clampAngleToward(a: number, sector: { start: number; end: number }): nu
   return diff < 0 ? sector.start + 0.08 : sector.end - 0.08;
 }
 
-/** Rings open out slightly faster near the centre, where most foundations sit. */
-export function ringRadius(depth: number, maxDepth: number): number {
-  return INNER + (1 - INNER) * Math.pow(depth / maxDepth, 0.85);
-}
-
-const SUB = "₀₁₂₃₄₅₆₇₈₉";
-
 /**
  * Misconceptions are stored as plain text, so "x0" and "f(x0)" arrive without
- * maths. Turn a variable followed by a digit (x0, x_1, θ0) into a subscript.
+ * maths. Split out a variable followed by a digit (x0, x_1, θ0) so it can be
+ * drawn with a real subscript: Unicode subscript digits are missing from the
+ * italic serif and fall back to something that reads as "xo".
  */
-export function plainMath(s: string): string {
-  return s.replace(/\b([xyztnθ])_?(\d)\b/g, (_, v: string, d: string) => v + SUB[Number(d)]);
+export function mathParts(s: string): { text: string; sub?: string }[] {
+  const out: { text: string; sub?: string }[] = [];
+  const re = /\b([xyztnθ])_?(\d)\b/g;
+  let last = 0;
+  for (let m = re.exec(s); m; m = re.exec(s)) {
+    if (m.index > last) out.push({ text: s.slice(last, m.index) });
+    out.push({ text: m[1], sub: m[2] });
+    last = m.index + m[0].length;
+  }
+  if (last < s.length) out.push({ text: s.slice(last) });
+  return out;
 }

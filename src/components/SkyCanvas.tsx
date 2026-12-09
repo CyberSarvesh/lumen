@@ -11,7 +11,7 @@ import {
   masteryWord,
   readPalette,
   rgba,
-  ringRadius,
+  spread,
   temperature,
   type Layout,
   type Palette,
@@ -50,8 +50,6 @@ interface SkyCanvasProps {
   flashId?: string | null;
   bottomInset?: number;
   rightInset?: number;
-  /** Width of the headline column overlaid on the left, kept clear on narrow windows. */
-  leftInset?: number;
   theme: string;
   layout: MapLayout;
   lens: Lens;
@@ -115,21 +113,45 @@ function ladderTargets(concepts: ConceptNode[], radial: Layout, prereqs: Map<str
   const out = new Map<string, Pt>();
   const maxDepth = radial.maxDepth;
   const W = Math.max(1.6, maxDepth * 0.46);
-  for (let d = 0; d <= maxDepth; d++) {
-    const col = concepts.filter((c) => (radial.byId.get(c.id)?.depth ?? 0) === d);
-    const key = (c: ConceptNode) => {
-      const ps = (prereqs.get(c.id) ?? []).filter((p) => out.has(p));
-      if (ps.length) return ps.reduce((s, p) => s + out.get(p)!.y, 0) / ps.length;
-      return (SUBJECT_ORDER.indexOf(c.subject) - 1) * 0.7 + c.importance * 0.01;
-    };
-    const gap = 0.16;
-    col
-      .map((c) => ({ c, k: key(c) }))
-      .sort((a, b) => a.k - b.k)
-      .forEach(({ c }, i) => {
-        out.set(c.id, { x: -W / 2 + (W * d) / maxDepth, y: (i - (col.length - 1) / 2) * gap });
+  const GAP = 0.16;
+  const unlocks = new Map<string, string[]>();
+  for (const [id, ps] of prereqs) for (const p of ps) unlocks.set(p, [...(unlocks.get(p) ?? []), id]);
+  const cols: ConceptNode[][] = [];
+  for (let d = 0; d <= maxDepth; d++) cols.push(concepts.filter((c) => (radial.byId.get(c.id)?.depth ?? 0) === d));
+  const y = new Map<string, number>();
+  const mean = (list: string[]) => {
+    const known = list.filter((p) => y.has(p));
+    return known.length ? known.reduce((s, p) => s + y.get(p)!, 0) / known.length : null;
+  };
+  const place = (d: number, want: (c: ConceptNode) => number) => {
+    for (const [id, v] of spread(cols[d].map((c) => ({ id: c.id, want: want(c) + c.importance * 1e-4 })), GAP)) y.set(id, v);
+  };
+  // Foundations grouped by subject; then each column sits level with what it
+  // rests on, and a few sweeps both ways pull foundations level with what
+  // they open. Ideas sit where their lines lead instead of stacked from the middle.
+  place(0, (c) => (SUBJECT_ORDER.indexOf(c.subject) - 1) * 0.9);
+  for (let d = 1; d <= maxDepth; d++) place(d, (c) => mean(prereqs.get(c.id) ?? []) ?? 0);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let d = maxDepth - 1; d >= 0; d--)
+      place(d, (c) => {
+        const m = mean(unlocks.get(c.id) ?? []);
+        return m === null ? y.get(c.id)! : 0.35 * y.get(c.id)! + 0.65 * m;
+      });
+    for (let d = 1; d <= maxDepth; d++)
+      place(d, (c) => {
+        const m = mean(prereqs.get(c.id) ?? []);
+        return m === null ? y.get(c.id)! : 0.35 * y.get(c.id)! + 0.65 * m;
       });
   }
+  let lo = Infinity,
+    hi = -Infinity;
+  for (const v of y.values()) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  const mid = (lo + hi) / 2;
+  for (let d = 0; d <= maxDepth; d++)
+    for (const c of cols[d]) out.set(c.id, { x: -W / 2 + (W * d) / maxDepth, y: y.get(c.id)! - mid });
   return { targets: out, width: W };
 }
 
@@ -270,18 +292,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
 
   // ------------------------------------------------------------ geometry
 
-  const usable = () => {
-    const { w, h } = size.current;
-    const p = P.current;
-    const right = p.rightInset ?? 0;
-    const left = (p.leftInset ?? 0) > 0 && w - right < 1300 && right === 0 ? p.leftInset! : 0;
-    const x0 = left + 24;
-    const x1 = w - right - 24;
-    const y0 = 92; // below the toolbar
-    const y1 = h - (p.bottomInset ?? 0);
-    return { x0, x1, y0, y1, ox: (x0 + x1) / 2, oy: (y0 + y1) / 2 + 10 };
-  };
-
   const toScreen = (x: number, y: number) => ({
     x: view.current.ox + (x - cam.current.x) * cam.current.k,
     y: view.current.oy + (y - cam.current.y) * cam.current.k,
@@ -291,6 +301,39 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     y: cam.current.y + (sy - view.current.oy) / cam.current.k,
   });
 
+  const usable = () => {
+    const { w, h } = size.current;
+    const p = P.current;
+    const right = p.rightInset ?? 0;
+    const x0 = 24;
+    const x1 = w - right - 24;
+    const y0 = 92; // below the toolbar
+    const y1 = h - (p.bottomInset ?? 0);
+    return { x0, x1, y0, y1, ox: (x0 + x1) / 2, oy: (y0 + y1) / 2 + 10 };
+  };
+
+  /** The headline block (title, lenses, subjects) in canvas pixels, if it's showing. */
+  const hudBox = () => {
+    const wrap = wrapRef.current?.getBoundingClientRect();
+    const head = document.querySelector(".map-head");
+    if (!wrap || !head) return null;
+    if (Number(getComputedStyle(head).opacity) < 0.2) return null;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const el of head.children) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      x0 = Math.min(x0, r.left);
+      y0 = Math.min(y0, r.top);
+      x1 = Math.max(x1, r.right);
+      y1 = Math.max(y1, r.bottom);
+    }
+    if (!isFinite(x0)) return null;
+    return { x0: x0 - wrap.left - 12, y0: y0 - wrap.top - 12, x1: x1 - wrap.left + 20, y1: y1 - wrap.top + 16 };
+  };
+
   const fitTarget = () => {
     const u = usable();
     const L = P.current.layout;
@@ -298,36 +341,76 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       y0 = Infinity,
       x1 = -Infinity,
       y1 = -Infinity;
+    const pts: Pt[] = [];
     for (const [id, b] of bodies.current) {
       const t = targetOf(id) ?? b;
+      pts.push(t);
       x0 = Math.min(x0, t.x);
       x1 = Math.max(x1, t.x);
       y0 = Math.min(y0, t.y);
       y1 = Math.max(y1, t.y);
     }
     if (!isFinite(x0)) return { x: 0, y: 0, k: 300 };
-    if (L === "ladder") {
-      // Ladder labels hang off the first and last columns at a fixed pixel size,
-      // so pad in pixels: world-unit padding shrinks with the zoom and lets the
-      // base column's names run under the HUD.
-      const padL = 150;
-      const padR = 140;
-      const padT = 56; // step headers
-      const padB = 36;
-      const k = clamp(
-        Math.min((u.x1 - u.x0 - padL - padR) / Math.max(x1 - x0, 0.01), (u.y1 - u.y0 - padT - padB) / Math.max(y1 - y0, 0.01)),
-        60,
-        2400
-      );
-      return { x: (x0 + x1) / 2 + (padR - padL) / 2 / k, y: (y0 + y1) / 2 + (padB - padT) / 2 / k, k };
+    if (L === "radiant") {
+      // The rings and the dial of subject names around them are part of the picture.
+      x0 = Math.min(x0, -1);
+      x1 = Math.max(x1, 1);
+      y0 = Math.min(y0, -1);
+      y1 = Math.max(y1, 1);
     }
-    // Leave room for labels (and the dial of subject names in Radiant).
-    const padX = L === "radiant" ? 0.34 : 0.28;
-    const padY = L === "radiant" ? 0.3 : 0.22;
-    const bw = x1 - x0 + padX * 2;
-    const bh = y1 - y0 + padY * 2;
-    const k = clamp(Math.min((u.x1 - u.x0) / bw, (u.y1 - u.y0) / bh), 60, 2400);
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k };
+    // Labels and guides are a fixed pixel size, so pad in pixels: world padding
+    // shrinks with the zoom. Ladder: names hang left of the first column and
+    // right of the last, step headers above.
+    const pad =
+      L === "ladder"
+        ? { l: 150, r: 140, t: 56, b: 36 }
+        : L === "radiant"
+          ? { l: 96, r: 96, t: 64, b: 44 }
+          : { l: 110, r: 110, t: 40, b: 36 };
+    const bw = Math.max(x1 - x0, 0.01);
+    const bh = Math.max(y1 - y0, 0.01);
+    const fitIn = (r: { x0: number; x1: number; y0: number; y1: number }, scale = 1) => {
+      const k = clamp(Math.min((r.x1 - r.x0 - pad.l - pad.r) / bw, (r.y1 - r.y0 - pad.t - pad.b) / bh) * scale, 60, 2400);
+      // screen centre of the padded box inside r, mapped back through the view origin
+      const cx = (r.x0 + pad.l + r.x1 - pad.r) / 2;
+      const cy = (r.y0 + pad.t + r.y1 - pad.b) / 2;
+      return { x: (x0 + x1) / 2 - (cx - u.ox) / k, y: (y0 + y1) / 2 - (cy - u.oy) / k, k };
+    };
+
+    const hud = hudBox();
+    const centred = fitIn(u);
+    if (!hud) return centred;
+    // Does any idea (with room for its name) land under the headline?
+    const clashes = (c: { x: number; y: number; k: number }) =>
+      pts.some((t) => {
+        const sx = u.ox + (t.x - c.x) * c.k;
+        const sy = u.oy + (t.y - c.y) * c.k;
+        return sx + 70 > hud.x0 && sx - 70 < hud.x1 && sy + 14 > hud.y0 && sy - 14 < hud.y1;
+      });
+    // Prefer the map centred in the whole sky, a little smaller if that keeps it
+    // clear of the headline; otherwise the best of beside it or below it.
+    // Try a little smaller and a little to the right or down, and take the
+    // least change that clears it.
+    let best: { x: number; y: number; k: number } | null = null;
+    let bestCost = Infinity;
+    for (const s of [1, 0.95, 0.9, 0.85, 0.8])
+      for (const dx of [0, 40, 80, 120, 160])
+        for (const dy of [0, 30, 60]) {
+          const c = fitIn({ x0: u.x0 + dx, x1: u.x1 + dx, y0: u.y0 + dy, y1: u.y1 + dy }, s);
+          const cost = (1 - s) * 4 + (dx + dy) / 400;
+          // the shifted map must still fit the sky on the right and bottom
+          const right = u.ox + (x1 - c.x) * c.k + pad.r;
+          const bottom = u.oy + (y1 - c.y) * c.k + pad.b;
+          if (right > u.x1 + 24 || bottom > u.y1 + 12) continue;
+          if (cost < bestCost && !clashes(c)) {
+            best = c;
+            bestCost = cost;
+          }
+        }
+    if (best) return best;
+    const beside = fitIn({ ...u, x0: Math.max(u.x0, hud.x1) });
+    const below = fitIn({ ...u, y0: Math.max(u.y0, hud.y1) });
+    return beside.k >= below.k ? beside : below;
   };
 
   const fit = (instant = false) => {
@@ -684,7 +767,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         ctx.strokeStyle = rgba(pl.textSoft, (night ? 0.13 : 0.2) * W.radiant);
         for (let d = 0; d <= maxDepth; d++) {
           ctx.beginPath();
-          ctx.arc(origin.x, origin.y, ringRadius(d, maxDepth) * R, 0, Math.PI * 2);
+          ctx.arc(origin.x, origin.y, geo.current.radial.radii[d] * R, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();
