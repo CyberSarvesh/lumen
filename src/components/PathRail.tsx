@@ -10,6 +10,8 @@ interface PathRailProps {
   onOpenInstrument: (componentId: string) => void;
   onTeach: (name: string) => void;
   canTeach: boolean;
+  /** Live mastery from the map; the path itself is a snapshot from when it was fetched. */
+  liveMastery?: (id: string) => number | undefined;
 }
 
 const READY = 0.6; // the same threshold the graph uses for "unmastered"
@@ -25,10 +27,14 @@ export const PathRail: React.FC<PathRailProps> = ({
   onOpenInstrument,
   onTeach,
   canTeach,
+  liveMastery,
 }) => {
   const steps = path
-    ? [...path.steps].sort((a, b) => b.distance - a.distance || a.mastery - b.mastery)
+    ? [...path.steps]
+        .map((s) => ({ ...s, mastery: liveMastery?.(s.id) ?? s.mastery }))
+        .sort((a, b) => b.distance - a.distance || a.mastery - b.mastery)
     : [];
+  const targetMastery = path ? (liveMastery?.(path.target_id) ?? path.target_mastery) : 0;
   const next = steps.find((s) => s.mastery < READY);
 
   return (
@@ -65,9 +71,9 @@ export const PathRail: React.FC<PathRailProps> = ({
               </li>
             ))}
             <li className={`path-step path-goal ${path.target_id === focusId ? "is-focus" : ""}`}>
-              <span className="path-dot" style={{ background: masteryColor(path.target_mastery), color: masteryColor(path.target_mastery) }} />
+              <span className="path-dot" style={{ background: masteryColor(targetMastery), color: masteryColor(targetMastery) }} />
               <span className="path-name">{path.target_name}</span>
-              <span className="path-pct">{Math.round(path.target_mastery * 100)}%</span>
+              <span className="path-pct">{Math.round(targetMastery * 100)}%</span>
             </li>
           </ol>
         )}

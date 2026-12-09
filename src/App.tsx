@@ -403,6 +403,16 @@ export const App: React.FC = () => {
       } catch (err) {
         console.error("Assessor submission failed:", err);
       }
+      // The Assessor already wrote the new mastery; show it everywhere now rather
+      // than waiting for the tutor's turn to end, then reload to pick up anything
+      // it touched downstream.
+      if (outcome) {
+        const o = outcome;
+        setGraph((g) =>
+          g ? { ...g, concepts: g.concepts.map((c) => (c.id === o.concept_id ? { ...c, mastery: o.new_mastery } : c)) } : g
+        );
+        refreshGraph();
+      }
       // Tell the tutor exactly what the Assessor already wrote, so it doesn't record it twice.
       const mastery = outcome ? `${Math.round(outcome.new_mastery * 100)}%` : "";
       const verdict = !outcome
@@ -421,7 +431,7 @@ export const App: React.FC = () => {
       void send(`My answer to the check on \`${card.concept_id}\`: "${a.answer}" (${verdict}).${sure}${why}`);
       return outcome;
     },
-    [send, desktop, graph]
+    [send, desktop, graph, refreshGraph]
   );
 
   const openOnMap = useCallback(

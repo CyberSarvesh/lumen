@@ -55,7 +55,9 @@ interface LessonViewProps {
 export const LessonView: React.FC<LessonViewProps> = (props) => {
   const { turns, isStreaming, canTeach, focus, path, onSend } = props;
   const endRef = useRef<HTMLDivElement>(null);
-  const lastLen = useRef(0);
+  // Starts at the current length so opening the lesson doesn't jump to the end;
+  // only content that arrives while you're here scrolls into view.
+  const lastLen = useRef(turns.length + (turns[turns.length - 1]?.text.length ?? 0));
 
   // Follow the lesson as it's written, but only when something new arrives.
   useEffect(() => {
@@ -171,6 +173,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         onOpenInstrument={props.onOpenInstrument}
         onTeach={(name) => onSend(`Teach me ${name}.`)}
         canTeach={canTeach}
+        liveMastery={(id) => analysis.byId.get(id)?.mastery}
       />
     </div>
   );
