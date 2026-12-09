@@ -164,11 +164,12 @@ export const CheckCard: React.FC<CheckCardProps> = ({
                 <input
                   type="radio"
                   name={`${uid}-choice`}
+                  aria-label={speakable(opt)}
                   value={opt}
                   checked={choice === opt}
                   onChange={() => setChoice(opt)}
                 />
-                <span className="check-option-text">
+                <span className="check-option-text" aria-hidden="true">
                   <RichMarkdown content={opt} />
                 </span>
               </label>
@@ -334,4 +335,29 @@ function verdictText(v: Verdict, name: string, out: AssessorOutcome | null): str
     case "error":
       return "This answer wasn't saved. Lumen will still reply to it.";
   }
+}
+
+/**
+ * KaTeX's accessibility tree reads "f′(3)=9 and f(3)=9" as a jumble of
+ * characters. Give each option a spoken label instead.
+ */
+function speakable(s: string): string {
+  const tex = (m: string) =>
+    m
+      .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, " $1 over $2 ")
+      .replace(/\^\{?2\}?/g, " squared ")
+      .replace(/\^\{?3\}?/g, " cubed ")
+      .replace(/\^\{([^}]*)\}|\^(\w)/g, (_, a, b) => ` to the ${a ?? b} `)
+      .replace(/_\{([^}]*)\}|_(\w)/g, (_, a, b) => ` sub ${a ?? b} `)
+      .replace(/(\w)'/g, "$1 prime ")
+      .replace(/\\(cdot|times)/g, " times ")
+      .replace(/\\(eta|theta|nabla|alpha|lambda|sigma|mu|pi)/g, " $1 ")
+      .replace(/\\[a-zA-Z]+/g, " ")
+      .replace(/([a-zA-Z])\s*\(/g, "$1 of (")
+      .replace(/=/g, " equals ")
+      .replace(/[{}()]/g, " ");
+  return s
+    .replace(/\$\$?([^$]+)\$\$?/g, (_, m: string) => tex(m))
+    .replace(/\s+/g, " ")
+    .trim();
 }
