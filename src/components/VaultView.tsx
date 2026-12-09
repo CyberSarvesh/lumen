@@ -4,7 +4,7 @@
 // completes [[links]] from your notes and your map. The tutor writes new notes or
 // proposes edits, which you review line by line before anything changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye } from "lucide-react";
+import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun } from "lucide-react";
 import type { ConceptNode, ExplainOutcome, VaultNote, VaultSuggestion } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
@@ -43,6 +43,8 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
   const [openPath, setOpenPath] = useState<string | null>(() => localStorage.getItem(OPEN_KEY));
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"read" | "edit" | "explain">("read");
+  const [fade, setFade] = useState(() => localStorage.getItem("lumen.vaultFade") !== "0");
+  useEffect(() => localStorage.setItem("lumen.vaultFade", fade ? "1" : "0"), [fade]);
   const [creating, setCreating] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +210,17 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 ))}
                 <span className="vault-file">{note.path}</span>
               </div>
+              {mode === "read" && (
+                <button
+                  type="button"
+                  className={`vault-fade-toggle ${fade ? "is-on" : ""}`}
+                  aria-pressed={fade}
+                  onClick={() => setFade((f) => !f)}
+                  title="Fade what you know well and mark what rests on faint ideas"
+                >
+                  <Sun size={13} /> Light by mastery
+                </button>
+              )}
               <div className="seg-group vault-mode" role="tablist" aria-label="Mode">
                 <button type="button" role="tab" aria-selected={mode === "read"} className={mode === "read" ? "is-on" : ""} onClick={() => setMode("read")}>
                   <BookOpen size={13} /> Read
@@ -279,7 +292,14 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               <>
                 <h1 className="vault-title">{note.title}</h1>
                 {note.body.trim() ? (
-                  <WikiProse body={note.body} byTitle={byTitle} conceptByName={conceptByName} onFollow={follow} />
+                  <WikiProse
+                    body={note.body}
+                    byTitle={byTitle}
+                    conceptByName={conceptByName}
+                    onFollow={follow}
+                    fade={fade}
+                    noteConcept={concept ?? null}
+                  />
                 ) : (
                   <button type="button" className="vault-blank" onClick={() => setMode("edit")}>
                     An empty page. Write what you understand about {note.title} so far, in your own words.
@@ -388,12 +408,19 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
 /* ------------------------------------------------------------ reading */
 
 /** Markdown with maths, where every [[link]] becomes a live link. */
+const KNOWN = 0.8;
+const WEAK = 0.4;
+
 const WikiProse: React.FC<{
   body: string;
   byTitle: Map<string, VaultNote>;
   conceptByName: Map<string, ConceptNode>;
   onFollow: (target: string) => void;
-}> = ({ body, byTitle, conceptByName, onFollow }) => {
+  /** Fade what you know well; mark what still rests on faint ideas. */
+  fade?: boolean;
+  /** The idea the note is about, for passages that link nothing. */
+  noteConcept?: ConceptNode | null;
+}> = ({ body, byTitle, conceptByName, onFollow, fade = false, noteConcept = null }) => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = ref.current;
@@ -425,10 +452,53 @@ const WikiProse: React.FC<{
       }
     }
   }, [body, byTitle, conceptByName]);
+
+  // Fading text by mastery: each passage takes the light of the ideas it links
+  // to. Passages about ideas you know well step back; passages that rest on a
+  // faint idea, or one you hold a misconception about, stay bright and get a
+  // mark in the margin. Reading a note shows you where to look.
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const blocks = root.querySelectorAll<HTMLElement>(".prose > :not(ul):not(ol), .prose li");
+    for (const b of blocks) {
+      b.classList.remove("is-known", "is-weak");
+      b.style.removeProperty("--w");
+      b.removeAttribute("title");
+    }
+    if (!fade) return;
+    for (const b of blocks) {
+      // a list item that holds a nested list is judged by its own line only
+      if (b.tagName === "LI" && b.querySelector("li")) continue;
+      if (b.tagName === "P" && b.closest("li")) continue;
+      const linked = [...b.querySelectorAll<HTMLElement>(".wlink")]
+        .map((l) => conceptByName.get(lc(l.dataset.target ?? "")))
+        .filter((c): c is ConceptNode => !!c);
+      // Only a link earns a mark: a note about a faint idea would otherwise
+      // dot every line. The note's own idea only decides what fades.
+      const judged = linked.length ? linked : noteConcept ? [noteConcept] : [];
+      if (!judged.length) continue;
+      const weakest = judged.reduce((w, c) =>
+        (c.unresolved_misconception_count > 0 ? -1 : c.mastery) < (w.unresolved_misconception_count > 0 ? -1 : w.mastery) ? c : w
+      );
+      if (linked.length && (weakest.unresolved_misconception_count > 0 || weakest.mastery < WEAK)) {
+        b.classList.add("is-weak");
+        b.style.setProperty("--w", weakest.unresolved_misconception_count > 0 ? "var(--shadow)" : masteryColor(weakest.mastery));
+        b.title =
+          weakest.unresolved_misconception_count > 0
+            ? `Rests on ${weakest.name}, which you hold a misconception about`
+            : `Rests on ${weakest.name}, still faint (${Math.round(weakest.mastery * 100)}%)`;
+      } else if (judged.every((c) => c.mastery >= KNOWN && c.unresolved_misconception_count === 0)) {
+        b.classList.add("is-known");
+        b.title = "You know this well";
+      }
+    }
+  }, [body, fade, conceptByName, noteConcept, byTitle]);
+
   return (
     <div
       ref={ref}
-      className="vault-prose"
+      className={`vault-prose ${fade ? "is-fading" : ""}`}
       onClick={(e) => {
         const t = (e.target as HTMLElement).closest<HTMLElement>(".wlink");
         if (t?.dataset.target) onFollow(t.dataset.target);

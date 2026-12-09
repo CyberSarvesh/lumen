@@ -6500,3 +6500,70 @@ mark.find {
   padding-top: 18px;
   border-top: 1px dashed var(--line-strong);
 }
+
+/* ================================================== vault: light by mastery */
+
+.vault-fade-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--text-faint);
+  font-size: 12.5px;
+  font-weight: 580;
+  cursor: pointer;
+  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
+}
+
+.vault-fade-toggle.is-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.vault-prose .prose > *,
+.vault-prose .prose li {
+  transition: opacity 420ms var(--ease);
+}
+
+/* What you know well steps back; hover brings it forward. */
+.vault-prose.is-fading .is-known {
+  opacity: 0.46;
+}
+
+.vault-prose.is-fading .is-known:hover {
+  opacity: 1;
+}
+
+/* What rests on a faint idea keeps full light and a mark in the margin. */
+.vault-prose.is-fading .is-weak {
+  position: relative;
+}
+
+.vault-prose.is-fading .is-weak::before {
+  content: "";
+  position: absolute;
+  top: 0.72em;
+  left: -26px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--w);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--w) 22%, transparent), 0 0 10px var(--w);
+  animation: breathe 2.6s ease-in-out infinite;
+}
+
+.vault-prose.is-fading li.is-weak::before {
+  left: -44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-prose.is-fading .is-weak::before {
+    animation: none;
+  }
+}
