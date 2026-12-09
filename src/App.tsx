@@ -66,8 +66,17 @@ export const App: React.FC = () => {
   const [mapSelect, setMapSelect] = useState<{ id: string; n: number } | null>(null);
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === "night" || saved === "day") return saved;
-    return window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+    const t: Theme =
+      saved === "night" || saved === "day"
+        ? saved
+        : window.matchMedia("(prefers-color-scheme: light)").matches
+          ? "day"
+          : "night";
+    // Set it before the first render: the map canvas reads its colours from the
+    // CSS variables on mount, and an effect here runs after the child's, which
+    // painted daylight with night's near-white labels.
+    document.documentElement.setAttribute("data-theme", t);
+    return t;
   });
   const [graph, setGraph] = useState<FullGraphResponse | null>(null);
   const [history, setHistory] = useState<MasteryPoint[]>([]);

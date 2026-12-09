@@ -697,7 +697,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       ctx.textBaseline = "middle";
       if (W.radiant > 0.05) {
         ctx.font = `italic 400 ${16}px ${SERIF}`;
-        ctx.fillStyle = rgba(pl.textSoft, (night ? 0.62 : 0.8) * W.radiant);
+        ctx.fillStyle = rgba(pl.textSoft, (night ? 0.62 : 0.95) * W.radiant);
         for (const s of geo.current.radial.sectors) {
           if (!all.some((b) => b.c.subject === s.subject)) continue;
           const a = (s.start + s.end) / 2;
@@ -771,7 +771,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           }
           let reach = 0;
           for (const b of mem) reach = Math.max(reach, (b.sx - cx) * dx + (b.sy - cy) * dy);
-          ctx.fillStyle = rgba(pl.textSoft, (night ? 0.6 : 0.75) * W.constellation);
+          ctx.fillStyle = rgba(pl.textSoft, (night ? 0.6 : 0.95) * W.constellation);
           const lx = cx + dx * (reach + 44),
             ly = cy + dy * (reach + 38);
           ctx.fillText(SUBJECT_LABEL[s] ?? s, lx, ly);
