@@ -315,8 +315,11 @@ export const GradientDescent: React.FC<ComponentProps> = ({
         const at = (i: number, j: number) => vals[j * (gx + 1) + i];
         const sx = W / gx;
         const sy = H / gy;
-        ctx.strokeStyle = "rgba(225, 214, 192, 0.26)";
-        ctx.lineWidth = 1;
+        // Light lines on the night card, dark ones in daylight: cream on a pale
+        // card all but vanished.
+        const day = document.documentElement.getAttribute("data-theme") === "day";
+        ctx.strokeStyle = day ? "rgba(40, 46, 70, 0.38)" : "rgba(232, 222, 200, 0.4)";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         const N = 10;
         for (let n = 1; n <= N; n++) {
