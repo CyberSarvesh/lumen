@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronUp, Eraser } from "lucide-react";
+import { Check, ChevronUp, Eraser, MessagesSquare } from "lucide-react";
 import { PACKS, type PackId } from "../lib/demoPacks";
 
 interface PreviewMenuProps {
@@ -7,14 +7,17 @@ interface PreviewMenuProps {
   onPickPack: (id: PackId) => void;
   /** Empty the map and delete what the preview saved in this browser. */
   onStartBlank: () => void;
+  /** The scripted tutor that answers in the lesson without the desktop app. */
+  demoTutor: boolean;
+  onDemoTutor: (on: boolean) => void;
 }
 
 /**
  * The browser preview's own controls, behind the "Preview" pill at the foot of the
- * rail: which demo dataset to run on, and starting over from an empty map. Never
- * shown in the desktop app.
+ * rail: which demo dataset to run on, the scripted demo tutor, and starting over from
+ * an empty map. Never shown in the desktop app.
  */
-export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onStartBlank }) => {
+export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onStartBlank, demoTutor, onDemoTutor }) => {
   const [open, setOpen] = useState(false);
   // Starting from blank deletes saved work, so it asks first, in place.
   const [confirming, setConfirming] = useState(false);
@@ -147,6 +150,20 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
               </div>
 
               <div className="preview-pop-sep" role="separator" />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={demoTutor}
+                className="preview-action preview-switch"
+                onClick={() => onDemoTutor(!demoTutor)}
+              >
+                <MessagesSquare size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span className="preview-pack-text">
+                  <span>Demo tutor</span>
+                  <span className="preview-pack-blurb">Scripted replies and checks in the lesson. Not a model.</span>
+                </span>
+                <i className="preview-switch-track" aria-hidden="true" />
+              </button>
               <button type="button" className="preview-action" onClick={() => setConfirming(true)}>
                 <Eraser size={15} strokeWidth={1.6} aria-hidden="true" />
                 <span>Start from blank…</span>

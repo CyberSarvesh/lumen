@@ -26,6 +26,9 @@ import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
 import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
 import { PreviewMenu } from "./components/PreviewMenu";
+import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./lib/demoTutor";
+
+const DEMO_TUTOR_KEY = "lumen.demoTutor";
 import type { ReviewRating } from "./components/ReviewMode";
 
 // The map is the front door; the other rooms (and KaTeX, which only they use)
@@ -114,6 +117,13 @@ export const App: React.FC = () => {
   // that remounts the rooms when it changes so nothing from the old data lingers.
   const [pack, setPack] = useState<PackId>(() => currentPack().id);
   const [dataGen, setDataGen] = useState(0);
+  // Browser preview only: the scripted demo tutor answers in the lesson (on unless turned off).
+  const [demoTutor, setDemoTutor] = useState(() => !desktop && localStorage.getItem(DEMO_TUTOR_KEY) !== "off");
+  const stopDemo = useRef<(() => void) | null>(null);
+  /** Whether anything can teach here: the real tutor, or in the preview the demo one. */
+  const canTeach = desktop || demoTutor;
+  const graphRef = useRef<FullGraphResponse | null>(null);
+  graphRef.current = graph;
 
   const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
     const root = document.documentElement;
@@ -219,6 +229,7 @@ export const App: React.FC = () => {
   /** Browser preview: forget everything on screen from the old data, then load `next`. */
   const switchPack = useCallback(
     (next: PackId) => {
+      stopDemo.current?.();
       setCurrentPack(next);
       clearPreviewHistory();
       setPack(next);
@@ -252,6 +263,7 @@ export const App: React.FC = () => {
     const keep = new Set([THEME_KEY, TOURED_KEY]);
     for (const k of Object.keys(localStorage)) if (k.startsWith("lumen.") && !keep.has(k)) localStorage.removeItem(k);
     setNotesTab("vault");
+    setDemoTutor(true);
     switchPack("blank");
   }, [switchPack]);
 
@@ -382,10 +394,39 @@ export const App: React.FC = () => {
     return () => subs.forEach((p) => p.then((off) => off()));
   }, [anchorInstrument, refreshGraph, refreshNotes, refreshVault]);
 
+  /** Browser preview: stream a demo-tutor reply into a new assistant turn. */
+  const playDemo = useCallback((reply: DemoReply) => {
+    stopDemo.current?.();
+    const id = `demo-a-${Date.now()}`;
+    const patch = (fn: (t: TutorTurn) => TutorTurn) => setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
+    setTurns((prev) => [...prev, { id, role: "assistant", text: "", tools: [], timestamp: new Date().toISOString(), demo: true }]);
+    setIsStreaming(true);
+    if (reply.focusId && reply.focusId !== focusRef.current) {
+      setFocusId(reply.focusId);
+      api.getLearningPath(reply.focusId).then(setPath).catch(() => {});
+    }
+    stopDemo.current = playDemoReply(reply, {
+      tool: (chip) => patch((t) => ({ ...t, tools: [...t.tools, chip] })),
+      toolDone: (tid) => patch((t) => ({ ...t, tools: t.tools.map((x) => (x.id === tid ? { ...x, output: { demo: true }, done: true } : x)) })),
+      delta: (d) => patch((t) => ({ ...t, text: t.text + d })),
+      check: (card) => patch((t) => ({ ...t, checkCard: card })),
+      done: () => {
+        stopDemo.current = null;
+        setIsStreaming(false);
+      },
+    });
+  }, []);
+
   const send = useCallback(
     /** `stay`: keep the current room (e.g. asking about a vault note from the vault). */
     async (text: string, opts?: { stay?: boolean }) => {
-      if (!desktop) return;
+      if (!desktop) {
+        if (!demoTutor) return;
+        if (!opts?.stay) setView("lesson");
+        setTurns((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", text, tools: [], timestamp: new Date().toISOString() }]);
+        playDemo(demoReply(text, { graph: graphRef.current, focusId: focusRef.current }));
+        return;
+      }
       if (!apiKeyStatus.configured) {
         setShowSettings(true);
         return;
@@ -405,7 +446,7 @@ export const App: React.FC = () => {
         console.error(err);
       }
     },
-    [desktop, apiKeyStatus.configured]
+    [desktop, apiKeyStatus.configured, demoTutor, playDemo]
   );
 
   const teach = useCallback(
@@ -440,6 +481,14 @@ export const App: React.FC = () => {
             evidence: `${correct ? "Correct" : "Incorrect"} check: ${a.answer}`,
           });
           setHistory((h) => [...h, { concept_id: card.concept_id, mastery: next, delta: next - prev, at: new Date().toISOString(), source: "check", evidence: a.answer }]);
+        }
+        if (demoTutor) {
+          // The demo tutor answers the check the way the real one would after the Assessor.
+          const after = graph ? { ...graph, concepts: graph.concepts.map((c) => (c.id === card.concept_id ? { ...c, mastery: next } : c)) } : null;
+          window.setTimeout(
+            () => playDemo(demoCheckFeedback(card, { correct, unsure: a.unsure }, { graph: after, focusId: focusRef.current })),
+            900
+          );
         }
         return {
           concept_id: card.concept_id,
@@ -498,7 +547,7 @@ export const App: React.FC = () => {
       void send(`My answer to the check on \`${card.concept_id}\`: "${a.answer}" (${verdict}).${sure}${why}`);
       return outcome;
     },
-    [send, desktop, graph, refreshGraph]
+    [send, desktop, graph, refreshGraph, demoTutor, playDemo]
   );
 
   const openOnMap = useCallback(
@@ -608,7 +657,23 @@ export const App: React.FC = () => {
         }}
         onOpenPalette={() => setShowPalette(true)}
         preview={!desktop}
-        previewMenu={!desktop && <PreviewMenu pack={pack} onPickPack={switchPack} onStartBlank={startBlank} />}
+        previewMenu={!desktop && (
+            <PreviewMenu
+              pack={pack}
+              onPickPack={switchPack}
+              onStartBlank={startBlank}
+              demoTutor={demoTutor}
+              onDemoTutor={(on) => {
+                localStorage.setItem(DEMO_TUTOR_KEY, on ? "on" : "off");
+                if (!on) {
+                  stopDemo.current?.();
+                  stopDemo.current = null;
+                  setIsStreaming(false);
+                }
+                setDemoTutor(on);
+              }}
+            />
+          )}
         onOpenSettings={() => setShowSettings(true)}
         onReset={
           desktop
@@ -645,7 +710,7 @@ export const App: React.FC = () => {
               onSend={send}
               flashId={flashId}
               theme={theme}
-              canTeach={desktop}
+              canTeach={canTeach}
               selectRequest={mapSelect}
               onReview={() => setShowReview(true)}
             />
@@ -664,7 +729,8 @@ export const App: React.FC = () => {
           <LessonView
             turns={turns}
             isStreaming={isStreaming}
-            canTeach={desktop}
+            canTeach={canTeach}
+            demoTutor={!desktop && demoTutor}
             focus={focus}
             path={path}
             concepts={graph?.concepts ?? []}
@@ -736,7 +802,7 @@ export const App: React.FC = () => {
             setView("lesson");
             send(`Quiz me on what felt shaky in my review: ${names.join(", ")}.`);
           }}
-          canAsk={desktop}
+          canAsk={canTeach}
           cues={reviewCues}
         />
         </Suspense>

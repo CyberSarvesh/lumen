@@ -37,6 +37,8 @@ interface LessonViewProps {
   turns: TutorTurn[];
   isStreaming: boolean;
   canTeach: boolean;
+  /** Browser preview: the scripted demo tutor is answering, not a model. */
+  demoTutor?: boolean;
   focus: ConceptNode | null;
   path: LearningPathResponse | null;
   concepts: ConceptNode[];
@@ -155,6 +157,11 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
           chips={turns.length > 0 ? CHIPS : undefined}
           disabled={!canTeach}
           disabledHint="This is a preview. The tutor runs in the desktop app (npm run tauri:dev)."
+          hint={
+            props.demoTutor
+              ? "Demo tutor: scripted replies in the browser preview, not a model. The real tutor runs in the desktop app."
+              : undefined
+          }
         />
       </div>
 
@@ -214,6 +221,11 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
 
   return (
     <section className="teach">
+      {turn.demo && (
+        <p className="demo-tag" title="Written by the browser preview's scripted demo tutor. The real tutor runs in the desktop app.">
+          Demo tutor <span>· scripted, not a model</span>
+        </p>
+      )}
       {turn.tools.length > 0 && <ToolTrace tools={turn.tools} />}
       {turn.text ? (
         <LiveProse content={turn.text} matcher={matcher} />

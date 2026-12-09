@@ -191,6 +191,8 @@ export interface TutorTurn {
   checkCard?: CheckCardData;
   assessorNote?: AssessorOutcome;
   timestamp: string;
+  /** Written by the browser preview's scripted demo tutor, not a model. */
+  demo?: boolean;
 }
 
 export type LlmProvider = "gemini" | "anthropic";

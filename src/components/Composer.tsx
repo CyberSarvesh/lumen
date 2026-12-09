@@ -7,6 +7,8 @@ interface ComposerProps {
   disabled?: boolean;
   /** Shown instead of the keyboard hint when disabled. */
   disabledHint?: string;
+  /** Shown instead of the keyboard hint while idle (e.g. who is answering). */
+  hint?: string;
   busy?: boolean;
   large?: boolean;
   /** One-tap replies shown above the field. */
@@ -19,6 +21,7 @@ export const Composer: React.FC<ComposerProps> = ({
   onSend,
   disabled = false,
   disabledHint,
+  hint,
   busy = false,
   large = false,
   chips,
@@ -89,7 +92,7 @@ export const Composer: React.FC<ComposerProps> = ({
           ? disabledHint
           : busy
             ? "Lumen is writing…"
-            : "Enter to send, Shift+Enter for a new line"}
+            : (hint ?? "Enter to send, Shift+Enter for a new line")}
       </p>
     </div>
   );
