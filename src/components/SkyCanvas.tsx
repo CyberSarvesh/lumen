@@ -306,14 +306,28 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       y1 = Math.max(y1, t.y);
     }
     if (!isFinite(x0)) return { x: 0, y: 0, k: 300 };
+    if (L === "ladder") {
+      // Ladder labels hang off the first and last columns at a fixed pixel size,
+      // so pad in pixels: world-unit padding shrinks with the zoom and lets the
+      // base column's names run under the HUD.
+      const padL = 150;
+      const padR = 140;
+      const padT = 56; // step headers
+      const padB = 36;
+      const k = clamp(
+        Math.min((u.x1 - u.x0 - padL - padR) / Math.max(x1 - x0, 0.01), (u.y1 - u.y0 - padT - padB) / Math.max(y1 - y0, 0.01)),
+        60,
+        2400
+      );
+      return { x: (x0 + x1) / 2 + (padR - padL) / 2 / k, y: (y0 + y1) / 2 + (padB - padT) / 2 / k, k };
+    }
     // Leave room for labels (and the dial of subject names in Radiant).
-    const padX = L === "radiant" ? 0.34 : L === "ladder" ? 0.5 : 0.28;
+    const padX = L === "radiant" ? 0.34 : 0.28;
     const padY = L === "radiant" ? 0.3 : 0.22;
     const bw = x1 - x0 + padX * 2;
     const bh = y1 - y0 + padY * 2;
     const k = clamp(Math.min((u.x1 - u.x0) / bw, (u.y1 - u.y0) / bh), 60, 2400);
-    const cx = L === "ladder" ? (x0 + x1) / 2 + 0.12 : (x0 + x1) / 2;
-    return { x: cx, y: (y0 + y1) / 2, k };
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k };
   };
 
   const fit = (instant = false) => {

@@ -1150,6 +1150,7 @@ input[type="range"]:disabled {
 
 .inspector-close {
   position: absolute;
+  z-index: 2;
   top: 48px;
   right: 18px;
 }
@@ -1167,6 +1168,7 @@ input[type="range"]:disabled {
 
 .inspector-subject {
   margin: 0 0 6px;
+  padding-right: 44px; /* clear of the close button */
   color: var(--text-faint);
   font-size: 13px;
   font-weight: 560;
@@ -1174,6 +1176,7 @@ input[type="range"]:disabled {
 
 .inspector-title {
   margin: 0 0 22px;
+  padding-right: 30px;
   font-family: var(--font-text);
   font-size: 36px;
   font-weight: 450;
@@ -3321,7 +3324,10 @@ input[type="range"]:disabled {
 }
 
 .map-view.has-inspector .map-banners {
-  left: calc((100% - 400px) / 2 + 160px);
+  /* Centre in the sky left of the Inspector, never under it. */
+  left: calc((100% - 400px) / 2);
+  min-width: 0;
+  width: min(560px, calc(100% - 448px));
 }
 
 .banner {
@@ -5952,4 +5958,43 @@ mark.find {
   .vault-page {
     padding-inline: 20px;
   }
+}
+
+/* Instruments in the lesson: keep one in view with the prose around it.
+   The canvas defaulted to a 2:1 box and the controls stacked one per row,
+   which made a plotter ~650px tall. */
+.instrument .interactive-canvas {
+  height: clamp(190px, 32vh, 270px);
+}
+
+.instrument .component-header {
+  padding: 11px 18px;
+}
+
+.instrument .component-toolbar {
+  padding: 8px 18px;
+}
+
+.instrument .component-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 12px 18px 16px;
+}
+
+.instrument .component-controls > .slider-group {
+  flex: 1 1 100%;
+}
+
+.instrument .component-controls > .toggle-control {
+  flex: 0 0 auto;
+}
+
+.instrument .component-controls > .readout-grid {
+  flex: 1 1 260px;
+}
+
+.instrument .readout-box {
+  padding: 8px 11px;
 }
