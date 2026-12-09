@@ -2,6 +2,7 @@
 // the same way the Rust side does, a line diff for reviewing suggestions, and a
 // preview store (seeded from /vault, edits kept in localStorage).
 import type { VaultNote, VaultSuggestion } from "../types/lumen";
+import { currentPack, packKey } from "./demoPacks";
 
 export function slugify(title: string): string {
   const s = title
@@ -107,8 +108,9 @@ export function lineDiff(before: string, after: string): DiffLine[] {
 /* ------------------------------------------------------- preview store */
 
 const SEED = import.meta.glob<string>("/vault/*.md", { query: "?raw", import: "default", eager: true });
-const KEY = "lumen.vault";
-const SUG_KEY = "lumen.vaultSuggestions";
+// Each preview pack keeps its own vault (the seeded pack under the original keys).
+const KEY = () => packKey("lumen.vault");
+const SUG_KEY = () => packKey("lumen.vaultSuggestions");
 
 interface Stored {
   files: Record<string, { content: string; at: string }>;
@@ -116,7 +118,7 @@ interface Stored {
 
 function load(): Stored {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const s = JSON.parse(localStorage.getItem(KEY()) ?? "null");
     if (s?.files) return s;
   } catch {
     /* fall through to the seed */
@@ -124,12 +126,18 @@ function load(): Stored {
   const files: Stored["files"] = {};
   const at = new Date(Date.now() - 2 * 864e5).toISOString();
   // Git on Windows may check the notes out with CRLF; keep the store in LF.
-  for (const [p, content] of Object.entries(SEED)) files[p.split("/").pop()!] = { content: content.replace(/\r\n/g, "\n"), at };
+  const pack = currentPack();
+  for (const [p, content] of Object.entries(SEED)) {
+    const file = p.split("/").pop()!;
+    const text = content.replace(/\r\n/g, "\n");
+    const concept = unquote(splitFrontMatter(text).fields.concept ?? "") || null;
+    if (pack.vault(file, concept)) files[file] = { content: text, at };
+  }
   return { files };
 }
 
 function save(s: Stored) {
-  localStorage.setItem(KEY, JSON.stringify(s));
+  localStorage.setItem(KEY(), JSON.stringify(s));
 }
 
 /** One example suggestion so the review flow can be seen without the tutor. */
@@ -176,7 +184,7 @@ export const previewVault = {
     return previewVault.save(path, `${fm}${body.trim()}\n`);
   },
   suggestions(): VaultSuggestion[] {
-    const raw = localStorage.getItem(SUG_KEY);
+    const raw = localStorage.getItem(SUG_KEY());
     if (raw === null) return seedSuggestions(load().files);
     try {
       return JSON.parse(raw);
@@ -194,7 +202,7 @@ export const previewVault = {
       if (cur !== s.before) throw new Error(`'${s.title}' changed after this suggestion was made; it was not applied`);
       note = previewVault.save(s.path, s.after);
     }
-    localStorage.setItem(SUG_KEY, JSON.stringify(all.filter((x) => x.id !== id)));
+    localStorage.setItem(SUG_KEY(), JSON.stringify(all.filter((x) => x.id !== id)));
     return note;
   },
 };

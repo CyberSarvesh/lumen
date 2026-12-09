@@ -23,7 +23,9 @@ import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
-import { recordPreviewPoint } from "./lib/history";
+import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
+import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
+import { PreviewMenu } from "./components/PreviewMenu";
 import type { ReviewRating } from "./components/ReviewMode";
 
 // The map is the front door; the other rooms (and KaTeX, which only they use)
@@ -108,6 +110,10 @@ export const App: React.FC = () => {
   const [showReview, setShowReview] = useState(false);
   const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
+  // Browser preview only: which demo dataset is loaded, and a generation number
+  // that remounts the rooms when it changes so nothing from the old data lingers.
+  const [pack, setPack] = useState<PackId>(() => currentPack().id);
+  const [dataGen, setDataGen] = useState(0);
 
   const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
     const root = document.documentElement;
@@ -191,21 +197,62 @@ export const App: React.FC = () => {
     localStorage.setItem("lumen.notesTab", notesTab);
   }, [notesTab]);
 
+  /** Browser preview: load the current dataset pack into every room. */
+  const startPreview = useCallback(async () => {
+    await refreshGraph();
+    refreshVault();
+    refreshNotes();
+    const p = currentPack();
+    if (p.sampleLesson) {
+      // Show a sample lesson so the design can be judged with content.
+      const lesson = demoLesson();
+      setTurns(lesson.turns);
+      setAnchors(lesson.anchors);
+      setFocusId(lesson.focusId);
+      api.getLearningPath(lesson.pathTargetId).then(setPath).catch(() => {});
+    } else if (p.focus) {
+      setFocusId(p.focus);
+      api.getLearningPath(p.focus).then(setPath).catch(() => {});
+    }
+  }, [refreshGraph, refreshNotes, refreshVault]);
+
+  /** Browser preview: forget everything on screen from the old data, then load `next`. */
+  const switchPack = useCallback(
+    (next: PackId) => {
+      setCurrentPack(next);
+      clearPreviewHistory();
+      setPack(next);
+      setGraph(null);
+      setRecall(null);
+      setHistory([]);
+      setLoadError(null);
+      setPath(null);
+      setMapPath(false);
+      setFocusId(null);
+      setFlashId(null);
+      setMapSelect(null);
+      setTurns([]);
+      setAnchors({});
+      setPendingAction(null);
+      setIsStreaming(false);
+      setNotes([]);
+      setVault([]);
+      setSuggestions([]);
+      setDataGen((n) => n + 1);
+      void startPreview();
+    },
+    [startPreview]
+  );
+
   // Startup: read the learner's graph (from Relate, or the demo snapshot in a browser).
   useEffect(() => {
     (async () => {
-      await refreshGraph();
-      refreshVault();
       if (!desktop) {
-        refreshNotes();
-        // Browser preview: show a sample lesson so the design can be judged with content.
-        const lesson = demoLesson();
-        setTurns(lesson.turns);
-        setAnchors(lesson.anchors);
-        setFocusId(lesson.focusId);
-        api.getLearningPath(lesson.pathTargetId).then(setPath).catch(() => {});
+        await startPreview();
         return;
       }
+      await refreshGraph();
+      refreshVault();
       try {
         await api.registerComponents(allManifests);
         const [pages, keyStat] = await Promise.all([api.listNotes(), api.getApiKeyStatus()]);
@@ -216,7 +263,7 @@ export const App: React.FC = () => {
         console.error("Startup failed:", err);
       }
     })();
-  }, [desktop, refreshGraph, refreshNotes, refreshVault]);
+  }, [desktop, refreshGraph, refreshNotes, refreshVault, startPreview]);
 
   /** Put an instrument into the lesson at the latest tutor turn (or a new block). */
   const anchorInstrument = useCallback((componentId: string) => {
@@ -550,6 +597,7 @@ export const App: React.FC = () => {
         }}
         onOpenPalette={() => setShowPalette(true)}
         preview={!desktop}
+        previewMenu={!desktop && <PreviewMenu pack={pack} onPickPack={switchPack} />}
         onOpenSettings={() => setShowSettings(true)}
         onReset={
           desktop
@@ -564,7 +612,7 @@ export const App: React.FC = () => {
         lessonActive={isStreaming || turns.length > 0}
       />
 
-      <main className="stage">
+      <main className="stage" key={dataGen}>
         <Suspense fallback={<div className="stage-empty" aria-busy="true" />}>
         {view === "map" &&
           (graph ? (

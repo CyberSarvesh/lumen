@@ -18,15 +18,34 @@ interface DemoData {
 }
 
 import { previewHistory } from "./history";
+import { currentPack } from "./demoPacks";
 
-let cache: Promise<DemoData> | null = null;
+const EMPTY: DemoData = {
+  graph: { concepts: [], edges: [], misconceptions: [], sessions: [], store_path: ":memory:" },
+  recall: { last_session: null, unresolved_misconceptions: [], due_concepts: [] },
+  details: {},
+  paths: {},
+  notes: [],
+};
 
+let cache: { pack: string; data: Promise<DemoData> } | null = null;
+
+/** The current pack's snapshot, fetched once per pack. */
 function load(): Promise<DemoData> {
-  cache ??= fetch("/demo/lumen-demo.json").then((r) => {
-    if (!r.ok) throw new Error("Demo data not found. Run: npm run demo:export");
-    return r.json() as Promise<DemoData>;
-  });
-  return cache;
+  const pack = currentPack();
+  if (cache?.pack !== pack.id) {
+    const url = pack.url;
+    cache = {
+      pack: pack.id,
+      data: !url
+        ? Promise.resolve(EMPTY)
+        : fetch(url).then((r) => {
+            if (!r.ok) throw new Error(`Demo data not found at ${url}. Run: npm run demo:export`);
+            return r.json() as Promise<DemoData>;
+          }),
+    };
+  }
+  return cache.data;
 }
 
 export const demo = {

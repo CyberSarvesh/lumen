@@ -1,0 +1,1189 @@
+{
+ "graph": {
+  "concepts": [
+   {
+    "confidence": 0.35,
+    "description": "Non-linearity (ReLU, sigmoid, tanh) enabling neural networks to model complex functions.",
+    "due_for_review": false,
+    "id": "activation-function",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.28,
+    "name": "Activation Function",
+    "next_review": "2026-12-10",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.09,
+    "description": "Reverse-mode automatic differentiation applying the chain rule to compute parameter gradients.",
+    "due_for_review": false,
+    "id": "backpropagation",
+    "importance": 0.96,
+    "last_reviewed": "2026-11-28",
+    "mastery": 0.06,
+    "name": "Backpropagation",
+    "next_review": "2026-12-05",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.18,
+    "description": "Loss measuring divergence between predicted class probabilities and true labels.",
+    "due_for_review": false,
+    "id": "cross-entropy",
+    "importance": 0.82,
+    "last_reviewed": "2026-11-29",
+    "mastery": 0.14,
+    "name": "Cross-Entropy Loss",
+    "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.36,
+    "description": "Evaluating a neural network layer by layer from input to output prediction.",
+    "due_for_review": false,
+    "id": "forward-pass",
+    "importance": 0.78,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.28,
+    "name": "Forward Pass",
+    "next_review": "2026-12-10",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.13,
+    "description": "Iterative optimization that updates parameters opposite to the gradient of the loss: theta <- theta - lr * grad L.",
+    "due_for_review": false,
+    "id": "gradient-descent",
+    "importance": 0.98,
+    "last_reviewed": "2026-12-03",
+    "mastery": 0.09,
+    "name": "Gradient Descent",
+    "next_review": "2026-12-05",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.17,
+    "description": "Step-size hyperparameter scaling each gradient descent update; too high overshoots, too low stalls.",
+    "due_for_review": false,
+    "id": "learning-rate",
+    "importance": 0.9,
+    "last_reviewed": "2026-12-03",
+    "mastery": 0.12,
+    "name": "Learning Rate",
+    "next_review": "2026-12-05",
+    "subject": "ai",
+    "unresolved_misconception_count": 1
+   },
+   {
+    "confidence": 0.46,
+    "description": "Fitting a linear model y = w x + b to predict continuous outputs from inputs.",
+    "due_for_review": false,
+    "id": "linear-regression",
+    "importance": 0.82,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.37,
+    "name": "Linear Regression",
+    "next_review": "2026-12-15",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.18,
+    "description": "Points where the gradient vanishes without necessarily being the global minimum.",
+    "due_for_review": false,
+    "id": "local-minima",
+    "importance": 0.78,
+    "last_reviewed": "2026-11-30",
+    "mastery": 0.13,
+    "name": "Local Minima & Saddle Points",
+    "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.44,
+    "description": "Scalar objective measuring how far a model's predictions are from target values.",
+    "due_for_review": false,
+    "id": "loss-function",
+    "importance": 0.92,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.36,
+    "name": "Loss Function",
+    "next_review": "2026-12-14",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.43,
+    "description": "Average squared difference between predictions and targets: (1/n) sum (y_hat - y)^2.",
+    "due_for_review": false,
+    "id": "mse-loss",
+    "importance": 0.76,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.35,
+    "name": "Mean Squared Error",
+    "next_review": "2026-12-14",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.27,
+    "description": "Layered composition of affine transforms and non-linear activations learned from data.",
+    "due_for_review": false,
+    "id": "neural-network",
+    "importance": 0.94,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.21,
+    "name": "Neural Network",
+    "next_review": "2026-12-07",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.36,
+    "description": "Finding parameters that minimize or maximize an objective function.",
+    "due_for_review": false,
+    "id": "optimization",
+    "importance": 0.88,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.29,
+    "name": "Optimization",
+    "next_review": "2026-12-09",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.41,
+    "description": "Memorizing training noise at the expense of generalization to unseen data.",
+    "due_for_review": false,
+    "id": "overfitting",
+    "importance": 0.84,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.33,
+    "name": "Overfitting",
+    "next_review": "2026-12-13",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.39,
+    "description": "Single artificial neuron computing an activation over a weighted sum of inputs.",
+    "due_for_review": false,
+    "id": "perceptron",
+    "importance": 0.76,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.31,
+    "name": "Perceptron",
+    "next_review": "2026-12-12",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.3,
+    "description": "Techniques (L2 penalty, dropout) that constrain model complexity to curb overfitting.",
+    "due_for_review": false,
+    "id": "regularization",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.24,
+    "name": "Regularization",
+    "next_review": "2026-12-08",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.11,
+    "description": "Gradient descent using noisy mini-batch gradient estimates for scalability.",
+    "due_for_review": false,
+    "id": "stochastic-gradient-descent",
+    "importance": 0.84,
+    "last_reviewed": "2026-11-28",
+    "mastery": 0.07,
+    "name": "Stochastic Gradient Descent",
+    "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   }
+  ],
+  "edges": [
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-linear-regression-PREREQUISITE_OF-mse-loss-53",
+    "source": "linear-regression",
+    "target": "mse-loss"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-loss-function-PREREQUISITE_OF-overfitting-54",
+    "source": "loss-function",
+    "target": "overfitting"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-loss-function-PREREQUISITE_OF-optimization-55",
+    "source": "loss-function",
+    "target": "optimization"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-mse-loss-PREREQUISITE_OF-loss-function-56",
+    "source": "mse-loss",
+    "target": "loss-function"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-optimization-PREREQUISITE_OF-gradient-descent-57",
+    "source": "optimization",
+    "target": "gradient-descent"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-gradient-descent-PREREQUISITE_OF-backpropagation-58",
+    "source": "gradient-descent",
+    "target": "backpropagation"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-gradient-descent-PREREQUISITE_OF-local-minima-59",
+    "source": "gradient-descent",
+    "target": "local-minima"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-gradient-descent-PREREQUISITE_OF-stochastic-gradient-descent-60",
+    "source": "gradient-descent",
+    "target": "stochastic-gradient-descent"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-gradient-descent-PREREQUISITE_OF-learning-rate-61",
+    "source": "gradient-descent",
+    "target": "learning-rate"
+   },
+   {
+    "edge_type": "CONTRASTS_WITH",
+    "id": "e-gradient-descent-CONTRASTS_WITH-stochastic-gradient-descent-62",
+    "source": "gradient-descent",
+    "target": "stochastic-gradient-descent"
+   },
+   {
+    "edge_type": "PART_OF",
+    "id": "e-learning-rate-PART_OF-gradient-descent-63",
+    "source": "learning-rate",
+    "target": "gradient-descent"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-perceptron-PREREQUISITE_OF-neural-network-64",
+    "source": "perceptron",
+    "target": "neural-network"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-activation-function-PREREQUISITE_OF-neural-network-65",
+    "source": "activation-function",
+    "target": "neural-network"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-neural-network-PREREQUISITE_OF-forward-pass-66",
+    "source": "neural-network",
+    "target": "forward-pass"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-forward-pass-PREREQUISITE_OF-backpropagation-67",
+    "source": "forward-pass",
+    "target": "backpropagation"
+   },
+   {
+    "edge_type": "PART_OF",
+    "id": "e-forward-pass-PART_OF-neural-network-68",
+    "source": "forward-pass",
+    "target": "neural-network"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-overfitting-PREREQUISITE_OF-regularization-69",
+    "source": "overfitting",
+    "target": "regularization"
+   },
+   {
+    "edge_type": "CONTRASTS_WITH",
+    "id": "e-overfitting-CONTRASTS_WITH-regularization-70",
+    "source": "overfitting",
+    "target": "regularization"
+   }
+  ],
+  "misconceptions": [
+   {
+    "concept_id": "learning-rate",
+    "concept_name": "Learning Rate",
+    "first_seen": "2026-12-03T19:05:00Z",
+    "id": "misc-lr-bigger",
+    "resolved": false,
+    "statement": "A larger learning rate always makes gradient descent converge faster to the minimum."
+   }
+  ],
+  "sessions": [],
+  "store_path": ":memory:"
+ },
+ "recall": {
+  "last_session": null,
+  "unresolved_misconceptions": [
+   {
+    "blocked_concepts": [],
+    "id": "misc-lr-bigger",
+    "root_concept_id": "learning-rate",
+    "root_concept_name": "Learning Rate",
+    "statement": "A larger learning rate always makes gradient descent converge faster to the minimum."
+   }
+  ],
+  "due_concepts": []
+ },
+ "details": {
+  "activation-function": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.35,
+    "description": "Non-linearity (ReLU, sigmoid, tanh) enabling neural networks to model complex functions.",
+    "due_for_review": false,
+    "id": "activation-function",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.28,
+    "name": "Activation Function",
+    "next_review": "2026-12-10",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": [
+    "Neural Network"
+   ]
+  },
+  "backpropagation": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.09,
+    "description": "Reverse-mode automatic differentiation applying the chain rule to compute parameter gradients.",
+    "due_for_review": false,
+    "id": "backpropagation",
+    "importance": 0.96,
+    "last_reviewed": "2026-11-28",
+    "mastery": 0.06,
+    "name": "Backpropagation",
+    "next_review": "2026-12-05",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Gradient Descent",
+    "Forward Pass"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "cross-entropy": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.18,
+    "description": "Loss measuring divergence between predicted class probabilities and true labels.",
+    "due_for_review": false,
+    "id": "cross-entropy",
+    "importance": 0.82,
+    "last_reviewed": "2026-11-29",
+    "mastery": 0.14,
+    "name": "Cross-Entropy Loss",
+    "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": []
+  },
+  "forward-pass": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.36,
+    "description": "Evaluating a neural network layer by layer from input to output prediction.",
+    "due_for_review": false,
+    "id": "forward-pass",
+    "importance": 0.78,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.28,
+    "name": "Forward Pass",
+    "next_review": "2026-12-10",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Neural Network"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Backpropagation"
+   ]
+  },
+  "gradient-descent": {
+   "bridges": [],
+   "checks": [],
+   "components": [
+    "gradient_descent"
+   ],
+   "concept": {
+    "confidence": 0.13,
+    "description": "Iterative optimization that updates parameters opposite to the gradient of the loss: theta <- theta - lr * grad L.",
+    "due_for_review": false,
+    "id": "gradient-descent",
+    "importance": 0.98,
+    "last_reviewed": "2026-12-03",
+    "mastery": 0.09,
+    "name": "Gradient Descent",
+    "next_review": "2026-12-05",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Optimization"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Backpropagation",
+    "Local Minima & Saddle Points",
+    "Stochastic Gradient Descent",
+    "Learning Rate"
+   ]
+  },
+  "learning-rate": {
+   "bridges": [],
+   "checks": [],
+   "components": [
+    "gradient_descent"
+   ],
+   "concept": {
+    "confidence": 0.17,
+    "description": "Step-size hyperparameter scaling each gradient descent update; too high overshoots, too low stalls.",
+    "due_for_review": false,
+    "id": "learning-rate",
+    "importance": 0.9,
+    "last_reviewed": "2026-12-03",
+    "mastery": 0.12,
+    "name": "Learning Rate",
+    "next_review": "2026-12-05",
+    "subject": "ai",
+    "unresolved_misconception_count": 1
+   },
+   "misconceptions": [
+    {
+     "concept_id": "learning-rate",
+     "concept_name": "Learning Rate",
+     "first_seen": "2026-12-03T19:05:00Z",
+     "id": "misc-lr-bigger",
+     "resolved": false,
+     "statement": "A larger learning rate always makes gradient descent converge faster to the minimum."
+    }
+   ],
+   "prerequisites": [
+    "Gradient Descent"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "linear-regression": {
+   "bridges": [
+    {
+     "id": "mse-loss",
+     "mastery": 0.35,
+     "name": "Mean Squared Error",
+     "relation": "PREREQUISITE_OF",
+     "subject": "ai"
+    }
+   ],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.46,
+    "description": "Fitting a linear model y = w x + b to predict continuous outputs from inputs.",
+    "due_for_review": false,
+    "id": "linear-regression",
+    "importance": 0.82,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.37,
+    "name": "Linear Regression",
+    "next_review": "2026-12-15",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": [
+    "Mean Squared Error"
+   ]
+  },
+  "local-minima": {
+   "bridges": [],
+   "checks": [],
+   "components": [
+    "gradient_descent"
+   ],
+   "concept": {
+    "confidence": 0.18,
+    "description": "Points where the gradient vanishes without necessarily being the global minimum.",
+    "due_for_review": false,
+    "id": "local-minima",
+    "importance": 0.78,
+    "last_reviewed": "2026-11-30",
+    "mastery": 0.13,
+    "name": "Local Minima & Saddle Points",
+    "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Gradient Descent"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "loss-function": {
+   "bridges": [
+    {
+     "id": "mse-loss",
+     "mastery": 0.35,
+     "name": "Mean Squared Error",
+     "relation": "PREREQUISITE_OF",
+     "subject": "ai"
+    }
+   ],
+   "checks": [],
+   "components": [
+    "gradient_descent"
+   ],
+   "concept": {
+    "confidence": 0.44,
+    "description": "Scalar objective measuring how far a model's predictions are from target values.",
+    "due_for_review": false,
+    "id": "loss-function",
+    "importance": 0.92,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.36,
+    "name": "Loss Function",
+    "next_review": "2026-12-14",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Mean Squared Error"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Overfitting",
+    "Optimization"
+   ]
+  },
+  "mse-loss": {
+   "bridges": [
+    {
+     "id": "linear-regression",
+     "mastery": 0.37,
+     "name": "Linear Regression",
+     "relation": "PREREQUISITE_OF",
+     "subject": "ai"
+    },
+    {
+     "id": "loss-function",
+     "mastery": 0.36,
+     "name": "Loss Function",
+     "relation": "PREREQUISITE_OF",
+     "subject": "ai"
+    }
+   ],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.43,
+    "description": "Average squared difference between predictions and targets: (1/n) sum (y_hat - y)^2.",
+    "due_for_review": false,
+    "id": "mse-loss",
+    "importance": 0.76,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.35,
+    "name": "Mean Squared Error",
+    "next_review": "2026-12-14",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Linear Regression"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Loss Function"
+   ]
+  },
+  "neural-network": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.27,
+    "description": "Layered composition of affine transforms and non-linear activations learned from data.",
+    "due_for_review": false,
+    "id": "neural-network",
+    "importance": 0.94,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.21,
+    "name": "Neural Network",
+    "next_review": "2026-12-07",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Perceptron",
+    "Activation Function"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Forward Pass"
+   ]
+  },
+  "optimization": {
+   "bridges": [
+    {
+     "id": "loss-function",
+     "mastery": 0.36,
+     "name": "Loss Function",
+     "relation": "PREREQUISITE_OF",
+     "subject": "ai"
+    }
+   ],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.36,
+    "description": "Finding parameters that minimize or maximize an objective function.",
+    "due_for_review": false,
+    "id": "optimization",
+    "importance": 0.88,
+    "last_reviewed": "2026-12-02",
+    "mastery": 0.29,
+    "name": "Optimization",
+    "next_review": "2026-12-09",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Loss Function"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Gradient Descent"
+   ]
+  },
+  "overfitting": {
+   "bridges": [
+    {
+     "id": "loss-function",
+     "mastery": 0.36,
+     "name": "Loss Function",
+     "relation": "PREREQUISITE_OF",
+     "subject": "ai"
+    }
+   ],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.41,
+    "description": "Memorizing training noise at the expense of generalization to unseen data.",
+    "due_for_review": false,
+    "id": "overfitting",
+    "importance": 0.84,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.33,
+    "name": "Overfitting",
+    "next_review": "2026-12-13",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Loss Function"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Regularization"
+   ]
+  },
+  "perceptron": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.39,
+    "description": "Single artificial neuron computing an activation over a weighted sum of inputs.",
+    "due_for_review": false,
+    "id": "perceptron",
+    "importance": 0.76,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.31,
+    "name": "Perceptron",
+    "next_review": "2026-12-12",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": [
+    "Neural Network"
+   ]
+  },
+  "regularization": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.3,
+    "description": "Techniques (L2 penalty, dropout) that constrain model complexity to curb overfitting.",
+    "due_for_review": false,
+    "id": "regularization",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-01",
+    "mastery": 0.24,
+    "name": "Regularization",
+    "next_review": "2026-12-08",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Overfitting"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "stochastic-gradient-descent": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.11,
+    "description": "Gradient descent using noisy mini-batch gradient estimates for scalability.",
+    "due_for_review": false,
+    "id": "stochastic-gradient-descent",
+    "importance": 0.84,
+    "last_reviewed": "2026-11-28",
+    "mastery": 0.07,
+    "name": "Stochastic Gradient Descent",
+    "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "misconceptions": [],
+   "prerequisites": [
+    "Gradient Descent"
+   ],
+   "sessions": [],
+   "unlocks": []
+  }
+ },
+ "paths": {
+  "activation-function": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "activation-function"
+   ],
+   "steps": [],
+   "target_id": "activation-function",
+   "target_mastery": 0.28,
+   "target_name": "Activation Function"
+  },
+  "backpropagation": {
+   "highlighted_edges": [
+    [
+     "optimization",
+     "gradient-descent"
+    ],
+    [
+     "gradient-descent",
+     "backpropagation"
+    ],
+    [
+     "activation-function",
+     "neural-network"
+    ],
+    [
+     "neural-network",
+     "forward-pass"
+    ],
+    [
+     "forward-pass",
+     "backpropagation"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "activation-function",
+    "neural-network",
+    "optimization",
+    "gradient-descent",
+    "forward-pass",
+    "backpropagation"
+   ],
+   "steps": [
+    {
+     "distance": 3,
+     "id": "activation-function",
+     "mastery": 0.28,
+     "name": "Activation Function",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "neural-network",
+     "mastery": 0.21,
+     "name": "Neural Network",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "optimization",
+     "mastery": 0.29,
+     "name": "Optimization",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "gradient-descent",
+     "mastery": 0.09,
+     "name": "Gradient Descent",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "forward-pass",
+     "mastery": 0.28,
+     "name": "Forward Pass",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "backpropagation",
+   "target_mastery": 0.06,
+   "target_name": "Backpropagation"
+  },
+  "cross-entropy": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "cross-entropy"
+   ],
+   "steps": [],
+   "target_id": "cross-entropy",
+   "target_mastery": 0.14,
+   "target_name": "Cross-Entropy Loss"
+  },
+  "forward-pass": {
+   "highlighted_edges": [
+    [
+     "activation-function",
+     "neural-network"
+    ],
+    [
+     "neural-network",
+     "forward-pass"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "activation-function",
+    "neural-network",
+    "forward-pass"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "activation-function",
+     "mastery": 0.28,
+     "name": "Activation Function",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "neural-network",
+     "mastery": 0.21,
+     "name": "Neural Network",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "forward-pass",
+   "target_mastery": 0.28,
+   "target_name": "Forward Pass"
+  },
+  "gradient-descent": {
+   "highlighted_edges": [
+    [
+     "optimization",
+     "gradient-descent"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "optimization",
+    "gradient-descent"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "optimization",
+     "mastery": 0.29,
+     "name": "Optimization",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "gradient-descent",
+   "target_mastery": 0.09,
+   "target_name": "Gradient Descent"
+  },
+  "learning-rate": {
+   "highlighted_edges": [
+    [
+     "optimization",
+     "gradient-descent"
+    ],
+    [
+     "gradient-descent",
+     "learning-rate"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "optimization",
+    "gradient-descent",
+    "learning-rate"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "optimization",
+     "mastery": 0.29,
+     "name": "Optimization",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "gradient-descent",
+     "mastery": 0.09,
+     "name": "Gradient Descent",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "learning-rate",
+   "target_mastery": 0.12,
+   "target_name": "Learning Rate"
+  },
+  "linear-regression": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "linear-regression"
+   ],
+   "steps": [],
+   "target_id": "linear-regression",
+   "target_mastery": 0.37,
+   "target_name": "Linear Regression"
+  },
+  "local-minima": {
+   "highlighted_edges": [
+    [
+     "optimization",
+     "gradient-descent"
+    ],
+    [
+     "gradient-descent",
+     "local-minima"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "optimization",
+    "gradient-descent",
+    "local-minima"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "optimization",
+     "mastery": 0.29,
+     "name": "Optimization",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "gradient-descent",
+     "mastery": 0.09,
+     "name": "Gradient Descent",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "local-minima",
+   "target_mastery": 0.13,
+   "target_name": "Local Minima & Saddle Points"
+  },
+  "loss-function": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "loss-function"
+   ],
+   "steps": [],
+   "target_id": "loss-function",
+   "target_mastery": 0.36,
+   "target_name": "Loss Function"
+  },
+  "mse-loss": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "mse-loss"
+   ],
+   "steps": [],
+   "target_id": "mse-loss",
+   "target_mastery": 0.35,
+   "target_name": "Mean Squared Error"
+  },
+  "neural-network": {
+   "highlighted_edges": [
+    [
+     "activation-function",
+     "neural-network"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "activation-function",
+    "neural-network"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "activation-function",
+     "mastery": 0.28,
+     "name": "Activation Function",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "neural-network",
+   "target_mastery": 0.21,
+   "target_name": "Neural Network"
+  },
+  "optimization": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "optimization"
+   ],
+   "steps": [],
+   "target_id": "optimization",
+   "target_mastery": 0.29,
+   "target_name": "Optimization"
+  },
+  "overfitting": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "overfitting"
+   ],
+   "steps": [],
+   "target_id": "overfitting",
+   "target_mastery": 0.33,
+   "target_name": "Overfitting"
+  },
+  "perceptron": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "perceptron"
+   ],
+   "steps": [],
+   "target_id": "perceptron",
+   "target_mastery": 0.31,
+   "target_name": "Perceptron"
+  },
+  "regularization": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "regularization"
+   ],
+   "steps": [],
+   "target_id": "regularization",
+   "target_mastery": 0.24,
+   "target_name": "Regularization"
+  },
+  "stochastic-gradient-descent": {
+   "highlighted_edges": [
+    [
+     "optimization",
+     "gradient-descent"
+    ],
+    [
+     "gradient-descent",
+     "stochastic-gradient-descent"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "optimization",
+    "gradient-descent",
+    "stochastic-gradient-descent"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "optimization",
+     "mastery": 0.29,
+     "name": "Optimization",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "gradient-descent",
+     "mastery": 0.09,
+     "name": "Gradient Descent",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "stochastic-gradient-descent",
+   "target_mastery": 0.07,
+   "target_name": "Stochastic Gradient Descent"
+  }
+ },
+ "notes": []
+}

@@ -34,3 +34,8 @@ export function endOfDay(date: string): Date | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) d.setHours(23, 59, 59, 999);
   return d;
 }
+
+/** Forget the preview's points (switching dataset packs, or starting from blank). */
+export function clearPreviewHistory() {
+  preview.length = 0;
+}

@@ -14,6 +14,8 @@ interface RailProps {
   keyConfigured: boolean;
   lessonActive: boolean;
   preview: boolean;
+  /** The browser preview's own menu (dataset, reset, demo tutor); preview only. */
+  previewMenu?: React.ReactNode;
 }
 
 const VIEWS: { id: View; label: string; Icon: typeof Orbit; key: string }[] = [
@@ -34,6 +36,7 @@ export const Rail: React.FC<RailProps> = ({
   keyConfigured,
   lessonActive,
   preview,
+  previewMenu,
 }) => {
   const index = VIEWS.findIndex((v) => v.id === view);
 
@@ -106,11 +109,7 @@ export const Rail: React.FC<RailProps> = ({
             <KeyRound size={16} strokeWidth={1.6} />
           </button>
         )}
-        {preview && (
-          <span className="rail-preview" title="Browser preview. The tutor and grading run in the desktop app.">
-            Preview
-          </span>
-        )}
+        {preview && previewMenu}
       </div>
     </nav>
   );
