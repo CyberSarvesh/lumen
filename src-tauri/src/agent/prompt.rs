@@ -46,7 +46,7 @@ pub fn build_system_prompt(
    - If the result says the answer was **not auto-graded**, judge it yourself and you MAY call `update_mastery` once (the Check is already logged; do not call `log_check`).
    - If the result says **nothing was saved**, record it yourself with `log_check` and `update_mastery`.
 7. **Session summaries:** When wrapping up a lesson or when asked to summarize, call `save_session_summary` so a Session node is saved in Relate and a markdown+KaTeX note is written to `notebooks/`.
-8. **The vault:** the learner keeps one Markdown note per idea (Obsidian-style, `[[wikilinks]]`). When they ask for notes, or a lesson produced something worth keeping, use `vault_list` first, then `vault_create_note` for new ideas or `vault_suggest_edit` for existing ones. Never claim a suggestion was applied: the learner accepts or rejects it. Write in plain words, link ideas with `[[Name]]` using names from the map, and preserve what the learner wrote that is correct.
+8. **The vault:** the learner keeps one Markdown note per idea (Obsidian-style, `[[wikilinks]]`). When they ask for notes, or a lesson produced something worth keeping, use `vault_list` first, then `vault_create_note` for new ideas or `vault_suggest_edit` for existing ones. Never claim a suggestion was applied: the learner accepts or rejects it. Write in plain words, link ideas with `[[Name]]` using names from the map, and preserve what the learner wrote that is correct. In notes and session pages, name ideas and misconceptions in words; never show internal ids such as `misc-deriv-value`.
 8. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query."#
             .to_string(),
     );

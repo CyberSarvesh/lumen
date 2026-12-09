@@ -101,8 +101,19 @@ function parseNote(page: NotebookPage): ParsedNote {
     title: nm ? nm[2] : heading,
     date: meta["date"] ?? page.updated_at ?? null,
     conceptIds: ids,
-    body: lines.slice(i).join("\n"),
+    body: hideIds(lines.slice(i).join("\n")),
   };
+}
+
+/**
+ * The tutor sometimes tags a line with an internal id, as in
+ * "Derivative (`misc-deriv-value`)". Those mean nothing to a reader: drop the
+ * bracketed ones, and a lone `misc-…` code span becomes plain words.
+ */
+function hideIds(md: string): string {
+  return md
+    .replace(/\s*\(`[a-z0-9]+(?:[-_][a-z0-9]+)+`\)/g, "")
+    .replace(/`misc-([a-z0-9-]+)`/g, (_, s: string) => s.replace(/-/g, " "));
 }
 
 /** One sentence on how the ideas of a session have moved since. */
