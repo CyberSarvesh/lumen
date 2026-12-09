@@ -23,6 +23,7 @@ import type { FullGraphResponse, LearningPathResponse, StartupRecall } from "../
 import { LIT, analyse, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
+import { plainMath } from "../lib/light";
 import { Composer } from "./Composer";
 
 interface MapViewProps {
@@ -598,7 +599,7 @@ export const MapView: React.FC<MapViewProps> = ({
               <div className="recall-row is-shadow">
                 <span className="recall-mark" aria-hidden="true" />
                 <p>
-                  Your idea that <q>{lowerFirst(worst.statement)}</q> is dimming{" "}
+                  Your idea that <q>{plainMath(lowerFirst(worst.statement))}</q> is dimming{" "}
                   {worst.blocked_concepts.length > 0
                     ? `${worst.blocked_concepts.length} ideas built on ${worst.root_concept_name}.`
                     : `${worst.root_concept_name}.`}

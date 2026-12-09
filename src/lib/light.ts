@@ -202,3 +202,13 @@ function clampAngleToward(a: number, sector: { start: number; end: number }): nu
 export function ringRadius(depth: number, maxDepth: number): number {
   return INNER + (1 - INNER) * Math.pow(depth / maxDepth, 0.85);
 }
+
+const SUB = "₀₁₂₃₄₅₆₇₈₉";
+
+/**
+ * Misconceptions are stored as plain text, so "x0" and "f(x0)" arrive without
+ * maths. Turn a variable followed by a digit (x0, x_1, θ0) into a subscript.
+ */
+export function plainMath(s: string): string {
+  return s.replace(/\b([xyztnθ])_?(\d)\b/g, (_, v: string, d: string) => v + SUB[Number(d)]);
+}

@@ -999,6 +999,7 @@ input[type="range"]:disabled {
 }
 
 .recall-row q {
+  padding-right: 0.14em; /* the italic closing quote leans into the next word */
   color: var(--text);
   font-family: var(--font-text);
   font-size: 15.5px;
@@ -2445,8 +2446,22 @@ input[type="range"]:disabled {
 }
 
 .mono-label {
+  flex: none;
   color: var(--text-soft);
   font-size: 13px;
+  white-space: nowrap;
+}
+
+/* The submit in an instrument toolbar reads as a button, not stray text. */
+.expr-form .btn-ghost-sm {
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.expr-form .btn-ghost-sm:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
 }
 
 .mono-input {
@@ -2932,6 +2947,16 @@ input[type="range"]:disabled {
   }
 }
 
+/* With the Inspector open the sky narrows, and below ~1540px the dock and the
+   composer's send button reach under the minimap. Step it aside until there's
+   room again. */
+@media (max-width: 1540px) {
+  .map-view.has-inspector .sky-mini {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* headline column */
 .map-head {
   top: 44px;
@@ -3313,12 +3338,12 @@ input[type="range"]:disabled {
 .map-banners {
   position: absolute;
   top: 96px;
-  left: 50%;
+  /* Centre in the sky right of the headline column (lens cards end ~440px in). */
+  left: calc(440px + (100% - 440px) / 2);
   z-index: 5;
   display: grid;
   gap: 8px;
-  width: min(620px, calc(100% - 820px));
-  min-width: 420px;
+  width: min(560px, calc(100% - 488px));
   transform: translateX(-50%);
   transition: left 420ms var(--ease);
 }
@@ -3788,6 +3813,7 @@ input[type="range"]:disabled {
   .map-banners {
     top: auto;
     bottom: 290px;
+    left: 50%;
     min-width: 0;
     width: min(560px, calc(100% - 120px));
   }
