@@ -297,17 +297,51 @@ export const GradientDescent: React.FC<ComponentProps> = ({
         }
       }
 
-      // Contour rings for quadratic
-      if (surface === "quadratic") {
-        ctx.strokeStyle = "rgba(120, 115, 105, 0.28)";
+      // Contour lines for any surface (marching squares), packed closer near
+      // the bottom so the valleys and the local minima read as rings.
+      {
+        const gx = 96;
+        const gy = 72;
+        const vals: number[] = new Array((gx + 1) * (gy + 1));
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let j = 0; j <= gy; j++)
+          for (let i = 0; i <= gx; i++) {
+            const v = loss2D(-range + (i / gx) * 2 * range, range - (j / gy) * 2 * range, surface);
+            vals[j * (gx + 1) + i] = v;
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+          }
+        const at = (i: number, j: number) => vals[j * (gx + 1) + i];
+        const sx = W / gx;
+        const sy = H / gy;
+        ctx.strokeStyle = "rgba(225, 214, 192, 0.26)";
         ctx.lineWidth = 1;
-        for (const level of [0.5, 1.5, 3.0, 5.5, 9.0]) {
-          const rx = (Math.sqrt(level / 0.6) / (2 * range)) * W;
-          const ry = (Math.sqrt(level / 2.2) / (2 * range)) * H;
-          ctx.beginPath();
-          ctx.ellipse(toX(0), toY(0), rx, ry, 0, 0, Math.PI * 2);
-          ctx.stroke();
+        ctx.beginPath();
+        const N = 10;
+        for (let n = 1; n <= N; n++) {
+          const level = lo + (hi - lo) * 0.7 * (n / N) ** 2;
+          for (let j = 0; j < gy; j++)
+            for (let i = 0; i < gx; i++) {
+              const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
+              const pts: [number, number][] = [];
+              const edge = (v1: number, v2: number, x1: number, y1: number, x2: number, y2: number) => {
+                if ((v1 < level) !== (v2 < level)) {
+                  const t = (level - v1) / (v2 - v1);
+                  pts.push([(x1 + (x2 - x1) * t) * sx, (y1 + (y2 - y1) * t) * sy]);
+                }
+              };
+              edge(a, b, i, j, i + 1, j);
+              edge(b, c, i + 1, j, i + 1, j + 1);
+              edge(c, d, i + 1, j + 1, i, j + 1);
+              edge(d, a, i, j + 1, i, j);
+              for (let k = 0; k + 1 < pts.length; k += 2) {
+                ctx.moveTo(pts[k][0], pts[k][1]);
+                ctx.lineTo(pts[k + 1][0], pts[k + 1][1]);
+              }
+            }
         }
+        ctx.stroke();
       }
 
       // Trajectory path
