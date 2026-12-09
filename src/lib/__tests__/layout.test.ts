@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { layoutConcepts, spread } from "../light";
+import type { ConceptNode, GraphEdge } from "../../types/lumen";
+
+describe("spread", () => {
+  it("keeps items where they want to be when there is room", () => {
+    const m = spread(
+      [
+        { id: "a", want: 0 },
+        { id: "b", want: 1 },
+      ],
+      0.5
+    );
+    expect(m.get("a")).toBeCloseTo(0);
+    expect(m.get("b")).toBeCloseTo(1);
+  });
+
+  it("pushes crowded items apart symmetrically around their wish", () => {
+    const m = spread(
+      [
+        { id: "a", want: 0 },
+        { id: "b", want: 0 },
+        { id: "c", want: 0 },
+      ],
+      1
+    );
+    const v = ["a", "b", "c"].map((k) => m.get(k)!).sort((x, y) => x - y);
+    expect(v[0]).toBeCloseTo(-1);
+    expect(v[1]).toBeCloseTo(0);
+    expect(v[2]).toBeCloseTo(1);
+  });
+
+  it("keeps order and the minimum gap", () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: String(i), want: Math.sin(i) * 0.3 }));
+    const m = spread(items, 0.1);
+    const sorted = [...items].sort((a, b) => a.want - b.want).map((i) => m.get(i.id)!);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThanOrEqual(0.1 - 1e-9);
+  });
+
+  it("stays inside bounds, shrinking the gap if it must", () => {
+    const items = Array.from({ length: 5 }, (_, i) => ({ id: String(i), want: 10 }));
+    const m = spread(items, 1, 0, 2);
+    for (const v of m.values()) {
+      expect(v).toBeGreaterThanOrEqual(-1e-9);
+      expect(v).toBeLessThanOrEqual(2 + 1e-9);
+    }
+  });
+});
+
+const node = (id: string, subject: string): ConceptNode => ({
+  id,
+  name: id,
+  subject,
+  description: "",
+  mastery: 0.5,
+  confidence: 0.5,
+  importance: 0.5,
+  last_reviewed: "",
+  next_review: "",
+  due_for_review: false,
+  unresolved_misconception_count: 0,
+});
+const pre = (s: string, t: string): GraphEdge => ({ id: `${s}-${t}`, source: s, target: t, edge_type: "PREREQUISITE_OF" });
+
+describe("layoutConcepts", () => {
+  const concepts = [
+    node("a", "maths"),
+    node("b", "maths"),
+    node("c", "maths"),
+    node("d", "maths"),
+    node("e", "ai"),
+    node("f", "physics"),
+  ];
+  const edges = [pre("a", "c"), pre("b", "d"), pre("c", "e"), pre("a", "f")];
+  const L = layoutConcepts(concepts, edges);
+
+  it("puts each idea one ring out from its deepest prerequisite", () => {
+    expect(L.byId.get("a")!.depth).toBe(0);
+    expect(L.byId.get("c")!.depth).toBe(1);
+    expect(L.byId.get("e")!.depth).toBe(2);
+  });
+
+  it("has rings that grow outward and end at 1", () => {
+    for (let d = 1; d < L.radii.length; d++) expect(L.radii[d]).toBeGreaterThan(L.radii[d - 1]);
+    expect(L.radii[L.radii.length - 1]).toBeCloseTo(1);
+  });
+
+  it("keeps each idea inside its subject's sector", () => {
+    for (const n of L.nodes) {
+      const s = L.sectors.find((x) => x.subject === n.concept.subject)!;
+      expect(n.angle).toBeGreaterThanOrEqual(s.start - 1e-9);
+      expect(n.angle).toBeLessThanOrEqual(s.end + 1e-9);
+    }
+  });
+
+  it("does not cross lines it can avoid: c sits on a's side, d on b's", () => {
+    const ang = (id: string) => L.byId.get(id)!.angle;
+    expect(Math.sign(ang("c") - ang("d"))).toBe(Math.sign(ang("a") - ang("b")));
+  });
+
+  it("survives a prerequisite cycle", () => {
+    expect(() => layoutConcepts([node("x", "maths"), node("y", "maths")], [pre("x", "y"), pre("y", "x")])).not.toThrow();
+  });
+});

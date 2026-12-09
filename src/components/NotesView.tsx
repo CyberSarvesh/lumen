@@ -4,6 +4,7 @@ import type { ConceptNode, MasteryPoint, NotebookPage } from "../types/lumen";
 import { endOfDay, masteryAt } from "../lib/history";
 import { masteryColor } from "../lib/light";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
+import { hideIds } from "../lib/text";
 
 const MINE_KEY = "lumen.myNotes";
 const LIT = 0.6;
@@ -105,16 +106,6 @@ function parseNote(page: NotebookPage): ParsedNote {
   };
 }
 
-/**
- * The tutor sometimes tags a line with an internal id, as in
- * "Derivative (`misc-deriv-value`)". Those mean nothing to a reader: drop the
- * bracketed ones, and a lone `misc-…` code span becomes plain words.
- */
-function hideIds(md: string): string {
-  return md
-    .replace(/\s*\(`[a-z0-9]+(?:[-_][a-z0-9]+)+`\)/g, "")
-    .replace(/`misc-([a-z0-9-]+)`/g, (_, s: string) => s.replace(/-/g, " "));
-}
 
 /** One sentence on how the ideas of a session have moved since. */
 function sinceLine(xs: { then: number; now: number }[]): string {
