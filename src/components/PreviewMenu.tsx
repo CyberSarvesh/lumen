@@ -1,40 +1,51 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronUp } from "lucide-react";
+import { Check, ChevronUp, Eraser } from "lucide-react";
 import { PACKS, type PackId } from "../lib/demoPacks";
 
 interface PreviewMenuProps {
   pack: PackId;
   onPickPack: (id: PackId) => void;
+  /** Empty the map and delete what the preview saved in this browser. */
+  onStartBlank: () => void;
 }
 
 /**
  * The browser preview's own controls, behind the "Preview" pill at the foot of the
- * rail: which demo dataset to run on. Never shown in the desktop app.
+ * rail: which demo dataset to run on, and starting over from an empty map. Never
+ * shown in the desktop app.
  */
-export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack }) => {
+export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onStartBlank }) => {
   const [open, setOpen] = useState(false);
+  // Starting from blank deletes saved work, so it asks first, in place.
+  const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const close = (refocus = true) => {
     setOpen(false);
+    setConfirming(false);
     if (refocus) triggerRef.current?.focus();
   };
 
   useEffect(() => {
     if (!open) return;
-    // Land on the current choice, so arrow keys and Enter work at once.
+    // Land on the current choice (or, when asking, on Cancel) so the keyboard works at once.
     const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>("[aria-checked='true']") ?? panel?.querySelector<HTMLElement>("button"))?.focus();
+    (
+      panel?.querySelector<HTMLElement>("[data-autofocus]") ??
+      panel?.querySelector<HTMLElement>("[aria-checked='true']") ??
+      panel?.querySelector<HTMLElement>("button")
+    )?.focus();
     const onDown = (e: PointerEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) close(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      }
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      // Escape backs out of the question first, then closes the menu.
+      if (confirming) setConfirming(false);
+      else close();
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey, true);
@@ -42,7 +53,7 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack }) =>
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey, true);
     };
-  }, [open]);
+  }, [open, confirming]);
 
   /** Up/down moves between the packs, like any radio group. */
   const onListKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -70,37 +81,78 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack }) =>
 
       {open && (
         <div ref={panelRef} className="preview-pop" role="dialog" aria-label="Preview options">
-          <p className="preview-pop-note">
-            You're in the browser preview. It runs on demo data kept in this browser; the desktop app
-            keeps your real map.
-          </p>
+          {confirming ? (
+            <div className="preview-confirm" role="alertdialog" aria-labelledby="pp-blank-q" aria-describedby="pp-blank-what">
+              <p className="preview-confirm-q" id="pp-blank-q">
+                Start from blank?
+              </p>
+              <div id="pp-blank-what">
+                <p className="preview-pop-note">
+                  This empties the map and the lesson, and deletes everything the preview has saved in this
+                  browser: vault notes and edits in every dataset, suggestions, mastery history, review streak
+                  and other preview settings.
+                </p>
+                <p className="preview-pop-note preview-confirm-warn">This can't be undone.</p>
+                <p className="preview-pop-note">Your theme and the welcome tour are kept.</p>
+              </div>
+              <div className="preview-confirm-actions">
+                <button type="button" className="btn btn-sm" data-autofocus onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-erase"
+                  onClick={() => {
+                    onStartBlank();
+                    close();
+                  }}
+                >
+                  Erase and start blank
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="preview-pop-note">
+                {pack === "blank"
+                  ? "You're on a blank map in the browser preview. Pick a dataset to load it again."
+                  : "You're in the browser preview. It runs on demo data kept in this browser; the desktop app keeps your real map."}
+              </p>
 
-          <p className="preview-pop-label" id="pp-packs">
-            Dataset
-          </p>
-          <div role="menu" aria-labelledby="pp-packs" onKeyDown={onListKey}>
-            {PACKS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={pack === p.id}
-                className={`preview-pack ${pack === p.id ? "is-on" : ""}`}
-                onClick={() => {
-                  if (pack !== p.id) onPickPack(p.id);
-                  close();
-                }}
-              >
-                <span className="preview-pack-tick" aria-hidden="true">
-                  {pack === p.id && <Check size={14} strokeWidth={2} />}
-                </span>
-                <span className="preview-pack-text">
-                  <span className="preview-pack-name">{p.name}</span>
-                  <span className="preview-pack-blurb">{p.blurb}</span>
-                </span>
+              <p className="preview-pop-label" id="pp-packs">
+                Dataset
+              </p>
+              <div role="menu" aria-labelledby="pp-packs" onKeyDown={onListKey}>
+                {PACKS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={pack === p.id}
+                    className={`preview-pack ${pack === p.id ? "is-on" : ""}`}
+                    onClick={() => {
+                      if (pack !== p.id) onPickPack(p.id);
+                      close();
+                    }}
+                  >
+                    <span className="preview-pack-tick" aria-hidden="true">
+                      {pack === p.id && <Check size={14} strokeWidth={2} />}
+                    </span>
+                    <span className="preview-pack-text">
+                      <span className="preview-pack-name">{p.name}</span>
+                      <span className="preview-pack-blurb">{p.blurb}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="preview-pop-sep" role="separator" />
+              <button type="button" className="preview-action" onClick={() => setConfirming(true)}>
+                <Eraser size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span>Start from blank…</span>
               </button>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       )}
     </div>

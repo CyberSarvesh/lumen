@@ -244,6 +244,17 @@ export const App: React.FC = () => {
     [startPreview]
   );
 
+  /**
+   * Browser preview: an empty map, and nothing the preview saved in this browser
+   * (every `lumen.` key) except the theme and the welcome-tour flag. The menu asks first.
+   */
+  const startBlank = useCallback(() => {
+    const keep = new Set([THEME_KEY, TOURED_KEY]);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("lumen.") && !keep.has(k)) localStorage.removeItem(k);
+    setNotesTab("vault");
+    switchPack("blank");
+  }, [switchPack]);
+
   // Startup: read the learner's graph (from Relate, or the demo snapshot in a browser).
   useEffect(() => {
     (async () => {
@@ -597,7 +608,7 @@ export const App: React.FC = () => {
         }}
         onOpenPalette={() => setShowPalette(true)}
         preview={!desktop}
-        previewMenu={!desktop && <PreviewMenu pack={pack} onPickPack={switchPack} />}
+        previewMenu={!desktop && <PreviewMenu pack={pack} onPickPack={switchPack} onStartBlank={startBlank} />}
         onOpenSettings={() => setShowSettings(true)}
         onReset={
           desktop
@@ -643,6 +654,11 @@ export const App: React.FC = () => {
               <p>{loadError ? `Couldn't read your map: ${loadError}` : "Reading your map…"}</p>
             </div>
           ))}
+        {view === "map" && !desktop && graph?.concepts.length === 0 && (
+          <p className="preview-blank-note">
+            A blank map: nothing here yet. Pick a dataset from Preview, at the foot of the rail, to load one.
+          </p>
+        )}
 
         {view === "lesson" && (
           <LessonView

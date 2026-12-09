@@ -777,6 +777,72 @@ input[type="range"]:disabled {
   line-height: 1.4;
 }
 
+.preview-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.preview-action svg {
+  color: var(--text-faint);
+}
+
+.preview-action:hover,
+.preview-action:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.preview-action:hover svg {
+  color: var(--accent);
+}
+
+.preview-confirm {
+  padding: 0 2px 2px;
+}
+
+.preview-confirm-q {
+  margin: 0 8px 8px;
+  font-size: 14.5px;
+  font-weight: 620;
+}
+
+.preview-confirm .preview-pop-note {
+  margin-bottom: 8px;
+}
+
+.preview-confirm-warn {
+  color: var(--text) !important;
+  font-weight: 600;
+}
+
+.preview-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 12px 6px 4px;
+}
+
+/* The one control in the preview that deletes saved work. */
+.btn-erase {
+  border-color: color-mix(in srgb, var(--shadow) 55%, transparent);
+  background: var(--shadow-soft);
+  color: var(--text);
+}
+
+.btn-erase:hover:not(:disabled) {
+  border-color: var(--shadow);
+  background: color-mix(in srgb, var(--shadow) 24%, transparent);
+}
+
 .stage {
   position: relative;
   min-width: 0;
@@ -792,6 +858,23 @@ input[type="range"]:disabled {
   font-family: var(--font-text);
   font-size: var(--fs-prose);
   font-style: italic;
+}
+
+/* Browser preview, after "Start from blank": say why the sky is empty. */
+.preview-blank-note {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  max-width: 34ch;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: var(--text-soft);
+  font-family: var(--font-text);
+  font-size: var(--fs-prose);
+  font-style: italic;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------- view transitions */
