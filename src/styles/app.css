@@ -6773,3 +6773,62 @@ mark.find {
   color: var(--text-faint);
   font-size: 11px;
 }
+
+/* ================================================== lesson: keep what you learned */
+
+.keep-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  margin: 22px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface);
+  animation: fade-up 360ms var(--ease) both;
+}
+
+.keep-card > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.keep-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.keep-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.keep-sub {
+  margin: 3px 0 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.keep-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.keep-card.is-saved {
+  border-color: color-mix(in srgb, var(--k3500) 40%, var(--line));
+  background: var(--surface);
+}
+
+.keep-card.is-saved > svg {
+  color: var(--k3500);
+}
+
+.keep-card.is-saved p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 14px;
+}

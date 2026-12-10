@@ -9,7 +9,10 @@ import type {
   LearningPathResponse,
   ToolChip,
   TutorTurn,
+  VaultNote,
 } from "../types/lumen";
+import { keepOffer, keepRequest } from "../lib/keep";
+import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { CheckCard, type CheckAnswer } from "./CheckCard";
@@ -52,6 +55,11 @@ interface LessonViewProps {
   onOpenInstrument: (componentId: string) => void;
   onSend: (text: string) => void;
   onSubmitCheck: (card: CheckCardData, answer: CheckAnswer) => Promise<AssessorOutcome | null>;
+  /** The vault, so a finished lesson can offer to keep what was learned. */
+  vault: VaultNote[];
+  /** The tutor can write vault notes (the desktop app, with a model). */
+  canKeep: boolean;
+  onOpenNote: (path: string) => void;
 }
 
 export const LessonView: React.FC<LessonViewProps> = (props) => {
@@ -145,6 +153,9 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               {...props}
             />
           ))}
+          {!isStreaming && (
+            <KeepCard turns={turns} focus={focus} vault={props.vault} canKeep={props.canKeep} onSend={onSend} onOpenNote={props.onOpenNote} />
+          )}
           <div ref={endRef} />
         </article>
       </div>
@@ -445,3 +456,65 @@ const pct = (m: number) => `${Math.round(m * 100)}%`;
 const nameOf = (concepts: ConceptNode[], id: string) => concepts.find((c) => c.id === id)?.name ?? id;
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/**
+ * Keep what you learned. Once a lesson reaches an end (a session summary, or a
+ * check on its idea answered right), offer to save it to the vault: a new note,
+ * or a suggested update to the idea's note. Lumen writes it through the vault
+ * tools, so a change to an existing note waits for the learner's review.
+ */
+const KeepCard: React.FC<{
+  turns: TutorTurn[];
+  focus: ConceptNode | null;
+  vault: VaultNote[];
+  canKeep: boolean;
+  onSend: (t: string) => void;
+  onOpenNote: (path: string) => void;
+}> = ({ turns, focus, vault, canKeep, onSend, onOpenNote }) => {
+  const offer = useMemo(() => keepOffer(turns, focus, vault), [turns, focus, vault]);
+  // "Not now" holds until the lesson moves on (more turns) or changes idea.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const key = `${focus?.id}:${turns.length}`;
+  if (!offer || dismissed === key) return null;
+
+  if (offer.kind === "saved") {
+    return (
+      <div className="keep-card is-saved" role="status">
+        <CheckIcon size={15} />
+        <p>
+          {offer.pending ? (
+            <>An update to <b>{offer.title}</b> is waiting for your review in the vault.</>
+          ) : (
+            <>What you learned about {offer.concept.name} is in your vault as <b>{offer.title}</b>.</>
+          )}
+        </p>
+        <button type="button" className="btn btn-sm" onClick={() => onOpenNote(offer.path)}>
+          <FileText size={14} /> {offer.pending ? "Review it" : "Open it"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="keep-card" role="region" aria-label="Keep what you learned">
+      <BookmarkPlus size={16} />
+      <div className="keep-text">
+        <p className="keep-title">Keep what you learned about {offer.concept.name}</p>
+        <p className="keep-sub">
+          {offer.kind === "create"
+            ? "Lumen writes it up as a note in your vault, in plain words, with a worked example from this lesson."
+            : `Lumen suggests an update to your note ${offer.note.title}; you review the change first.`}
+          {!canKeep && " Lumen writes notes in the desktop app."}
+        </p>
+      </div>
+      <div className="keep-actions">
+        <button type="button" className="btn btn-sm btn-primary" disabled={!canKeep} onClick={() => onSend(keepRequest(offer))}>
+          {offer.kind === "create" ? "Write a note" : "Suggest an update"}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => setDismissed(key)}>
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+};

@@ -581,6 +581,17 @@ export const App: React.FC = () => {
     [setView]
   );
 
+  // Open a vault note from elsewhere (the lesson's Keep card). The vault mounts
+  // fresh when its view opens and reads the open note from storage.
+  const openNote = useCallback(
+    (path: string) => {
+      localStorage.setItem("lumen.vaultOpen", path);
+      setNotesTab("vault");
+      setView("notes");
+    },
+    [setView]
+  );
+
   // Explain it back: graded on the backend against the note's key points. The
   // preview grades with the same rubric (lib/explain.ts) and lights its local map.
   const explainNote = useCallback(
@@ -826,6 +837,9 @@ export const App: React.FC = () => {
             onOpenInstrument={anchorInstrument}
             onSend={send}
             onSubmitCheck={submitCheck}
+            vault={vault}
+            canKeep={desktop && canTeach}
+            onOpenNote={openNote}
           />
         )}
 
