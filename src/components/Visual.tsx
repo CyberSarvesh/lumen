@@ -8,6 +8,7 @@ import type { Params } from "../lib/expr";
 import { SimulationVisual } from "./Simulation";
 import { CurvesVisual } from "./Curves";
 import { GeometryVisual } from "./Geometry";
+import { ParticlesVisual } from "./ParticlesVisual";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
 
@@ -39,6 +40,8 @@ export const Visual: React.FC<{ source: string }> = ({ source }) => {
         <CurvesVisual spec={s} />
       ) : s.type === "geometry" ? (
         <GeometryVisual spec={s} />
+      ) : s.type === "particles" ? (
+        <ParticlesVisual spec={s} />
       ) : s.type === "simulation" ? (
         <SimulationVisual spec={s} />
       ) : (

@@ -8,6 +8,7 @@
 
 import { parseExprWith, type Params } from "./expr";
 import { normalizeSim, type SimSpec } from "./sim";
+import { normalizeParticles, type ParticleSpec } from "./particles";
 import { normalizeGeometry, normalizeParametric, type GeometrySpec, type ParametricSpec } from "./shapes";
 
 export interface Slider {
@@ -63,7 +64,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -124,6 +125,9 @@ export function normalize(input: string | unknown): Normalized {
       case "geometry":
       case "geometric":
         return { ok: true, spec: normalizeGeometry(raw, title) };
+      case "particles":
+      case "gas":
+        return { ok: true, spec: normalizeParticles(raw, title) };
       case "simulation":
       case "sim":
       case "simulate":

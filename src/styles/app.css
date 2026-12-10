@@ -7222,3 +7222,6 @@ mark.find {
 .lumen-visual .lv-geo-point.is-draggable { fill: var(--accent); cursor: grab; touch-action: none; }
 .lumen-visual .lv-geo-point.is-draggable:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .lumen-visual .lv-geo-name { fill: var(--text); font-weight: 600; font-size: 13px; }
+
+/* Canvas worlds (particles, grids) */
+.lumen-visual .lv-world-canvas { display: block; width: 100%; border-radius: 8px; background: color-mix(in srgb, var(--canvas-bg) 70%, var(--surface)); border: 1px solid var(--line); touch-action: none; image-rendering: auto; }
