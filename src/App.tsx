@@ -919,7 +919,7 @@ export const App: React.FC = () => {
         </Suspense>
       </main>
 
-      {showTour && view === "map" && graph && !showReview && <WelcomeTour onDone={() => setShowTour(false)} />}
+      {showTour && view === "map" && graph && !showReview && !showSettings && <WelcomeTour onDone={() => setShowTour(false)} />}
 
       {showReview && graph && (
         <Suspense fallback={null}>
