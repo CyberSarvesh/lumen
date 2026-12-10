@@ -50,7 +50,7 @@ describe("notes grow the map", () => {
     expect(out.concepts.find((x) => x.id === "derivative")!.mastery).toBe(0.6);
     expect(() => addLearnerConcept(g, "DERIVATIVE", "maths", [])).toThrow(/already on your map/);
     expect(() => addLearnerConcept(g, "Nesterov", "ai", ["nope"])).toThrow();
-    expect(() => addLearnerConcept(g, "Nesterov", "chemistry", [])).toThrow();
+    expect(() => addLearnerConcept(g, "Nesterov", "music", [])).toThrow();
   });
 
   it("takes back only your own ideas, and only those nothing rests on", () => {

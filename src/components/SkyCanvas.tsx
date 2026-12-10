@@ -18,6 +18,7 @@ import {
   type Palette,
 } from "../lib/light";
 import { LIT, RELATION_WORDS, walk, type Analysis, type Simulation } from "../lib/graphMath";
+import { SUBJECT_IDS, subjectLabel } from "../lib/subjects";
 
 export interface Shadow {
   rootId: string;
@@ -84,8 +85,7 @@ const FLASH_MS = 1400;
 const WAVE_MS = 380; // per prerequisite step, for the what-if ripple
 const UI_FONT = '"Instrument Sans Variable", system-ui, sans-serif';
 const SERIF = '"Newsreader Variable", Georgia, serif';
-const SUBJECT_ORDER = ["maths", "physics", "ai"];
-const SUBJECT_LABEL: Record<string, string> = { maths: "Mathematics", physics: "Physics", ai: "AI & ML" };
+const SUBJECT_ORDER = SUBJECT_IDS;
 
 const smooth = (t: number) => {
   const c = Math.min(1, Math.max(0, t));
@@ -130,7 +130,9 @@ function ladderTargets(concepts: ConceptNode[], radial: Layout, prereqs: Map<str
   // Foundations grouped by subject; then each column sits level with what it
   // rests on, and a few sweeps both ways pull foundations level with what
   // they open. Ideas sit where their lines lead instead of stacked from the middle.
-  place(0, (c) => (SUBJECT_ORDER.indexOf(c.subject) - 1) * 0.9);
+  // Foundations in subject bands, centred on the subjects actually present.
+  const present = SUBJECT_ORDER.filter((s) => cols[0].some((c) => c.subject === s));
+  place(0, (c) => (Math.max(0, present.indexOf(c.subject)) - (present.length - 1) / 2) * 0.9);
   for (let d = 1; d <= maxDepth; d++) place(d, (c) => mean(prereqs.get(c.id) ?? []) ?? 0);
   for (let pass = 0; pass < 4; pass++) {
     for (let d = maxDepth - 1; d >= 0; d--)
@@ -889,9 +891,9 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ctx.fillStyle = rgba(pl.textSoft, (night ? 0.6 : 0.95) * W.constellation);
           const lx = cx + dx * (reach + 44),
             ly = cy + dy * (reach + 38);
-          ctx.fillText(SUBJECT_LABEL[s] ?? s, lx, ly);
+          ctx.fillText(subjectLabel(s), lx, ly);
           if (W.constellation > 0.5) {
-            const tw = ctx.measureText(SUBJECT_LABEL[s] ?? s).width;
+            const tw = ctx.measureText(subjectLabel(s)).width;
             guideBoxes.push({ x0: lx - tw / 2 - 4, y0: ly - 11, x1: lx + tw / 2 + 4, y1: ly + 11 });
           }
         }

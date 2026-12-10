@@ -1,7 +1,7 @@
 export interface ConceptNode {
   id: string;
   name: string;
-  subject: "maths" | "physics" | "ai" | string;
+  subject: "maths" | "physics" | "chemistry" | "ai" | string;
   description: string;
   mastery: number;
   confidence: number;

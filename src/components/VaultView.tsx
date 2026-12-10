@@ -12,6 +12,7 @@ import { fadingFirst, lineDiff, splitFrontMatter, withBody, withField } from "..
 import { SUBJECTS, unmappedLinks } from "../lib/growMap";
 import { localGraph, tiesFromGraph, type TieEntry } from "../lib/noteGraph";
 import { api, isTauriRuntime } from "../lib/tauri";
+import { subjectShort } from "../lib/subjects";
 
 const OPEN_KEY = "lumen.vaultOpen";
 
@@ -1152,7 +1153,6 @@ const ExplainPanel: React.FC<{
 
 /* ------------------------------------------------------------ notes grow the map */
 
-const SUBJECT_WORD: Record<string, string> = { maths: "Maths", physics: "Physics", ai: "AI" };
 
 /**
  * Notes grow the map. A [[link]] to an idea that isn't on the map yet can be
@@ -1311,7 +1311,7 @@ const GrowForm: React.FC<{
             className={`grow-chip ${subject === s ? "is-on" : ""}`}
             onClick={() => setSubject(s)}
           >
-            {SUBJECT_WORD[s]}
+            {subjectShort(s)}
           </button>
         ))}
       </div>

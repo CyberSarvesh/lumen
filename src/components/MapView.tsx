@@ -26,6 +26,7 @@ import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } fro
 import { Inspector } from "./Inspector";
 import { MathText } from "../lib/mathText";
 import { Composer } from "./Composer";
+import { SUBJECTS as ALL_SUBJECTS } from "../lib/subjects";
 
 interface MapViewProps {
   graph: FullGraphResponse;
@@ -46,12 +47,10 @@ interface MapViewProps {
   onRemoveIdea?: (id: string) => Promise<void>;
 }
 
-const SUBJECTS = [
+const SUBJECTS: { id: string | null; label: string }[] = [
   { id: null, label: "Everything" },
-  { id: "maths", label: "Mathematics" },
-  { id: "physics", label: "Physics" },
-  { id: "ai", label: "AI & ML" },
-] as const;
+  ...ALL_SUBJECTS.map((s) => ({ id: s.id, label: s.label })),
+];
 
 const LAYOUTS: { id: MapLayout; label: string; Icon: typeof Sun; hint: string }[] = [
   { id: "radiant", label: "Radiant", Icon: Sun, hint: "Foundations at the centre, one ring per step" },

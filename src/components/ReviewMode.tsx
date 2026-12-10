@@ -6,6 +6,7 @@ import { FileText, Flame, MessageCircleQuestion, X } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import type { ConceptNode } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
+import { subjectLabel } from "../lib/subjects";
 
 export type ReviewRating = "Forgot" | "Shaky" | "Got it";
 const RATINGS: { r: ReviewRating; key: string; hint: string }[] = [
@@ -35,7 +36,6 @@ interface ReviewModeProps {
   onOpenNote?: (path: string) => void;
 }
 
-const SUBJECT: Record<string, string> = { maths: "Mathematics", physics: "Physics", ai: "AI & ML" };
 
 const STREAK_KEY = "lumen.reviewStreak";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -174,7 +174,7 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({
             style={{ ["--c" as string]: masteryColor(card.mastery) }}
           >
             <p className="review-meta">
-              <span className="review-dot" /> {SUBJECT[card.subject] ?? card.subject} · {Math.round(card.mastery * 100)}%, {masteryWord(card.mastery)}
+              <span className="review-dot" /> {subjectLabel(card.subject)} · {Math.round(card.mastery * 100)}%, {masteryWord(card.mastery)}
             </p>
             <h2 className="review-name">{card.name}</h2>
             {!revealed ? (

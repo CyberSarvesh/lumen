@@ -2668,6 +2668,13 @@ input[type="range"]:disabled {
   background: color-mix(in srgb, var(--canvas-height) 13%, transparent);
 }
 
+/* Chemistry: between physics' teal and the warm light (violet means a misconception). */
+.subject-chemistry {
+  --c: color-mix(in srgb, var(--canvas-height) 55%, var(--k3500));
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+
 .subject-ai {
   color: var(--k2500);
   background: color-mix(in srgb, var(--k2500) 13%, transparent);

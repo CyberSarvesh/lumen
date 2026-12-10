@@ -2,8 +2,9 @@
 // (graph/tools.rs). Same rules: never overwrite, unique ids, real prerequisites.
 import type { ConceptNode, FullGraphResponse, GraphEdge } from "../types/lumen";
 import { packKey } from "./demoPacks";
+import { SUBJECT_IDS } from "./subjects";
 
-export const SUBJECTS = ["maths", "physics", "ai"] as const;
+export const SUBJECTS = SUBJECT_IDS;
 
 export function conceptId(name: string, taken: Set<string>): string {
   const base =

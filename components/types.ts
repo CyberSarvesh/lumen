@@ -8,7 +8,7 @@ export interface ComponentActionSpec {
 export interface ComponentManifest {
   id: string;
   title: string;
-  subject: "maths" | "physics" | "ai";
+  subject: "maths" | "physics" | "chemistry" | "ai";
   description: string;
   concepts: string[];
   state: Record<string, unknown>;

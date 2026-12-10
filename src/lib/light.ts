@@ -2,6 +2,7 @@
 // layout where foundations sit at the light source and each prerequisite step
 // moves a concept one ring outward.
 import type { ConceptNode, GraphEdge } from "../types/lumen";
+import { RING_ORDER, subjectLabel } from "./subjects";
 
 // ---------------------------------------------------------------------------
 // Colour temperature
@@ -103,14 +104,7 @@ export interface Layout {
   radii: number[];
 }
 
-const SUBJECTS: { subject: string; label: string; center: number }[] = [
-  // Canvas angles: 0 = right, -π/2 = up. Maths sits on top, between the two
-  // subjects that borrow from it most.
-  { subject: "maths", label: "Mathematics", center: -Math.PI / 2 },
-  { subject: "ai", label: "AI & ML", center: Math.PI / 6 },
-  { subject: "physics", label: "Physics", center: (5 * Math.PI) / 6 },
-];
-const SECTOR_SPAN = (2 * Math.PI) / 3 - 0.22; // leave a dark gap between subjects
+const SECTOR_GAP = 0.22; // a dark gap between subjects
 const INNER = 0.22; // radius of the foundations ring
 const MIN_ARC = 0.13; // the least room between two ideas on a ring (outer ring = 1)
 const MIN_STEP = 0.075; // the least room between two rings
@@ -177,12 +171,21 @@ export function layoutConcepts(concepts: ConceptNode[], edges: GraphEdge[]): Lay
   concepts.forEach((c) => depthOf(c.id));
   const maxDepth = Math.max(1, ...depth.values());
 
-  const sectors = SUBJECTS.map((s) => ({
-    subject: s.subject,
-    label: s.label,
-    start: s.center - SECTOR_SPAN / 2,
-    end: s.center + SECTOR_SPAN / 2,
-  }));
+  // One sector per subject on the map, round the dial in RING_ORDER from the
+  // top (canvas angles: 0 = right, -π/2 = up), so a pack with fewer subjects
+  // leaves no empty wedge. Subjects not in RING_ORDER come after, by name.
+  const onMap = [...new Set(concepts.map((c) => c.subject))];
+  const ring = [
+    ...RING_ORDER.filter((s) => onMap.includes(s)),
+    ...onMap.filter((s) => !RING_ORDER.includes(s)).sort(),
+  ];
+  if (ring.length === 0) ring.push("maths");
+  const step = (2 * Math.PI) / ring.length;
+  const SECTOR_SPAN = ring.length === 1 ? 2 * Math.PI - SECTOR_GAP : step - SECTOR_GAP;
+  const sectors = ring.map((s, i) => {
+    const center = -Math.PI / 2 + i * step;
+    return { subject: s, label: subjectLabel(s), start: center - SECTOR_SPAN / 2, end: center + SECTOR_SPAN / 2 };
+  });
   const sectorOf = (subject: string) => sectors.find((s) => s.subject === subject) ?? sectors[0];
   const usable = SECTOR_SPAN * 0.9;
 

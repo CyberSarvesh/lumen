@@ -3,6 +3,7 @@ import { FileText, Search } from "lucide-react";
 import type { ConceptNode, VaultNote } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
 import { rankPalette } from "../lib/palette";
+import { subjectLabel } from "../lib/subjects";
 
 export interface PaletteAction {
   id: string;
@@ -21,7 +22,6 @@ interface CommandPaletteProps {
   onClose: () => void;
 }
 
-const SUBJECT: Record<string, string> = { maths: "Mathematics", physics: "Physics", ai: "AI & ML" };
 
 /** Ctrl+K: find any idea on your map or note in your vault, or jump somewhere, without reaching for the mouse. */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -121,7 +121,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   />
                   <span className="palette-name">{r.c.name}</span>
                   <span className="palette-meta">
-                    {SUBJECT[r.c.subject] ?? r.c.subject}, {masteryWord(r.c.mastery)}
+                    {subjectLabel(r.c.subject)}, {masteryWord(r.c.mastery)}
                   </span>
                 </>
               ) : (

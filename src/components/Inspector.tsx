@@ -5,6 +5,7 @@ import { api, isTauriRuntime } from "../lib/tauri";
 import { masteryColor, masteryWord } from "../lib/light";
 import { MathText } from "../lib/mathText";
 import { LIT, simulate, walk, weakestLink, type Analysis } from "../lib/graphMath";
+import { subjectLabel } from "../lib/subjects";
 
 interface InspectorProps {
   conceptId: string;
@@ -316,9 +317,7 @@ const Gauge: React.FC<{ value: number }> = ({ value }) => {
   );
 };
 
-function subjectName(s: string) {
-  return s === "maths" ? "Mathematics" : s === "physics" ? "Physics" : s === "ai" ? "AI & ML" : s;
-}
+const subjectName = subjectLabel;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function fmtDate(iso: string) {
   const d = new Date(iso);

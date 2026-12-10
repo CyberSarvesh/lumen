@@ -173,3 +173,28 @@ describe("ringAt", () => {
     expect(inArc(0, Math.PI - 0.5, -Math.PI + 0.5)).toBe(false);
   });
 });
+
+describe("subject sectors", () => {
+  const idea = (id: string, subject: string): ConceptNode =>
+    ({ id, name: id, subject, mastery: 0.5, confidence: 0.5, importance: 0.5, last_reviewed: "", next_review: "", unresolved_misconception_count: 0 }) as ConceptNode;
+  const centre = (s: { start: number; end: number }) => (s.start + s.end) / 2;
+
+  it("keeps the three-subject dial as it was: maths up, AI lower right, physics lower left", () => {
+    const l = layoutConcepts([idea("a", "maths"), idea("b", "physics"), idea("c", "ai")], []);
+    expect(l.sectors.map((s) => s.subject)).toEqual(["maths", "ai", "physics"]);
+    expect(centre(l.sectors[0])).toBeCloseTo(-Math.PI / 2);
+    expect(centre(l.sectors[1])).toBeCloseTo(Math.PI / 6);
+    expect(centre(l.sectors[2])).toBeCloseTo((5 * Math.PI) / 6);
+  });
+
+  it("gives chemistry its own quarter, below, between AI and physics", () => {
+    const l = layoutConcepts([idea("a", "maths"), idea("b", "physics"), idea("c", "ai"), idea("d", "chemistry")], []);
+    expect(l.sectors.map((s) => s.subject)).toEqual(["maths", "ai", "chemistry", "physics"]);
+    expect(centre(l.sectors[2])).toBeCloseTo(Math.PI / 2);
+    // Every idea lands inside its own subject's sector.
+    for (const n of l.nodes) {
+      const sec = l.sectors.find((s) => s.subject === n.concept.subject)!;
+      expect(inArc(n.angle, sec.start, sec.end)).toBe(true);
+    }
+  });
+});
