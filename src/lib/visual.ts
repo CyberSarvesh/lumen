@@ -8,6 +8,7 @@
 
 import { parseExprWith, type Params } from "./expr";
 import { normalizeSim, type SimSpec } from "./sim";
+import { normalizeGrid, type GridSpec } from "./grid";
 import { normalizeParticles, type ParticleSpec } from "./particles";
 import { normalizeGeometry, normalizeParametric, type GeometrySpec, type ParametricSpec } from "./shapes";
 
@@ -64,7 +65,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -125,6 +126,10 @@ export function normalize(input: string | unknown): Normalized {
       case "geometry":
       case "geometric":
         return { ok: true, spec: normalizeGeometry(raw, title) };
+      case "grid":
+      case "cells":
+      case "automaton":
+        return { ok: true, spec: normalizeGrid(raw, title) };
       case "particles":
       case "gas":
         return { ok: true, spec: normalizeParticles(raw, title) };
