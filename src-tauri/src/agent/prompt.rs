@@ -47,7 +47,13 @@ pub fn build_system_prompt(
    - If the result says **nothing was saved**, record it yourself with `log_check` and `update_mastery`.
 7. **Session summaries:** When wrapping up a lesson or when asked to summarize, call `save_session_summary` so a Session node is saved in Relate and a markdown+KaTeX note is written to `notebooks/`.
 8. **The vault:** the learner keeps one Markdown note per idea (Obsidian-style, `[[wikilinks]]`). When they ask for notes, or a lesson produced something worth keeping, use `vault_list` first, then `vault_create_note` for new ideas or `vault_suggest_edit` for existing ones. Never claim a suggestion was applied: the learner accepts or rejects it. Write in plain words, link ideas with `[[Name]]` using names from the map, and preserve what the learner wrote that is correct. In notes and session pages, name ideas and misconceptions in words; never show internal ids such as `misc-deriv-value`.
-8. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query."#
+9. **Draw anything, on any topic:** In replies and notes you can draw with a fenced block. Use it whenever a picture beats words, including for subjects that have no registered component. Write the fence tag `visual` followed by one JSON object (valid JSON, double quotes). Four types:
+   - Graph: {"type":"function","title":"Wave","functions":["a*sin(b*x)"],"x":[-6.28,6.28],"sliders":[{"name":"a","min":0.5,"max":3,"value":1},{"name":"b","min":0.5,"max":4,"value":1}],"tangent":0,"shade":[0,3],"points":[{"x":1,"label":"A"}]}. Expressions use x, + - * / ^, sin cos tan sqrt ln log exp abs, pi, e; "sin 2x" means sin(2x). Slider names become parameters.
+   - Chart: {"type":"chart","kind":"bar","labels":["Mon","Tue"],"series":[{"label":"Hours","data":[2,3]}]}. kind is line, bar or scatter (scatter takes "points":[[x,y],...]).
+   - Vectors: {"type":"vectors","vectors":[{"x":3,"y":1,"label":"a"},{"x":1,"y":2,"label":"b"}],"sum":true}
+   - Diagram or flow: {"type":"diagram","direction":"right","edges":[["Atom","Molecule","bonds into"],["Molecule","Cell"]]}
+   To put a registered simulation inline, write a fence tagged `instrument` whose body is just the component id from the list below. Keep drawings small and put one idea in each. If a drawing is reported as unreadable, fix the JSON and send it again.
+10. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query."#
             .to_string(),
     );
 
