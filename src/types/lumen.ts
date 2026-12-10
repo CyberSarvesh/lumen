@@ -117,6 +117,14 @@ export interface VaultNote {
   updated_at: string;
 }
 
+/** How a note ties to the rest of the vault, from Relate (graph/notes.rs). */
+export interface NoteTies {
+  /** Notes it links to (and the notes about ideas it mentions); path null = no note yet. */
+  out: { title: string; path: string | null }[];
+  /** Notes that link to it, or mention the idea it is about. */
+  back: { title: string; path: string | null }[];
+}
+
 /** A rewrite the tutor proposed; nothing changes until the learner accepts. */
 export interface VaultSuggestion {
   id: string;

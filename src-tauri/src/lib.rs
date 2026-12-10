@@ -311,6 +311,14 @@ fn create_vault_note(
     Ok(note)
 }
 
+/// How a note ties to the rest of the vault, answered by Relate from the
+/// notes' mirror (refreshed first, a no-op when nothing changed).
+#[tauri::command]
+fn vault_note_ties(state: State<AppState>, path: String) -> Result<graph::notes::NoteTies, String> {
+    state.store.mirror_vault(&vault::vault_dir());
+    state.store.note_ties(&path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn list_vault_suggestions() -> Result<Vec<VaultSuggestion>, String> {
     vault::list_suggestions(&vault::vault_dir()).map_err(|e| e.to_string())
@@ -426,6 +434,7 @@ pub fn run() {
             save_vault_note,
             create_vault_note,
             list_vault_suggestions,
+            vault_note_ties,
             resolve_vault_suggestion,
             explain_vault_note,
             add_concept_from_note,

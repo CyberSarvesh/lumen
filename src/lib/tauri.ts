@@ -9,6 +9,7 @@ import type {
   LearningPathResponse,
   MasteryPoint,
   NotebookPage,
+  NoteTies,
   VaultNote,
   VaultSuggestion,
   ExplainOutcome,
@@ -114,6 +115,9 @@ export const api = {
 
   addConceptFromNote: (name: string, subject: string, restsOn: string[], description?: string) =>
     invoke<FullGraphResponse>("add_concept_from_note", { name, subject, description: description ?? null, restsOn }),
+
+  /** Desktop only: a note's ties, from the vault's mirror in Relate. */
+  noteTies: (path: string) => invoke<NoteTies>("vault_note_ties", { path }),
 
   listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 
