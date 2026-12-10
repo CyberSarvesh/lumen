@@ -21,6 +21,7 @@ import type {
 import { Rail, type View } from "./components/Rail";
 import { MapView } from "./components/MapView";
 import { ApiKeyModal } from "./components/ApiKeyModal";
+import { normalizeCheckCard } from "./lib/checkCard";
 import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
@@ -383,7 +384,13 @@ export const App: React.FC = () => {
         }
       })
     );
-    subs.push(onTauriEvent<CheckCardData>("agent:check_question", (card) => patchLast((t) => ({ ...t, checkCard: card }))));
+    subs.push(
+      onTauriEvent<CheckCardData>("agent:check_question", (raw) => {
+        const card = normalizeCheckCard(raw);
+        if (card) patchLast((t) => ({ ...t, checkCard: card }));
+        else console.warn("[Lumen] The tutor sent a quiz card with no question; skipped it.", raw);
+      })
+    );
     subs.push(
       onTauriEvent<LearningPathResponse>("graph:learning_path", (p) => {
         setPath(p);
