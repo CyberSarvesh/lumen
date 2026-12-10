@@ -27,6 +27,8 @@ interface VaultViewProps {
   onExplain: (note: VaultNote, text: string) => Promise<ExplainOutcome>;
   /** Notes grow the map: add a linked idea; resolves to its new id. */
   onAddIdea: (name: string, subject: string, restsOn: string[]) => Promise<string>;
+  /** Take an idea you added back off the map. */
+  onRemoveIdea: (id: string) => Promise<void>;
   canAsk: boolean;
   busy: boolean;
   /** Open a note or start one, from the palette, a lesson or Ctrl+N. */
@@ -402,6 +404,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               canAsk={p.canAsk}
               onAsk={p.onAsk}
               onAdd={p.onAddIdea}
+              onRemove={p.onRemoveIdea}
               onOpenConcept={p.onOpenConcept}
             />
           )}
@@ -1105,15 +1108,20 @@ const GrowMap: React.FC<{
   canAsk: boolean;
   onAsk: (t: string) => void;
   onAdd: (name: string, subject: string, restsOn: string[]) => Promise<string>;
+  onRemove: (id: string) => Promise<void>;
   onOpenConcept: (id: string) => void;
-}> = ({ note, concept, concepts, conceptByName, canAsk, onAsk, onAdd, onOpenConcept }) => {
+}> = ({ note, concept, concepts, conceptByName, canAsk, onAsk, onAdd, onRemove, onOpenConcept }) => {
   const missing = useMemo(() => unmappedLinks(note.links, concepts), [note.links, concepts]);
   const [open, setOpen] = useState<string | null>(null);
   const [added, setAdded] = useState<{ name: string; id: string }[]>([]);
+  const [undoErr, setUndoErr] = useState<string | null>(null);
   useEffect(() => {
     setOpen(null);
     setAdded([]);
+    setUndoErr(null);
   }, [note.path]);
+  // An idea taken off the map elsewhere drops out of the list here too.
+  const shown = added.filter((a) => concepts.some((c) => c.id === a.id));
 
   // What a new idea could rest on: this note's idea and the mapped ideas it links.
   const candidates = useMemo(() => {
@@ -1126,21 +1134,42 @@ const GrowMap: React.FC<{
     return out;
   }, [concept, note.links, conceptByName]);
 
-  if (!missing.length && !added.length) return null;
+  if (!missing.length && !shown.length) return null;
   return (
     <section className="grow">
       <h2 className="rail-title">
         Not on your map yet {missing.length > 0 && <span className="vault-count">{missing.length}</span>}
       </h2>
       <ul className="grow-list">
-        {added.map((a) => (
+        {shown.map((a) => (
           <li key={a.id} className="grow-added">
             <Check size={12} /> <b>{a.name}</b> is on your map.{" "}
             <button type="button" className="link-btn" onClick={() => onOpenConcept(a.id)}>
               See it
             </button>
+            {" · "}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={async () => {
+                setUndoErr(null);
+                try {
+                  await onRemove(a.id);
+                  setAdded((xs) => xs.filter((x) => x.id !== a.id));
+                } catch (e) {
+                  setUndoErr(String(e instanceof Error ? e.message : e));
+                }
+              }}
+            >
+              Undo
+            </button>
           </li>
         ))}
+        {undoErr && (
+          <li className="grow-error" role="alert">
+            {undoErr}
+          </li>
+        )}
         {missing.map((name) =>
           open === name ? (
             <li key={name}>

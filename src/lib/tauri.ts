@@ -110,6 +110,8 @@ export const api = {
     invoke<ExplainOutcome>("explain_vault_note", { path, explanation }),
 
   /** Desktop only: the preview grows its local graph (lib/growMap.ts). */
+  removeLearnerConcept: (conceptId: string) => invoke<FullGraphResponse>("remove_learner_concept", { conceptId }),
+
   addConceptFromNote: (name: string, subject: string, restsOn: string[], description?: string) =>
     invoke<FullGraphResponse>("add_concept_from_note", { name, subject, description: description ?? null, restsOn }),
 

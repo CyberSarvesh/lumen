@@ -17,6 +17,8 @@ interface InspectorProps {
   onRouteFrom: (id: string) => void;
   simulating: boolean;
   canTeach: boolean;
+  /** Take an idea you added back off the map; rejects with the reason it stays. */
+  onRemove?: (id: string) => Promise<void>;
 }
 
 /** Everything the graph knows about one idea, and what you can do with it. */
@@ -31,6 +33,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   onRouteFrom,
   simulating,
   canTeach,
+  onRemove,
 }) => {
   const [detail, setDetail] = useState<ConceptDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -253,6 +256,14 @@ export const Inspector: React.FC<InspectorProps> = ({
               </button>
             </div>
           </div>
+          {c.learner_added && onRemove && (
+            <RemoveIdea
+              key={c.id}
+              name={c.name}
+              heldBy={(analysis.unlocks.get(c.id) ?? []).map((id) => analysis.byId.get(id)?.name ?? id)}
+              onRemove={() => onRemove(c.id)}
+            />
+          )}
         </div>
       )}
     </aside>
@@ -356,5 +367,65 @@ const MasteryTrail: React.FC<{ points: MasteryPoint[] }> = ({ points }) => {
         {Math.round(start * 100)}% → {Math.round(last.mastery * 100)}%
       </figcaption>
     </figure>
+  );
+};
+
+/**
+ * An idea you added from your notes is yours to take back, as long as nothing
+ * rests on it yet. Two steps, because its checks and history go with it.
+ */
+const RemoveIdea: React.FC<{ name: string; heldBy: string[]; onRemove: () => Promise<void> }> = ({
+  name,
+  heldBy,
+  onRemove,
+}) => {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (heldBy.length) {
+    return (
+      <p className="insp-yours">
+        You added this from your notes. {heldBy.join(", ")} {heldBy.length === 1 ? "rests" : "rest"} on it now, so it
+        stays.
+      </p>
+    );
+  }
+  return (
+    <div className="insp-yours">
+      {asking ? (
+        <>
+          <span>Remove {name} and what you've done with it?</span>
+          <button
+            key="confirm"
+            type="button"
+            className="link-btn is-danger"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setErr(null);
+              try {
+                await onRemove();
+              } catch (e) {
+                setErr(String(e instanceof Error ? e.message : e));
+                setBusy(false);
+              }
+            }}
+          >
+            Remove
+          </button>
+          <button type="button" className="link-btn" onClick={() => setAsking(false)} disabled={busy}>
+            Keep it
+          </button>
+        </>
+      ) : (
+        <>
+          <span>You added this from your notes.</span>
+          <button key="ask" type="button" className="link-btn" onClick={() => setAsking(true)}>
+            Remove from map
+          </button>
+        </>
+      )}
+      {err && <span className="insp-yours-err" role="alert">{err}</span>}
+    </div>
   );
 };

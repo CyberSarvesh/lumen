@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLearnerConcept, conceptId, unmappedLinks } from "../growMap";
+import { addLearnerConcept, conceptId, removeLearnerConcept, unmappedLinks, whyItStays } from "../growMap";
 import type { ConceptNode, FullGraphResponse } from "../../types/lumen";
 
 const c = (id: string, name: string, mastery = 0.5): ConceptNode => ({
@@ -43,5 +43,18 @@ describe("notes grow the map", () => {
     expect(() => addLearnerConcept(g, "DERIVATIVE", "maths", [])).toThrow(/already on your map/);
     expect(() => addLearnerConcept(g, "Nesterov", "ai", ["nope"])).toThrow();
     expect(() => addLearnerConcept(g, "Nesterov", "chemistry", [])).toThrow();
+  });
+
+  it("takes back only your own ideas, and only those nothing rests on", () => {
+    expect(whyItStays(g, "derivative")).toMatch(/came with your map/);
+    expect(() => removeLearnerConcept(g, "derivative")).toThrow();
+
+    const a = addLearnerConcept(g, "Adam", "ai", ["derivative"]);
+    const b = addLearnerConcept(a, "AdamW", "ai", ["adam"]);
+    expect(whyItStays(b, "adam")).toBe("AdamW now rests on Adam, so it stays");
+
+    const back = removeLearnerConcept(removeLearnerConcept(b, "adamw"), "adam");
+    expect(back.concepts.map((x) => x.id)).toEqual(g.concepts.map((x) => x.id));
+    expect(back.edges).toEqual(g.edges);
   });
 });

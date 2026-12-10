@@ -27,7 +27,7 @@ import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
 import { explainDelta, scoreExplanation } from "./lib/explain";
-import { addLearnerConcept } from "./lib/growMap";
+import { addLearnerConcept, removeLearnerConcept } from "./lib/growMap";
 import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
 import { PreviewMenu } from "./components/PreviewMenu";
 import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./lib/demoTutor";
@@ -671,6 +671,21 @@ export const App: React.FC = () => {
     [desktop, graph]
   );
 
+  // Take an idea you added back off the map (only yours, only if nothing rests on it).
+  const removeIdea = useCallback(
+    async (id: string): Promise<void> => {
+      let next: FullGraphResponse;
+      if (desktop) {
+        next = await api.removeLearnerConcept(id);
+      } else {
+        if (!graph) throw new Error("The map isn't loaded yet");
+        next = removeLearnerConcept(graph, id);
+      }
+      setGraph(next);
+    },
+    [desktop, graph]
+  );
+
   // Review: self-assessed recall, recorded through the Assessor like any check.
   const reviewGrade = useCallback(
     async (c: { id: string; name: string; mastery: number }, r: ReviewRating): Promise<number | null> => {
@@ -836,6 +851,7 @@ export const App: React.FC = () => {
               canTeach={canTeach}
               selectRequest={mapSelect}
               onReview={() => setShowReview(true)}
+              onRemoveIdea={removeIdea}
             />
           ) : (
             <div className="stage-empty">
@@ -899,6 +915,7 @@ export const App: React.FC = () => {
             request={vaultRequest}
             onRequestHandled={() => setVaultRequest(null)}
             onAddIdea={addIdeaFromNote}
+            onRemoveIdea={removeIdea}
             canAsk={desktop}
             busy={isStreaming}
             tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}

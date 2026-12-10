@@ -51,6 +51,7 @@ export function addLearnerConcept(
     next_review: next,
     due_for_review: false,
     unresolved_misconception_count: 0,
+    learner_added: true,
   };
   return {
     ...g,
@@ -59,5 +60,35 @@ export function addLearnerConcept(
       ...g.edges,
       ...restsOn.map((r) => ({ id: `e-${r}-PREREQUISITE_OF-${id}`, source: r, target: id, edge_type: "PREREQUISITE_OF" })),
     ],
+  };
+}
+
+/** Names of the ideas that rest on this one (its dependants). */
+export function restingOn(g: FullGraphResponse, id: string): string[] {
+  const byId = new Map(g.concepts.map((c) => [c.id, c.name]));
+  return g.edges
+    .filter((e) => e.edge_type === "PREREQUISITE_OF" && e.source === id)
+    .map((e) => byId.get(e.target) ?? e.target)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/** Why an idea can't be taken off the map, or null if it can. */
+export function whyItStays(g: FullGraphResponse, id: string): string | null {
+  const c = g.concepts.find((x) => x.id === id);
+  if (!c) return "It isn't on your map";
+  if (!c.learner_added) return `Only ideas you added from your notes can be removed; ${c.name} came with your map`;
+  const held = restingOn(g, id);
+  return held.length ? `${held.join(", ")} now rests on ${c.name}, so it stays` : null;
+}
+
+/** The preview's copy of GraphStore::remove_learner_concept. */
+export function removeLearnerConcept(g: FullGraphResponse, id: string): FullGraphResponse {
+  const why = whyItStays(g, id);
+  if (why) throw new Error(why);
+  return {
+    ...g,
+    concepts: g.concepts.filter((c) => c.id !== id),
+    edges: g.edges.filter((e) => e.source !== id && e.target !== id),
+    misconceptions: g.misconceptions.filter((m) => m.concept_id !== id),
   };
 }

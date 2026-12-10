@@ -6976,3 +6976,26 @@ mark.find {
 .palette-name {
   min-width: 0;
 }
+
+/* An idea you added from your notes: yours to take back off the map. */
+.insp-yours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.insp-yours .link-btn.is-danger {
+  color: var(--shadow);
+}
+
+.insp-yours-err {
+  flex-basis: 100%;
+  color: var(--shadow);
+}

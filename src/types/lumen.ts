@@ -10,6 +10,8 @@ export interface ConceptNode {
   next_review: string;
   due_for_review: boolean;
   unresolved_misconception_count: number;
+  /** Added by the learner from their notes, so theirs to remove. */
+  learner_added?: boolean;
 }
 
 export interface MisconceptionNode {

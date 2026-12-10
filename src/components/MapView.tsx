@@ -41,6 +41,8 @@ interface MapViewProps {
   selectRequest?: { id: string; n: number } | null;
   /** Open the review room for fading ideas. */
   onReview?: () => void;
+  /** Take an idea you added back off the map. */
+  onRemoveIdea?: (id: string) => Promise<void>;
 }
 
 const SUBJECTS = [
@@ -78,6 +80,7 @@ export const MapView: React.FC<MapViewProps> = ({
   canTeach,
   selectRequest,
   onReview,
+  onRemoveIdea,
 }) => {
   const sky = useRef<SkyHandle>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -721,6 +724,7 @@ export const MapView: React.FC<MapViewProps> = ({
           onRouteFrom={(id) => setRouteFrom(id)}
           simulating={sim?.id === selected}
           canTeach={canTeach}
+          onRemove={onRemoveIdea}
         />
       )}
     </section>
