@@ -315,3 +315,37 @@ export function mathParts(s: string): { text: string; sub?: string }[] {
   if (last < s.length) out.push({ text: s.slice(last) });
   return out;
 }
+
+/** Is angle `a` inside the arc from `start` to `end` (radians, either sign)? */
+export function inArc(a: number, start: number, end: number): boolean {
+  const T = Math.PI * 2;
+  const span = (((end - start) % T) + T) % T;
+  const off = (((a - start) % T) + T) % T;
+  return off <= span;
+}
+
+/**
+ * The Radiant ring (and subject sector) under a point in unit coordinates, if
+ * the point is within `tol` of a ring. Used to name rings on hover.
+ */
+export function ringAt(
+  layout: Pick<Layout, "radii" | "sectors">,
+  x: number,
+  y: number,
+  tol: number
+): { depth: number; subject: string | null; label: string | null } | null {
+  const r = Math.hypot(x, y);
+  let best = -1;
+  let bestD = tol;
+  layout.radii.forEach((rr, d) => {
+    const dd = Math.abs(r - rr);
+    if (dd <= bestD) {
+      bestD = dd;
+      best = d;
+    }
+  });
+  if (best < 0) return null;
+  const a = Math.atan2(y, x);
+  const s = layout.sectors.find((q) => inArc(a, q.start, q.end));
+  return { depth: best, subject: s?.subject ?? null, label: s?.label ?? null };
+}

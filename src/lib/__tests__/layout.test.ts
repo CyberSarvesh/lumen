@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutConcepts, spread } from "../light";
+import { inArc, layoutConcepts, ringAt, spread } from "../light";
 import { analyse, relationTo } from "../graphMath";
 import type { ConceptNode, GraphEdge } from "../../types/lumen";
 
@@ -120,5 +120,29 @@ describe("relationTo", () => {
     expect(relationTo(A, "f", "x")).toBe("elsewhere on your map");
     expect(relationTo(A, "f", "a", ["a", "b", "f"])).toBe("step 1 of 3 on your way");
     expect(relationTo(A, null, "a")).toBe("on your map");
+  });
+});
+
+describe("ringAt", () => {
+  const L = {
+    radii: [0.2, 0.6, 1],
+    sectors: [
+      { subject: "maths", label: "Mathematics", start: -Math.PI / 2 - 0.9, end: -Math.PI / 2 + 0.9 },
+      { subject: "physics", label: "Physics", start: (5 * Math.PI) / 6 - 0.9, end: (5 * Math.PI) / 6 + 0.9 },
+    ],
+  };
+  it("finds the nearest ring within tolerance, and its sector", () => {
+    // straight up is Mathematics (canvas y points down)
+    expect(ringAt(L, 0, -0.61, 0.03)).toEqual({ depth: 1, subject: "maths", label: "Mathematics" });
+    expect(ringAt(L, 0, -0.4, 0.03)).toBeNull();
+    // physics sits across ±π: the arc test wraps
+    expect(ringAt(L, -1, 0.02, 0.03)?.subject).toBe("physics");
+    // in a gap between sectors: the ring, but no subject
+    expect(ringAt(L, 1, 0, 0.03)).toEqual({ depth: 2, subject: null, label: null });
+  });
+  it("tests arcs across the seam", () => {
+    expect(inArc(Math.PI - 0.1, Math.PI - 0.5, -Math.PI + 0.5)).toBe(true);
+    expect(inArc(-Math.PI + 0.1, Math.PI - 0.5, -Math.PI + 0.5)).toBe(true);
+    expect(inArc(0, Math.PI - 0.5, -Math.PI + 0.5)).toBe(false);
   });
 });

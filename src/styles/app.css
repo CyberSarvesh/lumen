@@ -6931,3 +6931,23 @@ mark.find {
     opacity: 1;
   }
 }
+
+/* Radiant: the ring under the pointer, named. */
+.sky-ring-tip {
+  display: grid;
+  gap: 1px;
+  font-style: normal;
+}
+
+.sky-ring-tip b {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.sky-ring-tip span {
+  font-size: 13px;
+  font-style: italic;
+}

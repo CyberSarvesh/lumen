@@ -11,6 +11,7 @@ import {
   masteryWord,
   readPalette,
   rgba,
+  ringAt,
   spread,
   temperature,
   type Layout,
@@ -191,6 +192,13 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
 
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverEdge, setHoverEdge] = useState<{ text: string; x: number; y: number } | null>(null);
+  // Radiant: the ring under the pointer, named ("Step 3 · Mathematics") and lit.
+  const [ringTip, setRingTip] = useState<{ title: string; meta: string; x: number; y: number } | null>(null);
+  const ringHover = useRef<{ depth: number; subject: string | null } | null>(null);
+  useEffect(() => {
+    ringHover.current = null;
+    setRingTip(null);
+  }, [layout]);
   const hoverRef = useRef<string | null>(null);
   hoverRef.current = hoverId;
 
@@ -780,6 +788,21 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ctx.stroke();
         }
         ctx.restore();
+        const rh = ringHover.current;
+        if (rh && rh.depth <= maxDepth) {
+          // the hovered ring, lit within its subject's sector (or all round)
+          const sec = rh.subject ? geo.current.radial.sectors.find((q) => q.subject === rh.subject) : null;
+          ctx.save();
+          ctx.lineWidth = 2;
+          ctx.lineCap = "round";
+          ctx.strokeStyle = rgba(temperature(pl, 0.7), (night ? 0.55 : 0.7) * W.radiant);
+          ctx.shadowColor = rgba(temperature(pl, 0.7), 0.6);
+          ctx.shadowBlur = night ? 10 : 0;
+          ctx.beginPath();
+          ctx.arc(origin.x, origin.y, geo.current.radial.radii[rh.depth] * R, sec ? sec.start : 0, sec ? sec.end : Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       // ---- guides per layout: dial labels, ladder columns, cluster names
@@ -1501,10 +1524,39 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     }
     const id = hitNode(q.x, q.y);
     if (id !== hoverRef.current) setHoverId(id);
+    let edge: { text: string } | null = null;
     if (!id) {
-      const edge = hitEdge(q.x, q.y);
+      edge = hitEdge(q.x, q.y);
       setHoverEdge(edge ? { text: edge.text, x: q.x, y: q.y } : null);
     } else if (hoverEdge) setHoverEdge(null);
+    // Radiant: name the ring under the pointer, when no idea or link is.
+    const ring =
+      !id && !edge && P.current.layout === "radiant" && weights.current.radiant > 0.6
+        ? (() => {
+            const w = toWorld(q.x, q.y);
+            return ringAt(geo.current.radial, w.x, w.y, 8 / cam.current.k);
+          })()
+        : null;
+    const prev = ringHover.current;
+    if (!ring) {
+      if (prev) {
+        ringHover.current = null;
+        setRingTip(null);
+      }
+      return;
+    }
+    ringHover.current = { depth: ring.depth, subject: ring.subject };
+    const on = geo.current.radial.nodes.filter(
+      (n) => n.depth === ring.depth && (!ring.subject || n.concept.subject === ring.subject)
+    );
+    const lit = on.filter((n) => (analysis.byId.get(n.concept.id)?.mastery ?? n.concept.mastery) >= LIT).length;
+    const step = ring.depth === 0 ? "Foundations" : `Step ${ring.depth}`;
+    setRingTip({
+      title: ring.label ? `${step} · ${ring.label}` : step,
+      meta: on.length ? `${on.length} ${on.length === 1 ? "idea" : "ideas"}, ${lit} lit` : "no ideas here yet",
+      x: q.x,
+      y: q.y,
+    });
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -1580,6 +1632,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         onPointerLeave={() => {
           setHoverId(null);
           setHoverEdge(null);
+          ringHover.current = null;
+          setRingTip(null);
         }}
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
@@ -1602,6 +1656,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
               {hovered.unresolved_misconception_count > 0 && <b className="tag tag-shadow">Misconception</b>}
             </span>
           )}
+        </div>
+      )}
+      {ringTip && !hoverId && !hoverEdge && (
+        <div className="sky-edge-tip sky-ring-tip" style={{ left: ringTip.x, top: ringTip.y }} role="tooltip">
+          <b>{ringTip.title}</b>
+          <span>{ringTip.meta}</span>
         </div>
       )}
       {hoverEdge && !hoverId && (
