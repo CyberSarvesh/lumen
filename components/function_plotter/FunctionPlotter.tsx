@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThemeVersion } from "../themeVersion";
+import { rangeFill } from "../rangeFill";
 import type { ComponentProps } from "../types";
+
+/** How long the point's trail takes to fade, in ms. */
+const TRAIL_MS = 1500;
+const X_MIN = -3.5;
+const X_MAX = 3.5;
 
 const PRESETS = [
   { label: "x²", expr: "x^2" },
@@ -59,10 +65,47 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
   const x0Ref = useRef(x0);
   x0Ref.current = x0;
 
+  // The trail: where the point has been lately, fading out over TRAIL_MS.
+  const trailRef = useRef<{ x: number; t: number }[]>([]);
+  const [, setFrame] = useState(0);
+  const fadeRef = useRef<number | null>(null);
+  // The slope trace: f'(x0) at every place the point has been, which draws
+  // the derivative's graph as you sweep. Kept until the function changes.
+  const [traceSlope, setTraceSlope] = useState(false);
+  const slopeTraceRef = useRef<Map<number, number>>(new Map());
+
   const fn = compileExpr(expr) ?? ((x: number) => x * x);
   const y0 = fn(x0);
   const h = 1e-4;
   const slope = (fn(x0 + h) - fn(x0 - h)) / (2 * h);
+
+  // Record each move, and keep redrawing while the trail fades.
+  useEffect(() => {
+    const now = performance.now();
+    const trail = trailRef.current;
+    const last = trail[trail.length - 1];
+    if (!last || Math.abs(last.x - x0) > 1e-6) trail.push({ x: x0, t: now });
+    if (trail.length > 240) trail.splice(0, trail.length - 240);
+    if (traceSlope && Number.isFinite(slope)) slopeTraceRef.current.set(Math.round(x0 * 50) / 50, slope);
+    if (fadeRef.current === null) {
+      const tick = () => {
+        const cutoff = performance.now() - TRAIL_MS;
+        const t = trailRef.current;
+        while (t.length && t[0].t < cutoff) t.shift();
+        setFrame((f) => f + 1);
+        fadeRef.current = t.length > 1 ? requestAnimationFrame(tick) : null;
+      };
+      fadeRef.current = requestAnimationFrame(tick);
+    }
+  }, [x0, slope, traceSlope]);
+  useEffect(() => () => {
+    if (fadeRef.current !== null) cancelAnimationFrame(fadeRef.current);
+  }, []);
+  // A new function starts a fresh trace.
+  useEffect(() => {
+    slopeTraceRef.current.clear();
+    trailRef.current = [];
+  }, [expr]);
 
   // Report live state back to harness
   useEffect(() => {
@@ -247,6 +290,50 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
     }
     ctx.stroke();
 
+    // Slope trace: dots at (x, f'(x)) wherever the point has been.
+    if (slopeTraceRef.current.size > 0) {
+      ctx.save();
+      ctx.fillStyle = tangentColor;
+      for (const [sx, sy] of slopeTraceRef.current) {
+        if (sy < yMin - 1 || sy > yMax + 1) continue;
+        ctx.beginPath();
+        ctx.arc(toPxX(sx), toPxY(sy), 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Trail: the stretch of curve the point just swept, fading with age.
+    const trail = trailRef.current;
+    if (trail.length > 1) {
+      const now = performance.now();
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = curveColor;
+      ctx.shadowColor = curveColor;
+      ctx.shadowBlur = 10;
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1];
+        const b = trail[i];
+        const life = 1 - (now - b.t) / TRAIL_MS;
+        if (life <= 0) continue;
+        ctx.globalAlpha = 0.75 * life;
+        ctx.lineWidth = 3 + 5 * life;
+        ctx.beginPath();
+        // Follow the curve between the two positions, not a straight chord.
+        const steps = Math.max(2, Math.ceil(Math.abs(b.x - a.x) / 0.03));
+        for (let k = 0; k <= steps; k++) {
+          const x = a.x + ((b.x - a.x) * k) / steps;
+          const y = fn(x);
+          if (!Number.isFinite(y)) continue;
+          if (k === 0) ctx.moveTo(toPxX(x), toPxY(y));
+          else ctx.lineTo(toPxX(x), toPxY(y));
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     const px0 = toPxX(x0);
     const py0 = toPxY(y0);
 
@@ -417,10 +504,11 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
           </label>
           <input
             type="range"
-            min={-3.5}
-            max={3.5}
+            min={X_MIN}
+            max={X_MAX}
             step={0.05}
             value={x0}
+            style={rangeFill(x0, X_MIN, X_MAX)}
             onChange={(e) => {
               cancelAnimation();
               setX0(parseFloat(e.target.value));
@@ -447,6 +535,19 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
           <span>Show Tangent Line</span>
         </label>
 
+        <label className="toggle-control">
+          <input
+            type="checkbox"
+            checked={traceSlope}
+            onChange={(e) => {
+              setTraceSlope(e.target.checked);
+              if (!e.target.checked) slopeTraceRef.current.clear();
+              onEmitEvent(manifest.id, "param_changed", { traceSlope: e.target.checked });
+            }}
+          />
+          <span>Trace the slope</span>
+        </label>
+
         <div className="readout-grid">
           <div className={`readout-box ${highlight === "height" ? "emphasized" : ""}`}>
             <span className="readout-label">Height f(x₀)</span>
@@ -454,7 +555,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
           </div>
           <div className={`readout-box warm ${highlight === "slope" || highlight === "tangent" ? "emphasized" : ""}`}>
             <span className="readout-label">Slope f&apos;(x₀)</span>
-            <span className="readout-value mono">{showTangent ? slope.toFixed(2) : "—"}</span>
+            <span className="readout-value mono">{showTangent || traceSlope ? slope.toFixed(2) : "—"}</span>
           </div>
         </div>
       </div>

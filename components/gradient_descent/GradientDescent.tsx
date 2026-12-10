@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThemeVersion } from "../themeVersion";
+import { rangeFill } from "../rangeFill";
 import type { ComponentProps } from "../types";
 
 type Mode = "1d" | "2d";
@@ -517,6 +518,7 @@ export const GradientDescent: React.FC<ComponentProps> = ({
             max={1.15}
             step={0.01}
             value={lr}
+            style={rangeFill(lr, 0.02, 1.15)}
             onChange={(e) => setLr(parseFloat(e.target.value))}
             onMouseUp={() =>
               onEmitEvent(manifest.id, "param_changed", { learningRate: lr })
