@@ -7,6 +7,7 @@
 // turns it into a strict spec or a readable error.
 
 import { parseExprWith, type Params } from "./expr";
+import { normalizeSim, type SimSpec } from "./sim";
 
 export interface Slider {
   name: string;
@@ -61,7 +62,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -114,6 +115,11 @@ export function normalize(input: string | unknown): Normalized {
       case "bar":
       case "scatter":
         return { ok: true, spec: chart(raw, title, type) };
+      case "simulation":
+      case "sim":
+      case "simulate":
+      case "animation":
+        return { ok: true, spec: normalizeSim(raw, title) };
       case "vectors":
       case "vector":
         return { ok: true, spec: vectors(raw, title) };
@@ -122,7 +128,7 @@ export function normalize(input: string | unknown): Normalized {
       case "flowchart":
         return { ok: true, spec: diagram(raw, title) };
       default:
-        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors" or "diagram".` };
+        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram" or "simulation".` };
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message };

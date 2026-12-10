@@ -7196,3 +7196,19 @@ mark.find {
 .lumen-visual svg path[marker-end] { fill: none; stroke: var(--text-faint); stroke-width: 1.4; }
 .lumen-visual .lv-arrowhead { fill: var(--text-faint); }
 .lumen-visual .lv-readout { font-size: 0.8rem; margin-top: 0.3rem; color: var(--text-soft); }
+
+/* Simulations */
+.lumen-visual .lv-world { fill: color-mix(in srgb, var(--canvas-bg) 70%, var(--surface)); stroke: var(--line); }
+.lumen-visual .lv-body { stroke: var(--canvas-bg); stroke-width: 1.5; }
+.lumen-visual .lv-trail { fill: none; stroke-width: 1.4; opacity: 0.45; stroke-linecap: round; }
+.lumen-visual .lv-rod, .lumen-visual .lv-spring { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lumen-visual .lv-sim-text { fill: var(--text-soft); font-size: 12px; font-family: inherit; }
+.lumen-visual .lv-sim-plot { margin-top: 0.4rem; }
+.lv-sim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; margin-top: 0.5rem; font-size: 0.8rem; }
+.lv-sim-btn { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; }
+.lv-sim-speed { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-soft); }
+.lv-sim-speed select { background: var(--surface-raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; padding: 0.15rem 0.3rem; }
+.lv-sim-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+.lv-sim-error { color: var(--shadow-text); }
+.lv-legend { list-style: none; padding: 0; }
+.lv-legend li { list-style: none; }

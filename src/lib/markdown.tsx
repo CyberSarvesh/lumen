@@ -77,7 +77,7 @@ export function splitFences(content: string): Segment[] {
   return out;
 }
 
-const VISUAL_LANGS = new Set(["visual", "plot", "chart", "diagram", "graph"]);
+const VISUAL_LANGS = new Set(["visual", "plot", "chart", "diagram", "graph", "animation", "simulate", "world"]);
 const INSTRUMENT_LANGS = new Set(["instrument", "simulation", "sim"]);
 
 /** Lightweight scholarly Markdown + KaTeX renderer, with drawings and simulations. */
@@ -99,7 +99,7 @@ export const RichMarkdown: React.FC<{ content: string; className?: string }> = (
             Drawing…
           </div>
         );
-      } else if (VISUAL_LANGS.has(seg.lang)) {
+      } else if (VISUAL_LANGS.has(seg.lang) || seg.body.trim().startsWith("{")) {
         blocks.push(<Visual key={key} source={seg.body} />);
       } else {
         blocks.push(<EmbeddedInstrument key={key} id={seg.body} />);

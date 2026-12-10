@@ -5,17 +5,11 @@ import React, { useMemo, useRef, useState } from "react";
 import { layoutDiagram, niceTicks, normalize, type ChartSpec, type DiagramSpec, type FunctionSpec, type VectorsSpec } from "../lib/visual";
 import type { Params } from "../lib/expr";
 
-const COLORS = ["var(--canvas-curve)", "var(--canvas-tangent)", "var(--canvas-height)", "var(--shadow)", "var(--k3500)", "var(--k1800)"];
-const W = 640;
+import { SimulationVisual } from "./Simulation";
+import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
-const fmt = (v: number) => {
-  if (!isFinite(v)) return "—";
-  const a = Math.abs(v);
-  if (a !== 0 && (a < 1e-3 || a >= 1e5)) return v.toExponential(2);
-  return String(+v.toPrecision(4));
-};
 
-/** A ```visual block's source → a drawing, or a gentle note saying what's wrong. */
+/** A ```visual block's source â†’ a drawing, or a gentle note saying what's wrong. */
 export const Visual: React.FC<{ source: string }> = ({ source }) => {
   const parsed = useMemo(() => normalize(source), [source]);
   if (!parsed.ok) {
@@ -39,85 +33,13 @@ export const Visual: React.FC<{ source: string }> = ({ source }) => {
         <ChartVisual spec={s} />
       ) : s.type === "vectors" ? (
         <VectorsVisual spec={s} />
+      ) : s.type === "simulation" ? (
+        <SimulationVisual spec={s} />
       ) : (
         <DiagramVisual spec={s} />
       )}
     </figure>
   );
-};
-
-// ------------------------------------------------------------------ shared
-
-interface Frame {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-  h: number;
-  m: { l: number; r: number; t: number; b: number };
-}
-const X = (f: Frame, x: number) => f.m.l + ((x - f.x0) / (f.x1 - f.x0)) * (W - f.m.l - f.m.r);
-const Y = (f: Frame, y: number) => f.h - f.m.b - ((y - f.y0) / (f.y1 - f.y0)) * (f.h - f.m.t - f.m.b);
-const invX = (f: Frame, px: number) => f.x0 + ((px - f.m.l) / (W - f.m.l - f.m.r)) * (f.x1 - f.x0);
-
-/** Grid, axes (through zero when in view) and tick labels. */
-const Axes: React.FC<{ f: Frame; xLabel?: string; yLabel?: string; xTicks?: number[]; yTicks?: number[] }> = ({ f, xLabel, yLabel, xTicks, yTicks }) => {
-  const xt = xTicks ?? niceTicks(f.x0, f.x1, 8);
-  const yt = yTicks ?? niceTicks(f.y0, f.y1, 5);
-  const ax = f.y0 <= 0 && f.y1 >= 0 ? Y(f, 0) : f.h - f.m.b;
-  const ay = f.x0 <= 0 && f.x1 >= 0 ? X(f, 0) : f.m.l;
-  return (
-    <g className="lv-axes">
-      {xt.map((t) => (
-        <line key={`gx${t}`} className="lv-grid" x1={X(f, t)} x2={X(f, t)} y1={f.m.t} y2={f.h - f.m.b} />
-      ))}
-      {yt.map((t) => (
-        <line key={`gy${t}`} className="lv-grid" x1={f.m.l} x2={W - f.m.r} y1={Y(f, t)} y2={Y(f, t)} />
-      ))}
-      <line className="lv-axis" x1={f.m.l} x2={W - f.m.r} y1={ax} y2={ax} />
-      <line className="lv-axis" x1={ay} x2={ay} y1={f.m.t} y2={f.h - f.m.b} />
-      {xt.map((t) => (
-        <text key={`tx${t}`} className="lv-tick" x={X(f, t)} y={f.h - f.m.b + 15} textAnchor="middle">
-          {fmt(t)}
-        </text>
-      ))}
-      {yt.map((t) => (
-        <text key={`ty${t}`} className="lv-tick" x={f.m.l - 6} y={Y(f, t) + 3.5} textAnchor="end">
-          {fmt(t)}
-        </text>
-      ))}
-      {xLabel && (
-        <text className="lv-axis-label" x={W - f.m.r} y={f.h - 4} textAnchor="end">
-          {xLabel}
-        </text>
-      )}
-      {yLabel && (
-        <text className="lv-axis-label" x={f.m.l + 4} y={f.m.t + 10}>
-          {yLabel}
-        </text>
-      )}
-    </g>
-  );
-};
-
-const Legend: React.FC<{ items: { label: string; color: string }[] }> = ({ items }) =>
-  items.some((i) => i.label) ? (
-    <ul className="lv-legend">
-      {items
-        .filter((i) => i.label)
-        .map((i) => (
-          <li key={i.label}>
-            <span className="lv-swatch" style={{ background: i.color }} />
-            {i.label}
-          </li>
-        ))}
-    </ul>
-  ) : null;
-
-const svgPoint = (svg: SVGSVGElement, e: React.PointerEvent) => {
-  const r = svg.getBoundingClientRect();
-  const vb = svg.viewBox.baseVal;
-  return { x: ((e.clientX - r.left) / r.width) * vb.width, y: ((e.clientY - r.top) / r.height) * vb.height };
 };
 
 // ------------------------------------------------------------------ functions
@@ -263,7 +185,7 @@ const FunctionVisual: React.FC<{ spec: FunctionSpec }> = ({ spec }) => {
         )}
         {area !== null && (
           <text className="lv-note" x={W - frame.m.r - 6} y={frame.m.t + 14} textAnchor="end">
-            area ≈ {fmt(area)}
+            area â‰ˆ {fmt(area)}
           </text>
         )}
       </svg>
@@ -274,7 +196,7 @@ const FunctionVisual: React.FC<{ spec: FunctionSpec }> = ({ spec }) => {
             {spec.functions.map((fn, i) => (
               <span key={i} style={{ color: COLORS[i % COLORS.length] }}>
                 {" "}
-                · {fn.label || "y"} = {fmt(fn.f(hover, env))}
+                Â· {fn.label || "y"} = {fmt(fn.f(hover, env))}
               </span>
             ))}
           </>
@@ -413,7 +335,7 @@ const ChartVisual: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
             {spec.series.map((s, i) => (
               <span key={i} style={{ color: COLORS[i % COLORS.length] }}>
                 {" "}
-                · {s.label || "value"} {fmt(s.data[hover] ?? NaN)}
+                Â· {s.label || "value"} {fmt(s.data[hover] ?? NaN)}
               </span>
             ))}
           </>
@@ -515,14 +437,14 @@ const VectorsVisual: React.FC<{ spec: VectorsSpec }> = ({ spec }) => {
       <div className="lv-readout">
         {vs.map((v, i) => (
           <span key={i} style={{ color: COLORS[i % COLORS.length] }}>
-            {i ? " · " : ""}
+            {i ? " Â· " : ""}
             {v.label} = ({fmt(v.x)}, {fmt(v.y)}), |{v.label}| = {fmt(Math.hypot(v.x, v.y))}
           </span>
         ))}
         {spec.sum && vs.length > 1 && (
           <span>
             {" "}
-            · sum = ({fmt(sum[0])}, {fmt(sum[1])})
+            Â· sum = ({fmt(sum[0])}, {fmt(sum[1])})
           </span>
         )}
         <span className="lv-hint"> Drag a tip to change it.</span>
@@ -592,7 +514,7 @@ const DiagramVisual: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
         const p = pos(n.id);
         const w = boxW(n.id);
         const near = !hover || hover === n.id || spec.edges.some((e) => (e.from === hover && e.to === n.id) || (e.to === hover && e.from === n.id));
-        const text = n.label.length > 22 ? `${n.label.slice(0, 21)}…` : n.label;
+        const text = n.label.length > 22 ? `${n.label.slice(0, 21)}â€¦` : n.label;
         return (
           <g key={n.id} className={`lv-node ${near ? "" : "is-dim"} ${hover === n.id ? "is-hover" : ""}`} onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)}>
             <rect x={p.x - w / 2} y={p.y - boxH / 2} width={w} height={boxH} rx={8} />
