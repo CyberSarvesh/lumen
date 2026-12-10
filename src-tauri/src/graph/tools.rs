@@ -30,13 +30,13 @@ impl GraphStore {
             "MATCH (c:Concept {subject: $subject})
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count, c.origin
              ORDER BY c.subject, c.name"
         } else {
             "MATCH (c:Concept)
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count, c.origin
              ORDER BY c.subject, c.name"
         };
 
@@ -59,6 +59,7 @@ impl GraphStore {
                 due_for_review: is_due(&next_review),
                 next_review,
                 unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+                learner_added: val_str(&row[10]) == "learner",
             });
         }
 
@@ -145,7 +146,7 @@ impl GraphStore {
              WITH DISTINCT c
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {{resolved: false}})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)"
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin"
         );
         let c_res = self.query_params(&cypher, params)?;
         let mut ids = HashSet::new();
@@ -169,6 +170,7 @@ impl GraphStore {
                 due_for_review: is_due(&next_review),
                 next_review,
                 unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+                learner_added: val_str(&row[10]) == "learner",
             });
         }
 
@@ -540,6 +542,7 @@ impl GraphStore {
             due_for_review: is_due(&next_rev),
             next_review: next_rev,
             unresolved_misconception_count: 0,
+            learner_added: false,
         })
     }
 
@@ -595,13 +598,49 @@ impl GraphStore {
         // New to you: you can't yet feel sure of it either.
         let mut p = BTreeMap::new();
         p.insert("id".to_string(), v_str(&id));
-        self.query_params("MATCH (c:Concept {id: $id}) SET c.confidence = 0.1", p)?;
+        // Marked as theirs, so it is theirs to take back off the map.
+        self.query_params("MATCH (c:Concept {id: $id}) SET c.confidence = 0.1, c.origin = 'learner'", p)?;
         concept.confidence = 0.1;
+        concept.learner_added = true;
         let mut edges = Vec::new();
         for r in rests_on {
             edges.push(self.add_edge(r, "PREREQUISITE_OF", &id)?);
         }
         Ok((concept, edges))
+    }
+
+    /// Take an idea the learner added back off the map, with its history
+    /// (checks, mastery points, misconceptions). Seeded ideas are never removed,
+    /// and neither is one that other ideas now rest on: that would quietly cut
+    /// their path. Returns the removed idea's name.
+    pub fn remove_learner_concept(&self, concept_id: &str) -> Result<String> {
+        self.with_transaction(|conn| {
+            let c = tx_read_concept(conn, concept_id)?;
+            if !c.learner_added {
+                return Err(anyhow!("Only ideas you added from your notes can be removed; {} came with your map", c.name));
+            }
+            let mut p = BTreeMap::new();
+            p.insert("id".to_string(), v_str(concept_id));
+            let held = conn
+                .query_with_params(
+                    "MATCH (c:Concept {id: $id})-[:PREREQUISITE_OF]->(d:Concept) RETURN d.name ORDER BY d.name",
+                    p.clone(),
+                )
+                .map_err(|e| anyhow!("{}", e))?;
+            if !held.rows.is_empty() {
+                let names: Vec<String> = held.rows.iter().map(|r| val_str(&r[0])).collect();
+                return Err(anyhow!("{} now rests on {}, so it stays", names.join(", "), c.name));
+            }
+            for q in [
+                "MATCH (x:MasteryPoint)-[:OF]->(c:Concept {id: $id}) DETACH DELETE x",
+                "MATCH (k:Check)-[:TESTED]->(c:Concept {id: $id}) DETACH DELETE k",
+                "MATCH (c:Concept {id: $id})-[:HAS_MISCONCEPTION]->(m:Misconception) DETACH DELETE m",
+                "MATCH (c:Concept {id: $id}) DETACH DELETE c",
+            ] {
+                conn.query_with_params(q, p.clone()).map_err(|e| anyhow!("{}", e))?;
+            }
+            Ok(c.name.clone())
+        })
     }
 
     /// `add_edge(from, edge_type, to)` — connect two concepts.
@@ -724,7 +763,7 @@ impl GraphStore {
             "MATCH (c:Concept {id: $id})
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)",
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin",
             p.clone(),
         )?;
         if c_res.rows.is_empty() {
@@ -744,6 +783,7 @@ impl GraphStore {
             due_for_review: is_due(&next_review),
             next_review,
             unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+            learner_added: val_str(&row[10]) == "learner",
         };
 
         let m_res = self.query_params(
@@ -977,11 +1017,11 @@ impl GraphStore {
 // ---------------------------------------------------------------------------
 
 /// Columns: id, name, subject, description, mastery, confidence, importance,
-/// last_reviewed, next_review, unresolved misconception count.
+/// last_reviewed, next_review, unresolved misconception count, origin.
 const CONCEPT_RETURN: &str = "WITH c
      OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
      RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m)";
+            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin";
 
 fn concept_from_row(row: &[Value]) -> ConceptNode {
     let nr = val_str(&row[8]);
@@ -997,6 +1037,7 @@ fn concept_from_row(row: &[Value]) -> ConceptNode {
         due_for_review: is_due(&nr),
         next_review: nr,
         unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
+        learner_added: val_str(&row[10]) == "learner",
     }
 }
 
@@ -1357,6 +1398,39 @@ mod tests {
 
         assert!(store.add_learner_concept("Nesterov", "ai", "", &["no-such-idea".to_string()]).is_err());
         assert!(store.add_learner_concept("Nesterov", "chemistry", "", &[]).is_err());
+    }
+
+    #[test]
+    fn only_learner_ideas_that_hold_nothing_up_can_be_removed() {
+        let store = seeded_memory_store();
+        let before = store.get_full_graph(None).unwrap();
+        assert!(before.concepts.iter().all(|c| !c.learner_added));
+
+        // Seeded ideas stay, whatever is asked.
+        let err = store.remove_learner_concept("derivative").unwrap_err().to_string();
+        assert!(err.contains("came with your map"), "{err}");
+
+        let (a, _) = store.add_learner_concept("Adam Optimiser", "ai", "", &["derivative".to_string()]).unwrap();
+        assert!(a.learner_added);
+        assert!(store.get_full_graph(None).unwrap().concepts.iter().any(|c| c.id == a.id && c.learner_added));
+
+        // Something now rests on it: it stays, and says why.
+        let (b, _) = store.add_learner_concept("AdamW", "ai", "", &[a.id.clone()]).unwrap();
+        let err = store.remove_learner_concept(&a.id).unwrap_err().to_string();
+        assert!(err.contains("AdamW"), "{err}");
+
+        // Its history goes with it; the map is as it was.
+        store
+            .assess_check(&b.id, "What does W add?", "explain", "decoupled decay", Some(false),
+                Some("weight decay is the same as L2"), 0.05, "test", &CheckReflection::default())
+            .unwrap();
+        assert_eq!(store.remove_learner_concept(&b.id).unwrap(), "AdamW");
+        assert_eq!(store.remove_learner_concept(&a.id).unwrap(), "Adam Optimiser");
+        let after = store.get_full_graph(None).unwrap();
+        assert_eq!(after.concepts.len(), before.concepts.len());
+        assert_eq!(after.edges.len(), before.edges.len());
+        assert_eq!(after.misconceptions.len(), before.misconceptions.len());
+        assert!(store.remove_learner_concept(&a.id).is_err());
     }
 
     #[test]

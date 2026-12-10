@@ -256,6 +256,22 @@ fn add_concept_from_note(
     state.store.get_full_graph(None).map_err(|e| e.to_string())
 }
 
+/// Take an idea the learner added back off the map (see
+/// `GraphStore::remove_learner_concept` for what may go).
+#[tauri::command]
+fn remove_learner_concept(
+    app: AppHandle,
+    state: State<AppState>,
+    concept_id: String,
+) -> Result<FullGraphResponse, String> {
+    let name = state.store.remove_learner_concept(&concept_id).map_err(|e| e.to_string())?;
+    let _ = app.emit(
+        "graph:updated",
+        json!({ "reason": "concept_removed", "concept_id": concept_id, "name": name }),
+    );
+    state.store.get_full_graph(None).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn list_notes() -> Result<Vec<NotebookPage>, String> {
     list_notebook_pages().map_err(|e| e.to_string())
@@ -391,6 +407,7 @@ pub fn run() {
             resolve_vault_suggestion,
             explain_vault_note,
             add_concept_from_note,
+            remove_learner_concept,
             get_api_key_status,
             save_api_key,
             delete_api_key,

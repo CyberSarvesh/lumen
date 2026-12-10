@@ -13,6 +13,9 @@ pub struct ConceptNode {
     pub next_review: String,
     pub due_for_review: bool,
     pub unresolved_misconception_count: usize,
+    /// Added by the learner from their notes, so theirs to remove.
+    #[serde(default)]
+    pub learner_added: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
