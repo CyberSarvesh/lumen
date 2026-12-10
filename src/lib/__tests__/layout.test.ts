@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inArc, layoutConcepts, ringAt, spread } from "../light";
-import { analyse, relationTo } from "../graphMath";
+import { alongEdge, analyse, announce, relationTo } from "../graphMath";
 import type { ConceptNode, GraphEdge } from "../../types/lumen";
 
 describe("spread", () => {
@@ -120,6 +120,33 @@ describe("relationTo", () => {
     expect(relationTo(A, "f", "x")).toBe("elsewhere on your map");
     expect(relationTo(A, "f", "a", ["a", "b", "f"])).toBe("step 1 of 3 on your way");
     expect(relationTo(A, null, "a")).toBe("on your map");
+  });
+});
+
+describe("keyboard along the connections", () => {
+  const c = (id: string, mastery: number, due = false) =>
+    ({ id, name: id.toUpperCase(), mastery, importance: 0.5, due_for_review: due }) as never;
+  const e = (s: string, t: string) => ({ id: `${s}-${t}`, source: s, target: t, edge_type: "PREREQUISITE_OF" });
+  // p1, p2 -> m -> u1, u2, u3 ; u2 also needs q (unlit)
+  const A = analyse(
+    [c("p1", 0.9), c("p2", 0.3), c("m", 0.7, true), c("u1", 0.2), c("u2", 0.5), c("u3", 0.1), c("q", 0.1)],
+    [e("p1", "m"), e("p2", "m"), e("m", "u1"), e("m", "u2"), e("q", "u2"), e("m", "u3")]
+  );
+
+  it("steps down to the weakest support, up to what's nearest ready", () => {
+    expect(alongEdge(A, "m", "down")).toBe("p2");
+    // u1 and u3 are ready (m is lit, their only prerequisite); u1 is brighter.
+    expect(alongEdge(A, "m", "up")).toBe("u1");
+    expect(alongEdge(A, "p1", "down")).toBeNull();
+    expect(alongEdge(A, "u1", "up")).toBeNull();
+  });
+
+  it("says where an idea sits, for a screen reader", () => {
+    const w = (m: number) => (m >= 0.65 ? "solid" : "faint");
+    expect(announce(A, "m", w)).toBe("M, 70%, solid. Fading. Rests on P1 and P2. Opens U1, U2 and U3.");
+    expect(announce(A, "u1", w)).toBe("U1, 20%, faint. Ready to learn. Rests on M.");
+    expect(announce(A, "q", w)).toBe("Q, 10%, faint. Ready to learn. Rests on nothing: a foundation. Opens U2.");
+    expect(announce(A, "nope", w)).toBe("");
   });
 });
 

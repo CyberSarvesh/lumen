@@ -1638,7 +1638,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
         role="img"
-        aria-label={`Map of ${graph.concepts.length} concepts. Brighter means better understood. Drag to move, scroll to zoom.`}
+        aria-label={`Map of ${graph.concepts.length} concepts. Brighter means better understood. Drag to move, scroll to zoom. Arrow keys walk between ideas, [ and ] follow what they rest on and open, ? lists every key.`}
       />
       {hovered && hoverId !== selectedId && (
         <div ref={hoverCardRef} className="sky-hover" role="tooltip" key={hovered.id}>

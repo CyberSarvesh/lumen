@@ -20,7 +20,8 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { FullGraphResponse, LearningPathResponse, StartupRecall } from "../types/lumen";
-import { LIT, analyse, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
+import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
+import { masteryWord } from "../lib/light";
 import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
 import { MathText } from "../lib/mathText";
@@ -195,6 +196,13 @@ export const MapView: React.FC<MapViewProps> = ({
     [analysis]
   );
 
+  // What a screen reader hears: the selected idea and where it connects, or why
+  // a step along the connections went nowhere.
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    setSaid(selected ? announce(analysis, selected, masteryWord) : "");
+  }, [selected, analysis]);
+
   // Keyboard: the map is fully drivable without a mouse.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -235,6 +243,12 @@ export const MapView: React.FC<MapViewProps> = ({
         }
         const next = sky.current?.step(selected, ...arrows[k]);
         if (next) select(next, false);
+      } else if (selected && (k === "[" || k === "]")) {
+        // Along the connections: [ down to what holds it up, ] up to what it opens.
+        e.preventDefault();
+        const next = alongEdge(analysis, selected, k === "[" ? "down" : "up");
+        if (next) select(next, false);
+        else setSaid(`${name(selected)} ${k === "[" ? "rests on nothing: a foundation" : "opens nothing yet"}.`);
       } else if (k === "/") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -282,6 +296,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
   return (
     <section className={`map-view ${selected ? "has-inspector" : ""}`} aria-label="Your map">
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {said}
+      </p>
       <SkyCanvas
         ref={sky}
         graph={shown}
@@ -478,6 +495,8 @@ export const MapView: React.FC<MapViewProps> = ({
               <dd>everything you can do with an idea</dd>
               <dt>← ↑ → ↓</dt>
               <dd>walk to a neighbouring idea</dd>
+              <dt>[ · ]</dt>
+              <dd>down to what it rests on · up to what it opens</dd>
               <dt>1 2 3 4</dt>
               <dd>lenses: lit, ready, fading, shadow</dd>
               <dt>L · T · F</dt>

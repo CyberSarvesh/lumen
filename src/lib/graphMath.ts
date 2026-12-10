@@ -135,6 +135,48 @@ export function weakestLink(a: Analysis, id: string): ConceptNode | null {
   return ps.reduce((w, c) => (c.mastery < w.mastery ? c : w));
 }
 
+/**
+ * One step along the map's connections, for the keyboard: "down" to the
+ * weakest idea this one rests on (what most holds it up), "up" to the idea it
+ * opens that is nearest to ready (ready-to-learn first, then the brightest).
+ * Ties break by name, so the walk is the same every time. Null at an end.
+ */
+export function alongEdge(a: Analysis, id: string, dir: "up" | "down"): string | null {
+  const ids = (dir === "down" ? a.prereqs : a.unlocks).get(id) ?? [];
+  const cs = ids.map((x) => a.byId.get(x)).filter((c): c is ConceptNode => !!c);
+  if (!cs.length) return null;
+  const score = (c: ConceptNode) =>
+    dir === "down" ? -c.mastery : (a.frontier.has(c.id) ? 2 : a.nearlyReady.has(c.id) ? 1 : 0) + c.mastery;
+  return cs.sort((x, y) => score(y) - score(x) || x.name.localeCompare(y.name))[0].id;
+}
+
+function namesList(names: string[], max = 3): string {
+  if (names.length <= max) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return `${names.slice(0, max).join(", ")} and ${names.length - max} more`;
+}
+
+/**
+ * What a screen reader hears when an idea is selected on the map: its name,
+ * how lit it is, and where it connects.
+ */
+export function announce(a: Analysis, id: string, word: (mastery: number) => string): string {
+  const c = a.byId.get(id);
+  if (!c) return "";
+  const names = (ids: string[]) =>
+    ids
+      .map((x) => a.byId.get(x)?.name)
+      .filter((n): n is string => !!n)
+      .sort((x, y) => x.localeCompare(y));
+  const rests = names(a.prereqs.get(id) ?? []);
+  const opens = names(a.unlocks.get(id) ?? []);
+  const parts = [`${c.name}, ${Math.round(c.mastery * 100)}%, ${word(c.mastery)}.`];
+  if (a.frontier.has(id)) parts.push("Ready to learn.");
+  if (c.due_for_review) parts.push("Fading.");
+  parts.push(rests.length ? `Rests on ${namesList(rests)}.` : "Rests on nothing: a foundation.");
+  if (opens.length) parts.push(`Opens ${namesList(opens)}.`);
+  return parts.join(" ");
+}
+
 export const RELATION_WORDS: Record<string, string> = {
   PREREQUISITE_OF: "is needed for",
   PART_OF: "is part of",
