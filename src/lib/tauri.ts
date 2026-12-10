@@ -109,6 +109,10 @@ export const api = {
   explainVaultNote: (path: string, explanation: string) =>
     invoke<ExplainOutcome>("explain_vault_note", { path, explanation }),
 
+  /** Desktop only: the preview grows its local graph (lib/growMap.ts). */
+  addConceptFromNote: (name: string, subject: string, restsOn: string[], description?: string) =>
+    invoke<FullGraphResponse>("add_concept_from_note", { name, subject, description: description ?? null, restsOn }),
+
   listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 
   getApiKeyStatus: () => invoke<ApiKeyStatus>("get_api_key_status"),

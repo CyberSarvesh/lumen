@@ -9,6 +9,7 @@ import type { ConceptNode, ExplainOutcome, VaultNote, VaultSuggestion } from "..
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
+import { SUBJECTS, unmappedLinks } from "../lib/growMap";
 
 const OPEN_KEY = "lumen.vaultOpen";
 
@@ -23,6 +24,8 @@ interface VaultViewProps {
   onAsk: (text: string) => void;
   /** Explain it back: grade an explanation written from memory. */
   onExplain: (note: VaultNote, text: string) => Promise<ExplainOutcome>;
+  /** Notes grow the map: add a linked idea; resolves to its new id. */
+  onAddIdea: (name: string, subject: string, restsOn: string[]) => Promise<string>;
   canAsk: boolean;
   busy: boolean;
   /** The Ideas / Sessions switch, rendered in the shelf. */
@@ -350,6 +353,18 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 </button>
               </div>
             </section>
+          )}
+          {mode !== "explain" && (
+            <GrowMap
+              note={note}
+              concept={concept ?? null}
+              concepts={concepts}
+              conceptByName={conceptByName}
+              canAsk={p.canAsk}
+              onAsk={p.onAsk}
+              onAdd={p.onAddIdea}
+              onOpenConcept={p.onOpenConcept}
+            />
           )}
           {mode === "explain" ? (
             <section>
@@ -1023,5 +1038,188 @@ const ExplainPanel: React.FC<{
       </div>
       {peek && <div className="explain-peek">{renderNote()}</div>}
     </section>
+  );
+};
+
+/* ------------------------------------------------------------ notes grow the map */
+
+const SUBJECT_WORD: Record<string, string> = { maths: "Maths", physics: "Physics", ai: "AI" };
+
+/**
+ * Notes grow the map. A [[link]] to an idea that isn't on the map yet can be
+ * added from here: it starts faint, resting on the ideas you pick (by default
+ * the one this note is about), or Lumen can place it with the right
+ * prerequisites. The vault and the map stop being two separate worlds.
+ */
+const GrowMap: React.FC<{
+  note: VaultNote;
+  concept: ConceptNode | null;
+  concepts: ConceptNode[];
+  conceptByName: Map<string, ConceptNode>;
+  canAsk: boolean;
+  onAsk: (t: string) => void;
+  onAdd: (name: string, subject: string, restsOn: string[]) => Promise<string>;
+  onOpenConcept: (id: string) => void;
+}> = ({ note, concept, concepts, conceptByName, canAsk, onAsk, onAdd, onOpenConcept }) => {
+  const missing = useMemo(() => unmappedLinks(note.links, concepts), [note.links, concepts]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ name: string; id: string }[]>([]);
+  useEffect(() => {
+    setOpen(null);
+    setAdded([]);
+  }, [note.path]);
+
+  // What a new idea could rest on: this note's idea and the mapped ideas it links.
+  const candidates = useMemo(() => {
+    const out: ConceptNode[] = [];
+    if (concept) out.push(concept);
+    for (const l of note.links) {
+      const c = conceptByName.get(lc(l));
+      if (c && !out.some((o) => o.id === c.id)) out.push(c);
+    }
+    return out;
+  }, [concept, note.links, conceptByName]);
+
+  if (!missing.length && !added.length) return null;
+  return (
+    <section className="grow">
+      <h2 className="rail-title">
+        Not on your map yet {missing.length > 0 && <span className="vault-count">{missing.length}</span>}
+      </h2>
+      <ul className="grow-list">
+        {added.map((a) => (
+          <li key={a.id} className="grow-added">
+            <Check size={12} /> <b>{a.name}</b> is on your map.{" "}
+            <button type="button" className="link-btn" onClick={() => onOpenConcept(a.id)}>
+              See it
+            </button>
+          </li>
+        ))}
+        {missing.map((name) =>
+          open === name ? (
+            <li key={name}>
+              <GrowForm
+                name={name}
+                defaultSubject={concept?.subject ?? "maths"}
+                candidates={candidates}
+                defaultRests={concept ? [concept.id] : []}
+                canAsk={canAsk}
+                onCancel={() => setOpen(null)}
+                onAsk={() => {
+                  onAsk(
+                    `My note [[${note.title}]] links [[${name}]], which isn't on my map. Add it as an idea with add_concept, ` +
+                      `connect it with add_edge to the ideas it rests on (PREREQUISITE_OF) and any it relates to, ` +
+                      `then tell me in a sentence where it sits and why.`
+                  );
+                  setOpen(null);
+                }}
+                onAdd={async (subject, rests) => {
+                  const id = await onAdd(name, subject, rests);
+                  setAdded((a) => [...a, { name, id }]);
+                  setOpen(null);
+                }}
+              />
+            </li>
+          ) : (
+            <li key={name} className="grow-row">
+              <span className="grow-name">{name}</span>
+              <button type="button" className="btn-ghost-sm" onClick={() => setOpen(name)}>
+                <MapPin size={12} /> Add to map
+              </button>
+            </li>
+          )
+        )}
+      </ul>
+    </section>
+  );
+};
+
+const GrowForm: React.FC<{
+  name: string;
+  defaultSubject: string;
+  candidates: ConceptNode[];
+  defaultRests: string[];
+  canAsk: boolean;
+  onCancel: () => void;
+  onAsk: () => void;
+  onAdd: (subject: string, restsOn: string[]) => Promise<void>;
+}> = ({ name, defaultSubject, candidates, defaultRests, canAsk, onCancel, onAsk, onAdd }) => {
+  const [subject, setSubject] = useState((SUBJECTS as readonly string[]).includes(defaultSubject) ? defaultSubject : "maths");
+  const [rests, setRests] = useState<string[]>(defaultRests);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="grow-form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+          await onAdd(subject, rests);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err));
+          setBusy(false);
+        }
+      }}
+    >
+      <p className="grow-form-title">
+        Add <b>{name}</b> to your map
+      </p>
+      <div className="grow-field" role="radiogroup" aria-label="Subject">
+        {SUBJECTS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={subject === s}
+            className={`grow-chip ${subject === s ? "is-on" : ""}`}
+            onClick={() => setSubject(s)}
+          >
+            {SUBJECT_WORD[s]}
+          </button>
+        ))}
+      </div>
+      {candidates.length > 0 && (
+        <>
+          <p className="grow-label">It rests on</p>
+          <div className="grow-field">
+            {candidates.map((c) => {
+              const on = rests.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={on}
+                  className={`grow-chip ${on ? "is-on" : ""}`}
+                  style={{ ["--c" as string]: masteryColor(c.mastery) }}
+                  onClick={() => setRests((r) => (on ? r.filter((x) => x !== c.id) : [...r, c.id]))}
+                >
+                  <i /> {c.name}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {error && <p className="grow-error">{error}</p>}
+      <div className="grow-actions">
+        <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>
+          {busy ? "Adding…" : "Add"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={!canAsk}
+          title={canAsk ? "Lumen picks what it rests on" : "Lumen places ideas in the desktop app"}
+          onClick={onAsk}
+        >
+          <Wand2 size={13} /> Let Lumen place it
+        </button>
+        <button type="button" className="btn btn-sm" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 };

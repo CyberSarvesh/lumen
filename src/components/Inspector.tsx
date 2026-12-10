@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, FlaskConical, Route, Waypoints, X } from "lucide-react";
 import type { ConceptDetail, MasteryPoint } from "../types/lumen";
-import { api } from "../lib/tauri";
+import { api, isTauriRuntime } from "../lib/tauri";
 import { masteryColor, masteryWord } from "../lib/light";
 import { MathText } from "../lib/mathText";
 import { LIT, simulate, walk, weakestLink, type Analysis } from "../lib/graphMath";
@@ -36,6 +36,9 @@ export const Inspector: React.FC<InspectorProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const liveMastery = analysis.byId.get(conceptId)?.mastery;
+  const inPreview = !isTauriRuntime();
+  const knownLive = React.useRef(false);
+  knownLive.current = analysis.byId.has(conceptId);
   const lastId = React.useRef<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -46,7 +49,11 @@ export const Inspector: React.FC<InspectorProps> = ({
     api
       .getConceptDetail(conceptId)
       .then((d) => live && setDetail(d))
-      .catch((e) => live && setError(String(e)));
+      .catch((e) => {
+        // In the preview, an idea added since the demo data was built (from a
+        // note) has no stored detail; the live graph below covers it.
+        if (live && !(inPreview && knownLive.current)) setError(String(e));
+      });
     return () => {
       live = false;
     };

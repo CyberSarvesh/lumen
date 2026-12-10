@@ -26,6 +26,7 @@ import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
 import { explainDelta, scoreExplanation } from "./lib/explain";
+import { addLearnerConcept } from "./lib/growMap";
 import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
 import { PreviewMenu } from "./components/PreviewMenu";
 import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./lib/demoTutor";
@@ -602,6 +603,23 @@ export const App: React.FC = () => {
     [desktop, graph, refreshGraph]
   );
 
+  // Notes grow the map: add an idea a note links to. Returns the new idea's id.
+  const addIdeaFromNote = useCallback(
+    async (name: string, subject: string, restsOn: string[]): Promise<string> => {
+      const before = new Set((graph?.concepts ?? []).map((c) => c.id));
+      let next: FullGraphResponse;
+      if (desktop) {
+        next = await api.addConceptFromNote(name, subject, restsOn);
+      } else {
+        if (!graph) throw new Error("The map isn't loaded yet");
+        next = addLearnerConcept(graph, name, subject, restsOn);
+      }
+      setGraph(next);
+      return next.concepts.find((c) => !before.has(c.id))?.id ?? "";
+    },
+    [desktop, graph]
+  );
+
   // Review: self-assessed recall, recorded through the Assessor like any check.
   const reviewGrade = useCallback(
     async (c: { id: string; name: string; mastery: number }, r: ReviewRating): Promise<number | null> => {
@@ -814,6 +832,7 @@ export const App: React.FC = () => {
             onOpenConcept={openOnMap}
             onAsk={(text) => send(text, { stay: true })}
             onExplain={explainNote}
+            onAddIdea={addIdeaFromNote}
             canAsk={desktop}
             busy={isStreaming}
             tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}

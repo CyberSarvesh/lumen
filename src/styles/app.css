@@ -6567,3 +6567,116 @@ mark.find {
     animation: none;
   }
 }
+
+/* ================================================== vault: notes grow the map */
+
+.grow-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.grow-name {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grow-row .btn-ghost-sm {
+  flex: none;
+  gap: 4px;
+  opacity: 0.85;
+}
+
+.grow-added {
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.grow-added svg {
+  color: var(--k3500);
+  vertical-align: -1px;
+}
+
+.grow-form {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  animation: fade-up 220ms var(--ease) both;
+}
+
+.grow-form-title {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.grow-label {
+  margin: 2px 0 0;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.grow-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.grow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.grow-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c, var(--text-faint));
+}
+
+.grow-chip.is-on {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.grow-error {
+  margin: 0;
+  color: var(--shadow);
+  font-size: 12.5px;
+}
+
+.grow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
