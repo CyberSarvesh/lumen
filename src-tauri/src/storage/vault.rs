@@ -106,6 +106,27 @@ fn split_front_matter(raw: &str) -> (Vec<(String, String)>, &str) {
     (Vec::new(), text)
 }
 
+/// A body written by the model, minus what the app adds itself: a whole-body
+/// `markdown` code fence, and any front matter (it is told to leave that out, and
+/// cheap models don't — the note then showed two headers, one as text).
+fn clean_body(body: &str) -> String {
+    let mut b = body.trim().replace("\r\n", "\n");
+    for lang in ["```markdown\n", "```md\n", "```\n"] {
+        if b.starts_with(lang) && b.ends_with("```") && b.matches("```").count() == 2 {
+            b = b[lang.len()..b.len() - 3].trim().to_string();
+            break;
+        }
+    }
+    loop {
+        let (fields, rest) = split_front_matter(&b);
+        if fields.is_empty() {
+            break;
+        }
+        b = rest.trim_start().to_string();
+    }
+    b.trim().to_string()
+}
+
 fn front_matter_block(raw: &str) -> &str {
     let (fields, body) = split_front_matter(raw);
     if fields.is_empty() && body.len() == raw.len() {
@@ -123,10 +144,39 @@ fn parse_list(v: &str) -> Vec<String> {
         .collect()
 }
 
+/// The prose of a note: fenced blocks and `inline code` blanked out, so
+/// JSON in a drawing (`"edges": [["A","B"]]`) is never read as `[[links]]`.
+pub fn prose_only(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut fenced = false;
+    for line in body.split_inclusive('\n') {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+            out.push('\n');
+            continue;
+        }
+        if fenced {
+            out.push('\n');
+            continue;
+        }
+        let mut in_code = false;
+        for c in line.chars() {
+            if c == '`' {
+                in_code = !in_code;
+                out.push(' ');
+            } else {
+                out.push(if in_code && c != '\n' { ' ' } else { c });
+            }
+        }
+    }
+    out
+}
+
 /// `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` → `Target`.
 pub fn extract_links(body: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let mut rest = body;
+    let prose = prose_only(body);
+    let mut rest = prose.as_str();
     while let Some(i) = rest.find("[[") {
         rest = &rest[i + 2..];
         let Some(j) = rest.find("]]") else { break };
@@ -216,6 +266,22 @@ pub fn write_note(dir: &Path, name: &str, content: &str) -> Result<VaultNote> {
     Ok(parse_note(&name, content, modified(&path)))
 }
 
+/// Move a note into `.trash/` beside the vault (recoverable by hand), with a
+/// time stamp so trashing the same name twice keeps both.
+pub fn trash_note(dir: &Path, name: &str) -> Result<PathBuf> {
+    let name = safe_name(name)?;
+    let from = dir.join(&name);
+    if !from.is_file() {
+        bail!("No note '{}'", name);
+    }
+    let trash = dir.join(".trash");
+    std::fs::create_dir_all(&trash)?;
+    let stem = name.trim_end_matches(".md");
+    let to = trash.join(format!("{stem}-{}.md", Utc::now().format("%Y%m%d-%H%M%S")));
+    std::fs::rename(&from, &to)?;
+    Ok(to)
+}
+
 /// Create a new note from a title; never overwrites. Returns the new note.
 pub fn create_note(dir: &Path, title: &str, concept: Option<&str>, body: &str) -> Result<VaultNote> {
     let title = title.trim();
@@ -232,7 +298,7 @@ pub fn create_note(dir: &Path, title: &str, concept: Option<&str>, body: &str) -
         fm.push_str(&format!("concept: {c}\n"));
     }
     fm.push_str("---\n\n");
-    let content = format!("{fm}{}\n", body.trim());
+    let content = format!("{fm}{}\n", clean_body(body));
     write_note(dir, &name, &content)
 }
 
@@ -242,7 +308,7 @@ pub fn suggest_edit(dir: &Path, name: &str, new_body: &str, reason: &str) -> Res
     // Keep the note's own line endings: a CRLF note stays CRLF, so the review
     // shows only the lines that really change.
     let crlf = note.content.contains("\r\n");
-    let body = new_body.trim().replace("\r\n", "\n");
+    let body = clean_body(new_body);
     let body = if crlf { body.replace('\n', "\r\n") } else { body };
     let eol = if crlf { "\r\n" } else { "\n" };
     // ...and its spacing under the front matter.
@@ -325,6 +391,35 @@ mod tests {
         let d = std::env::temp_dir().join(format!("lumen-vault-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn trashing_moves_a_note_aside_and_out_of_the_list() {
+        let d = tmp();
+        let n = create_note(&d, "Gone soon", None, "text").unwrap();
+        let to = trash_note(&d, &n.path).unwrap();
+        assert!(to.is_file());
+        assert!(!d.join(&n.path).exists());
+        assert!(list_notes(&d).unwrap().iter().all(|x| x.path != n.path));
+        assert!(trash_note(&d, "../x.md").is_err());
+    }
+
+    #[test]
+    fn links_inside_code_are_not_links() {
+        let body = "See [[Slope]].\n\n```visual\n{\"edges\": [[\"Heat\",\"Speed\"]]}\n```\n\nAnd `[[Not]]` but [[Chain Rule]].";
+        assert_eq!(extract_links(body), vec!["Slope".to_string(), "Chain Rule".to_string()]);
+    }
+
+    #[test]
+    fn a_model_body_never_brings_its_own_front_matter() {
+        let d = tmp();
+        let n = create_note(&d, "Slope", Some("slope"), "---\ntitle: Slope\n---\n\nRise over run.").unwrap();
+        assert_eq!(n.content.matches("---").count(), 2, "{}", n.content);
+        assert!(n.content.ends_with("Rise over run.\n"));
+        let s = suggest_edit(&d, &n.path, "```markdown\n---\ntitle: Slope\nconcept: slope\n---\n\nRise over run, again.\n```", "x").unwrap();
+        assert_eq!(s.after.matches("---").count(), 2, "{}", s.after);
+        assert!(s.after.contains("Rise over run, again."));
+        assert!(!s.after.contains("```"));
     }
 
     #[test]

@@ -12,7 +12,7 @@ import type {
   VaultNote,
 } from "../types/lumen";
 import { keepOffer, keepRequest } from "../lib/keep";
-import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
+import { BookmarkPlus, Check as CheckIcon, FileText, RotateCcw } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
 import { masteryColor, masteryWord } from "../lib/light";
@@ -36,6 +36,12 @@ const CHIPS = [
   { label: "Simpler, please", text: "That's a lot. Can you say it more simply?" },
   { label: "Quiz me", text: "Quiz me on this with a check." },
 ];
+
+/** Saves the lesson as a session page (Notes, Sessions), which otherwise only happens if the tutor decides to. */
+const WRAP_UP = {
+  label: "Wrap up and save",
+  text: "Let's wrap up here. Save a session summary of what we covered and what I still need to clear up.",
+};
 
 interface LessonViewProps {
   turns: TutorTurn[];
@@ -61,6 +67,8 @@ interface LessonViewProps {
   /** The tutor can write vault notes (the desktop app, with a model). */
   canKeep: boolean;
   onOpenNote: (path: string) => void;
+  /** Start over with a fresh lesson (the tutor forgets this conversation). */
+  onNewLesson: () => void;
 }
 
 export const LessonView: React.FC<LessonViewProps> = (props) => {
@@ -157,6 +165,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         </LessonStrip>
         <article className="lesson-doc" aria-label="Lesson">
           <header className="lesson-head">
+            {turns.length > 0 && <NewLessonButton busy={isStreaming} onNew={props.onNewLesson} />}
             <h1
               className="lesson-title"
               style={focus ? { ["--glow" as string]: masteryColor(focus.mastery) } : undefined}
@@ -199,7 +208,13 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
           placeholder="Reply, ask, or think out loud…"
           onSend={onSend}
           busy={isStreaming}
-          chips={turns.length > 0 ? CHIPS : undefined}
+          chips={
+            turns.filter((t) => t.role === "assistant" && t.text.trim()).length >= 2
+              ? [...CHIPS, WRAP_UP]
+              : turns.some((t) => t.role === "assistant" && t.text.trim())
+                ? CHIPS
+                : undefined
+          }
           disabled={!canTeach}
           disabledHint="This is a preview. The tutor runs in the desktop app (npm run tauri:dev)."
           hint={
@@ -553,5 +568,33 @@ const KeepCard: React.FC<{
         </button>
       </div>
     </div>
+  );
+};
+
+/** Start over, asked once in place: the conversation is forgotten, the map and notes stay. */
+const NewLessonButton: React.FC<{ busy: boolean; onNew: () => void }> = ({ busy, onNew }) => {
+  const [asking, setAsking] = useState(false);
+  if (!asking)
+    return (
+      <button
+        type="button"
+        className="btn btn-sm lesson-new"
+        disabled={busy}
+        onClick={() => setAsking(true)}
+        title="Start a fresh lesson. Lumen forgets this conversation; your map and notes stay."
+      >
+        <RotateCcw size={13} /> New lesson
+      </button>
+    );
+  return (
+    <span className="lesson-new lesson-new-ask" role="alertdialog" aria-label="Start a new lesson?">
+      Clear this lesson?
+      <button type="button" className="btn btn-sm btn-primary" autoFocus onClick={() => (setAsking(false), onNew())}>
+        New lesson
+      </button>
+      <button type="button" className="btn btn-sm" onClick={() => setAsking(false)}>
+        Keep going
+      </button>
+    </span>
   );
 };

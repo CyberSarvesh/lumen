@@ -19,6 +19,12 @@ import { demo } from "./demo";
 import { previewHistory } from "./history";
 import { previewVault } from "./vault";
 
+export interface LessonInfo {
+  session_id: string;
+  started_at: string;
+  messages: number;
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -91,6 +97,10 @@ export const api = {
       ? invoke<VaultNote>("save_vault_note", { path, content })
       : Promise.resolve(previewVault.save(path, content)),
 
+  /** Moves the note to the vault's .trash folder (the preview just forgets it). */
+  deleteVaultNote: (path: string) =>
+    isTauriRuntime() ? invoke<void>("delete_vault_note", { path }) : Promise.resolve(previewVault.remove(path)),
+
   createVaultNote: (title: string, concept?: string | null, body?: string) =>
     isTauriRuntime()
       ? invoke<VaultNote>("create_vault_note", { title, concept: concept ?? null, body: body ?? null })
@@ -118,6 +128,19 @@ export const api = {
 
   /** Desktop only: a note's ties, from the vault's mirror in Relate. */
   noteTies: (path: string) => invoke<NoteTies>("vault_note_ties", { path }),
+
+  /** A web or mail link, in the system browser, never inside Lumen's own window. */
+  openExternal: (url: string) => {
+    if (!/^(https?:\/\/|mailto:)/i.test(url)) return Promise.resolve();
+    if (isTauriRuntime()) return invoke("open_external", { url });
+    window.open(url, "_blank", "noopener,noreferrer");
+    return Promise.resolve();
+  },
+
+  /** Desktop: the lesson in progress (the tutor keeps it across restarts). */
+  getLesson: () => invoke<LessonInfo>("get_lesson"),
+  /** Desktop: forget the conversation and start a new lesson. */
+  newLesson: () => invoke<LessonInfo>("new_lesson"),
 
   listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 

@@ -495,7 +495,8 @@ pub fn key_points(note_body: &str) -> Vec<String> {
             out.push(t.to_string());
         }
     };
-    for line in note_body.lines() {
+    let prose = crate::storage::vault::prose_only(note_body);
+    for line in prose.lines() {
         let l = line.trim();
         if let Some(h) = l.strip_prefix("## ").or_else(|| l.strip_prefix("### ")) {
             push(h);

@@ -4,7 +4,7 @@
 // completes [[links]] from your notes and your map. The tutor writes new notes or
 // proposes edits, which you review line by line before anything changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun } from "lucide-react";
+import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun, Trash2 } from "lucide-react";
 import type { ConceptNode, ExplainOutcome, NoteTies, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
 import { TryIt } from "./Inspector";
 import { RichMarkdown } from "../lib/markdown";
@@ -23,6 +23,7 @@ interface VaultViewProps {
   concepts: ConceptNode[];
   onSave: (path: string, content: string) => Promise<VaultNote>;
   onCreate: (title: string, concept?: string | null, body?: string) => Promise<VaultNote>;
+  onDelete: (path: string) => Promise<void>;
   onResolve: (id: string, accept: boolean) => Promise<void>;
   onOpenConcept: (id: string) => void;
   onAsk: (text: string) => void;
@@ -233,7 +234,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               ref={newRef}
               autoFocus
               value={creating}
-              placeholder="Name the idea"
+              placeholder="Title or idea, then Enter"
               list="vault-concepts"
               onChange={(e) => setCreating(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setCreating(null)}
@@ -315,17 +316,20 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 ))}
                 <span className="vault-file">{note.path}</span>
               </div>
-              {mode === "read" && (
-                <button
-                  type="button"
-                  className={`vault-fade-toggle ${fade ? "is-on" : ""}`}
-                  aria-pressed={fade}
-                  onClick={() => setFade((f) => !f)}
-                  title="Fade what you know well and mark what rests on faint ideas"
-                >
-                  <Sun size={13} /> Light by mastery
-                </button>
-              )}
+              <div className="vault-actions">
+              {/* Kept in place in every mode (hidden, not removed) so the tabs never jump. */}
+              <button
+                type="button"
+                className={`vault-fade-toggle ${fade ? "is-on" : ""}`}
+                aria-pressed={fade}
+                onClick={() => setFade((f) => !f)}
+                title="Fade what you know well, and mark lines that rest on faint ideas"
+                // Nothing to light on a note with no idea and no links; hidden in place otherwise.
+                style={{ visibility: mode === "read" ? "visible" : "hidden", display: concept || note.links.length ? undefined : "none" }}
+                tabIndex={mode === "read" ? 0 : -1}
+              >
+                <Sun size={13} /> Light by mastery
+              </button>
               <div className="seg-group vault-mode" role="tablist" aria-label="Mode">
                 <button type="button" role="tab" aria-selected={mode === "read"} className={mode === "read" ? "is-on" : ""} onClick={() => setMode("read")} title="Read (Ctrl+E)">
                   <BookOpen size={13} /> Read
@@ -343,6 +347,8 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 >
                   <MessageSquareQuote size={13} /> Explain
                 </button>
+              </div>
+              <DeleteNote title={note.title} onDelete={() => p.onDelete(note.path)} />
               </div>
             </header>
 
@@ -636,6 +642,39 @@ const WikiProse: React.FC<{
   );
 };
 
+/** Delete, asked twice in place: the note goes to the vault's .trash folder. */
+const DeleteNote: React.FC<{ title: string; onDelete: () => Promise<void> }> = ({ title, onDelete }) => {
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!asking)
+    return (
+      <button type="button" className="icon-btn vault-delete" onClick={() => setAsking(true)} title={`Delete “${title}”`} aria-label={`Delete ${title}`}>
+        <Trash2 size={14} />
+      </button>
+    );
+  return (
+    <>
+    <button type="button" className="icon-btn vault-delete" aria-hidden="true" tabIndex={-1} onClick={() => setAsking(false)}>
+      <Trash2 size={14} />
+    </button>
+    <span className="vault-delete-ask" role="alertdialog" aria-label={`Delete ${title}?`}>
+      {error ?? `Delete “${title}”?`}
+      <button
+        type="button"
+        className="btn btn-sm vault-delete-yes"
+        autoFocus
+        onClick={() => onDelete().catch((e) => setError(String(e)))}
+      >
+        Move to trash
+      </button>
+      <button type="button" className="btn btn-sm" onClick={() => (setAsking(false), setError(null))}>
+        Keep
+      </button>
+    </span>
+    </>
+  );
+};
+
 /** One line of text with [[links]] shown as names (for banners and reasons). */
 const WikiText: React.FC<{ text: string }> = ({ text }) => (
   <>
@@ -691,6 +730,7 @@ const NoteEditor: React.FC<{
   onSave: (path: string, content: string) => Promise<VaultNote>;
 }> = ({ note, notes, concepts, onSave }) => {
   const [title, setTitle] = useState(note.title);
+  const [conceptId, setConceptId] = useState(note.concept ?? "");
   const [body, setBody] = useState(() => note.body.replace(/^\n/, ""));
   const [status, setStatus] = useState<"saved" | "saving" | "dirty">("saved");
   const [ac, setAc] = useState<{ q: string; start: number; x: number; y: number; i: number } | null>(null);
@@ -703,6 +743,7 @@ const NoteEditor: React.FC<{
     if (!dirty.current && note.content !== base.current) {
       base.current = note.content;
       setTitle(note.title);
+      setConceptId(note.concept ?? "");
       setBody(note.body.replace(/^\n/, ""));
     }
   }, [note]);
@@ -714,16 +755,18 @@ const NoteEditor: React.FC<{
     const t = window.setTimeout(async () => {
       setStatus("saving");
       let content = withBody(base.current, `\n${body}`);
-      if (title.trim() && title.trim() !== splitFrontMatter(base.current).fields.title) {
+      const fm = splitFrontMatter(base.current).fields;
+      if (title.trim() && title.trim() !== fm.title) {
         content = withField(content, "title", title.trim());
       }
+      if (conceptId !== (fm.concept ?? "")) content = withField(content, "concept", conceptId);
       const saved = await onSave(note.path, content);
       base.current = saved.content;
       dirty.current = false;
       setStatus("saved");
     }, 650);
     return () => window.clearTimeout(t);
-  }, [body, title, note.path, onSave]);
+  }, [body, title, conceptId, note.path, onSave]);
 
   const options: Option[] = useMemo(() => {
     if (!ac) return [];
@@ -792,6 +835,27 @@ const NoteEditor: React.FC<{
           setTitle(e.target.value);
         }}
       />
+      <label className="vault-concept-pick">
+        <MapPin size={13} aria-hidden="true" />
+        <span>On your map</span>
+        <select
+          value={conceptId}
+          onChange={(e) => {
+            dirty.current = true;
+            setConceptId(e.target.value);
+          }}
+        >
+          <option value="">Not linked to an idea</option>
+          {conceptId && !concepts.some((c) => c.id === conceptId) && <option value={conceptId}>{conceptId}</option>}
+          {[...concepts]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {Math.round(c.mastery * 100)}%
+              </option>
+            ))}
+        </select>
+      </label>
       <div className="vault-ta-wrap">
         <textarea
           ref={ta}
@@ -850,6 +914,9 @@ const NoteEditor: React.FC<{
 
 /* ------------------------------------------------------------ suggestions */
 
+/** [[Target|shown]] → shown, [[Target]] → Target: the words as the note will read. */
+const linksAsNames = (md: string) => md.replace(/\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]+))?\]\]/g, (_, t: string, a?: string) => a ?? t);
+
 const SuggestionReview: React.FC<{
   s: VaultSuggestion;
   current: string;
@@ -859,6 +926,7 @@ const SuggestionReview: React.FC<{
   onClose: () => void;
 }> = ({ s, current, error, onAccept, onReject, onClose }) => {
   const lines = useMemo(() => lineDiff(splitFrontMatter(s.before).body, splitFrontMatter(s.after).body), [s]);
+  const [view, setView] = useState<"preview" | "changes">("preview");
   const stale = current !== s.before;
   const added = lines.filter((l) => l.kind === "add").length;
   const removed = lines.filter((l) => l.kind === "del").length;
@@ -884,14 +952,28 @@ const SuggestionReview: React.FC<{
           <X size={16} />
         </button>
       </header>
-      <ol className="vault-diff">
-        {lines.map((l, i) => (
-          <li key={i} className={`is-${l.kind}`}>
-            <span aria-hidden="true">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>
-            <code>{l.text || " "}</code>
-          </li>
-        ))}
-      </ol>
+      <div className="seg-group vault-mode vault-review-view" role="tablist" aria-label="Show">
+        <button type="button" role="tab" aria-selected={view === "preview"} className={view === "preview" ? "is-on" : ""} onClick={() => setView("preview")}>
+          <Eye size={13} /> As it will read
+        </button>
+        <button type="button" role="tab" aria-selected={view === "changes"} className={view === "changes" ? "is-on" : ""} onClick={() => setView("changes")}>
+          <Pencil size={13} /> Line changes
+        </button>
+      </div>
+      {view === "preview" ? (
+        <div className="vault-review-preview">
+          <RichMarkdown content={linksAsNames(splitFrontMatter(s.after).body)} className="prose" />
+        </div>
+      ) : (
+        <ol className="vault-diff">
+          {lines.map((l, i) => (
+            <li key={i} className={`is-${l.kind}`}>
+              <span aria-hidden="true">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : " "}</span>
+              <code>{l.text || " "}</code>
+            </li>
+          ))}
+        </ol>
+      )}
       {(stale || error) && (
         <p className="vault-review-warn">
           {error ?? "You've edited this note since Lumen suggested this, so accepting it would overwrite your changes. Reject it, or ask again."}
@@ -1019,7 +1101,7 @@ const ExplainPanel: React.FC<{
         </p>
         {!concept && (
           <p className="explain-warn">
-            This note isn't linked to an idea on your map yet, so there's nothing to light up. Link it in Edit (concept), or
+            This note isn't linked to an idea on your map yet, so there's nothing to light up. Pick its idea under the title in Edit, or
             just practise here.
           </p>
         )}

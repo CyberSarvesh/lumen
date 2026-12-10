@@ -64,6 +64,19 @@ function withTransition(update: () => void, kind: "view" | "theme" = "view") {
   t.finished?.finally(() => delete document.documentElement.dataset.vt);
 }
 
+const LESSON_KEY = "lumen.lesson";
+
+/** The screen's copy of the last lesson, if any. */
+function readSavedLesson(): { sessionId: string; turns: TutorTurn[]; anchors: Record<string, string>; focusId: string | null; path?: LearningPathResponse | null } | null {
+  try {
+    const raw = localStorage.getItem(LESSON_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && typeof v.sessionId === "string" && Array.isArray(v.turns) ? { anchors: {}, focusId: null, ...v } : null;
+  } catch {
+    return null;
+  }
+}
+
 export const App: React.FC = () => {
   const desktop = isTauriRuntime();
   const [view, setViewRaw] = useState<View>("map");
@@ -111,6 +124,8 @@ export const App: React.FC = () => {
     () => (localStorage.getItem("lumen.notesTab") as "vault" | "sessions") ?? "vault"
   );
   const [anchors, setAnchors] = useState<Record<string, string>>({});
+  // The lesson's id on the desktop; the screen's copy of the lesson is kept under it.
+  const [lessonId, setLessonId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingComponentAction | null>(null);
   const [turns, setTurns] = useState<TutorTurn[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -302,11 +317,49 @@ export const App: React.FC = () => {
         setNotes(pages);
         setApiKeyStatus(keyStat);
         if (!keyStat.configured) setShowSettings(true);
+        // Pick the lesson up where it was left, if the tutor still holds it.
+        const lesson = await api.getLesson();
+        const saved = readSavedLesson();
+        if (saved && saved.sessionId === lesson.session_id && lesson.messages > 0) {
+          setTurns(saved.turns.map((t) => ({ ...t, streaming: false } as TutorTurn)));
+          setAnchors(saved.anchors);
+          if (saved.focusId) setFocusId(saved.focusId);
+          if (saved.path) setPath(saved.path);
+        }
+        setLessonId(lesson.session_id);
       } catch (err) {
         console.error("Startup failed:", err);
       }
     })();
   }, [desktop, refreshGraph, refreshNotes, refreshVault, startPreview]);
+
+  // Keep the screen's copy of the lesson beside the tutor's (desktop only).
+  useEffect(() => {
+    if (!desktop || !lessonId || isStreaming) return;
+    if (turns.length === 0) localStorage.removeItem(LESSON_KEY);
+    else
+      try {
+        localStorage.setItem(LESSON_KEY, JSON.stringify({ sessionId: lessonId, turns, anchors, focusId, path }));
+      } catch {
+        // Full storage: the lesson still lives on in the tutor; only the screen copy is lost.
+      }
+  }, [desktop, lessonId, turns, anchors, focusId, path, isStreaming]);
+
+  /** Start over: a fresh lesson, a tutor that forgets the old conversation. */
+  const newLesson = useCallback(async () => {
+    stopDemo.current?.();
+    if (desktop) {
+      const l = await api.newLesson();
+      setLessonId(l.session_id);
+    }
+    setTurns([]);
+    setAnchors({});
+    setPendingAction(null);
+    setIsStreaming(false);
+    setPath(null);
+    setMapPath(false);
+    localStorage.removeItem(LESSON_KEY);
+  }, [desktop]);
 
   /** Put an instrument into the lesson at the latest tutor turn (or a new block). */
   const anchorInstrument = useCallback((componentId: string) => {
@@ -896,6 +949,7 @@ export const App: React.FC = () => {
             vault={vault}
             canKeep={desktop && canTeach}
             onOpenNote={openNote}
+            onNewLesson={newLesson}
           />
         )}
 
@@ -908,6 +962,11 @@ export const App: React.FC = () => {
               const n = await api.saveVaultNote(path, content);
               setVault((v) => v.map((x) => (x.path === n.path ? n : x)));
               return n;
+            }}
+            onDelete={async (path) => {
+              await api.deleteVaultNote(path);
+              setVault((v) => v.filter((x) => x.path !== path));
+              setSuggestions((s) => s.filter((x) => x.path !== path));
             }}
             onCreate={async (title, concept, body) => {
               const n = await api.createVaultNote(title, concept, body);

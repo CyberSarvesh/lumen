@@ -1,3 +1,5 @@
+import { proseOnly } from "./vault";
+
 // Explain it back: the same rubric the Rust Assessor uses (agent/assessor.rs),
 // so the browser preview grades exactly as the desktop app does. Keep in step.
 
@@ -9,7 +11,7 @@ export function keyPoints(noteBody: string): string[] {
     if ((t.match(/[\p{L}\p{N}]/gu) ?? []).length < 3) return;
     if (!out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
   };
-  for (const line of noteBody.split(/\r?\n/)) {
+  for (const line of proseOnly(noteBody).split(/\r?\n/)) {
     const l = line.trim();
     const h = l.match(/^#{2,3} (.+)$/);
     if (h) push(h[1]);

@@ -26,10 +26,29 @@ export function splitFrontMatter(raw: string): { fields: Record<string, string>;
   return { fields, block: m[0], body: text.slice(m[0].length) };
 }
 
+/**
+ * The prose of a note: fenced blocks and `inline code` blanked out, so JSON in
+ * a drawing (`"edges": [["A","B"]]`) is never read as `[[links]]`. Same as
+ * prose_only in storage/vault.rs.
+ */
+export function proseOnly(body: string): string {
+  let fenced = false;
+  return body
+    .split("\n")
+    .map((line) => {
+      if (line.trimStart().startsWith("```")) {
+        fenced = !fenced;
+        return "";
+      }
+      return fenced ? "" : line.replace(/`[^`]*`/g, (m) => " ".repeat(m.length));
+    })
+    .join("\n");
+}
+
 /** `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` → `Target`. */
 export function extractLinks(body: string): string[] {
   const out: string[] = [];
-  for (const m of body.matchAll(/\[\[([^\]\n]+)\]\]/g)) {
+  for (const m of proseOnly(body).matchAll(/\[\[([^\]\n]+)\]\]/g)) {
     const t = m[1].split(/[|#]/)[0].trim();
     if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
   }
@@ -199,6 +218,11 @@ export const previewVault = {
     s.files[path] = { content, at };
     save(s);
     return parseNote(path, content, at);
+  },
+  remove(path: string): void {
+    const s = load();
+    delete s.files[path];
+    save(s);
   },
   create(title: string, concept?: string | null, body = ""): VaultNote {
     const s = load();

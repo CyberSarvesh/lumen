@@ -25,7 +25,9 @@ export default defineConfig({
         }
       : undefined,
     watch: {
-      ignored: ["**/src-tauri/**"],
+      // The app writes these while it runs (notes, the graph, lessons): a change
+      // there is data, not code, and must not reload the page under you.
+      ignored: ["**/src-tauri/**", "**/vault/**", "**/data/**", "**/sessions/**"],
     },
   },
 });

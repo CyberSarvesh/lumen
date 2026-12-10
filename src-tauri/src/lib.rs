@@ -18,12 +18,81 @@ use uuid::Uuid;
 
 pub struct AppState {
     pub store: GraphStore,
-    pub session_id: String,
-    pub session_started_at: String,
+    /// (session id, started at) of the lesson in progress; a new lesson replaces it.
+    pub session: Mutex<(String, String)>,
     pub conversation: Mutex<Vec<ChatMessage>>,
     pub manifests: Mutex<Vec<ComponentManifest>>,
     pub active_components: Mutex<serde_json::Map<String, JsonValue>>,
     pub recent_events: Mutex<Vec<InteractionEvent>>,
+}
+
+/// Open a web or mail link in the system browser. Only http(s) and mailto,
+/// passed as one argument (no shell), so a link can never run anything.
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    let u = url.trim();
+    let lower = u.to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:"))
+        || u.chars().any(|c| c.is_whitespace() || c == '"')
+    {
+        return Err("Only web and mail links can be opened".into());
+    }
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", u]);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg(u);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(u);
+        c
+    };
+    cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+impl AppState {
+    fn sid(&self) -> String {
+        self.session.lock().map(|g| g.0.clone()).unwrap_or_default()
+    }
+    fn started_at(&self) -> String {
+        self.session.lock().map(|g| g.1.clone()).unwrap_or_default()
+    }
+}
+
+fn new_session_ids() -> (String, String) {
+    (format!("sess-{}", &Uuid::new_v4().to_string()[..8]), Utc::now().to_rfc3339())
+}
+
+/// The lesson in progress: its id (the screen keeps its own copy of the
+/// lesson under it) and how many messages the tutor holds.
+#[tauri::command]
+fn get_lesson(state: State<AppState>) -> JsonValue {
+    let n = state.conversation.lock().map(|c| c.len()).unwrap_or(0);
+    json!({ "session_id": state.sid(), "started_at": state.started_at(), "messages": n })
+}
+
+/// Start a fresh lesson: the tutor forgets the conversation (each reply sends
+/// the whole of it, so a long lesson grows slower and dearer), and a new
+/// session id begins. Saved session notes and the map are untouched.
+#[tauri::command]
+fn new_lesson(state: State<AppState>) -> Result<JsonValue, String> {
+    if let Ok(mut c) = state.conversation.lock() {
+        c.clear();
+    }
+    let ids = new_session_ids();
+    if let Ok(mut s) = state.session.lock() {
+        *s = ids.clone();
+    }
+    storage::clear_current_lesson();
+    Ok(json!({ "session_id": ids.0, "started_at": ids.1, "messages": 0 }))
 }
 
 #[tauri::command]
@@ -109,7 +178,7 @@ fn report_interaction_event(
     event: InteractionEvent,
 ) -> Result<(), String> {
     let _ = append_session_log(
-        &state.session_id,
+        &state.sid(),
         AgentActionLogEntry {
             timestamp: Utc::now().to_rfc3339(),
             agent: "learner".to_string(),
@@ -136,7 +205,7 @@ async fn send_tutor_message(
     focus_concept: Option<String>,
 ) -> Result<(), String> {
     let _ = append_session_log(
-        &state.session_id,
+        &state.sid(),
         AgentActionLogEntry {
             timestamp: Utc::now().to_rfc3339(),
             agent: "learner".to_string(),
@@ -170,8 +239,8 @@ async fn send_tutor_message(
     let updated = run_agent_turn(
         app.clone(),
         state.store.clone(),
-        state.session_id.clone(),
-        state.session_started_at.clone(),
+        state.sid(),
+        state.started_at(),
         history,
         focus_concept,
         manifests,
@@ -182,6 +251,11 @@ async fn send_tutor_message(
 
     match updated {
         Ok(new_history) => {
+            let _ = storage::save_current_lesson(&storage::CurrentLesson {
+                session_id: state.sid(),
+                started_at: state.started_at(),
+                conversation: new_history.clone(),
+            });
             if let Ok(mut conv) = state.conversation.lock() {
                 *conv = new_history;
             }
@@ -200,7 +274,7 @@ fn submit_check_answer(
     state: State<AppState>,
     submission: CheckSubmission,
 ) -> Result<AssessorOutcome, String> {
-    let outcome = assess_submission(&state.store, &state.session_id, &submission)
+    let outcome = assess_submission(&state.store, &state.sid(), &submission)
         .map_err(|e| e.to_string())?;
     let _ = app.emit("agent:assessor_event", &outcome);
     let _ = app.emit(
@@ -229,7 +303,7 @@ fn explain_vault_note(
         .concept
         .clone()
         .ok_or_else(|| "Link this note to an idea on your map first, so there is something to light up.".to_string())?;
-    let outcome = assess_explanation(&state.store, &state.session_id, &concept, &note.title, &note.body, &explanation)
+    let outcome = assess_explanation(&state.store, &state.sid(), &concept, &note.title, &note.body, &explanation)
         .map_err(|e| e.to_string())?;
     let _ = app.emit(
         "graph:updated",
@@ -296,6 +370,14 @@ fn save_vault_note(state: State<AppState>, path: String, content: String) -> Res
     let note = vault::write_note(&vault::vault_dir(), &path, &content).map_err(|e| e.to_string())?;
     state.store.mirror_vault(&vault::vault_dir());
     Ok(note)
+}
+
+/// Move a note to the vault's .trash folder; the Relate mirror forgets it.
+#[tauri::command]
+fn delete_vault_note(state: State<AppState>, path: String) -> Result<(), String> {
+    vault::trash_note(&vault::vault_dir(), &path).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    Ok(())
 }
 
 #[tauri::command]
@@ -407,14 +489,16 @@ pub fn run() {
     let store = GraphStore::open_or_seed(&store_path)
         .expect("Failed to open or seed Relate knowledge graph store");
 
-    let session_id = format!("sess-{}", &Uuid::new_v4().to_string()[..8]);
-    let session_started_at = Utc::now().to_rfc3339();
+    // Carry on the lesson that was open when Lumen last closed, if any.
+    let (session, conversation) = match storage::load_current_lesson() {
+        Some(l) if !l.session_id.is_empty() => ((l.session_id, l.started_at), l.conversation),
+        _ => (new_session_ids(), Vec::new()),
+    };
 
     let app_state = AppState {
         store,
-        session_id,
-        session_started_at,
-        conversation: Mutex::new(Vec::new()),
+        session: Mutex::new(session),
+        conversation: Mutex::new(conversation),
         manifests: Mutex::new(Vec::new()),
         active_components: Mutex::new(serde_json::Map::new()),
         recent_events: Mutex::new(Vec::new()),
@@ -423,6 +507,10 @@ pub fn run() {
     tauri::Builder::default()
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
+            open_external,
+            delete_vault_note,
+            get_lesson,
+            new_lesson,
             get_full_graph,
             get_concept_detail,
             get_mastery_history,
