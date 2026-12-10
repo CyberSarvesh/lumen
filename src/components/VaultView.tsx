@@ -75,13 +75,33 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
   // A request from elsewhere: each one is acted on once (by its n), including
   // the one that was waiting when the vault mounted.
   const handled = useRef(0);
+  const newRef = useRef<HTMLInputElement>(null);
+
+  // Ctrl+E switches the open note between reading and editing.
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  const reviewRef = useRef(reviewing);
+  reviewRef.current = reviewing;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "e") return;
+      if (!noteRef.current || reviewRef.current) return;
+      e.preventDefault();
+      setMode((m) => (m === "edit" ? "read" : "edit"));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     const r = p.request;
     if (!r || r.n === handled.current) return;
     handled.current = r.n;
     if (r.kind === "open") {
       if (notes.some((x) => x.path === r.path)) open(r.path);
-    } else setCreating("");
+    } else {
+      setCreating((c) => c ?? "");
+      window.setTimeout(() => newRef.current?.focus(), 0);
+    }
     p.onRequestHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.request, notes, open]);
@@ -154,7 +174,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               onKeyDown={(e) => e.key === "Escape" && setQuery("")}
             />
           </label>
-          <button type="button" className="icon-btn" title="New note" aria-label="New note" onClick={() => setCreating("")}>
+          <button type="button" className="icon-btn" title="New note (Ctrl+N)" aria-label="New note" aria-keyshortcuts="Control+N" onClick={() => setCreating("")}>
             <FilePlus2 size={16} />
           </button>
         </div>
@@ -167,6 +187,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
             }}
           >
             <input
+              ref={newRef}
               autoFocus
               value={creating}
               placeholder="Name the idea"
@@ -243,10 +264,10 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 </button>
               )}
               <div className="seg-group vault-mode" role="tablist" aria-label="Mode">
-                <button type="button" role="tab" aria-selected={mode === "read"} className={mode === "read" ? "is-on" : ""} onClick={() => setMode("read")}>
+                <button type="button" role="tab" aria-selected={mode === "read"} className={mode === "read" ? "is-on" : ""} onClick={() => setMode("read")} title="Read (Ctrl+E)">
                   <BookOpen size={13} /> Read
                 </button>
-                <button type="button" role="tab" aria-selected={mode === "edit"} className={mode === "edit" ? "is-on" : ""} onClick={() => setMode("edit")}>
+                <button type="button" role="tab" aria-selected={mode === "edit"} className={mode === "edit" ? "is-on" : ""} onClick={() => setMode("edit")} title="Edit (Ctrl+E)">
                   <Pencil size={13} /> Edit
                 </button>
                 <button

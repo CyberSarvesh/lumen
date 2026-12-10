@@ -153,7 +153,8 @@ export const App: React.FC = () => {
     );
   }, []);
 
-  // Keyboard: Ctrl+K finds an idea or note, Ctrl+1/2/3 moves between rooms.
+  // Keyboard: Ctrl+K finds an idea or note, Ctrl+N starts a note, Ctrl+1/2/3
+  // moves between rooms (Ctrl+E, read/edit, lives in the vault).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -161,6 +162,12 @@ export const App: React.FC = () => {
       if (k === "k") {
         e.preventDefault();
         setShowPalette((s) => !s);
+      } else if (k === "n" && !e.shiftKey) {
+        // A new vault note, from anywhere.
+        e.preventDefault();
+        setVaultRequest({ kind: "new", n: Date.now() });
+        setNotesTab("vault");
+        setView("notes");
       } else if (k === "1" || k === "2" || k === "3") {
         e.preventDefault();
         setView(k === "1" ? "map" : k === "2" ? "lesson" : "notes");
@@ -728,6 +735,16 @@ export const App: React.FC = () => {
       { id: "go-map", label: "Go to your map", hint: "Ctrl+1", run: () => setView("map") },
       { id: "go-lesson", label: "Go to the lesson", hint: "Ctrl+2", run: () => setView("lesson") },
       { id: "go-notes", label: "Go to your notes", hint: "Ctrl+3", run: () => setView("notes") },
+      {
+        id: "new-note",
+        label: "New note",
+        hint: "Ctrl+N",
+        run: () => {
+          setVaultRequest({ kind: "new", n: Date.now() });
+          setNotesTab("vault");
+          setView("notes");
+        },
+      },
       {
         id: "theme",
         label: theme === "night" ? "Switch to daylight" : "Switch to night",
