@@ -7225,3 +7225,13 @@ mark.find {
 
 /* Canvas worlds (particles, grids) */
 .lumen-visual .lv-world-canvas { display: block; width: 100%; border-radius: 8px; background: color-mix(in srgb, var(--canvas-bg) 70%, var(--surface)); border: 1px solid var(--line); touch-action: none; image-rendering: auto; }
+
+/* Field arrows */
+.lumen-visual .lv-field-arrow line, .lumen-visual .lv-field-arrow path { stroke: var(--text-soft); stroke-width: 1.4; fill: none; stroke-linecap: round; }
+.lumen-visual .lv-field-line { fill: none; stroke-width: 1.8; opacity: 0.9; stroke-linecap: round; }
+.lumen-visual .lv-charge { stroke: var(--canvas-bg); stroke-width: 2; }
+.lumen-visual .lv-charge.is-pos { fill: #e5645a; }
+.lumen-visual .lv-charge.is-neg { fill: #6e8cff; }
+.lumen-visual .lv-charge.is-draggable { cursor: grab; touch-action: none; }
+.lumen-visual .lv-charge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.lumen-visual .lv-charge-sign { fill: #fff; font-size: 16px; font-weight: 700; pointer-events: none; }
