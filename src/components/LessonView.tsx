@@ -87,6 +87,38 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   const matcher = useConceptMatcher(conceptList);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Point at an idea in the lesson text and the strip shows where it sits on
+  // your map: the lesson and the map are one picture.
+  const [pointed, setPointed] = useState<string | null>(null);
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root) return;
+    let t = 0;
+    const at = (e: Event) => (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".clink")?.dataset.id ?? null;
+    const on = (e: Event) => {
+      const id = at(e);
+      if (!id) return;
+      window.clearTimeout(t);
+      setPointed(id);
+    };
+    const off = (e: Event) => {
+      if (!at(e)) return;
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setPointed(null), 260);
+    };
+    root.addEventListener("mouseover", on);
+    root.addEventListener("mouseout", off);
+    root.addEventListener("focusin", on);
+    root.addEventListener("focusout", off);
+    return () => {
+      window.clearTimeout(t);
+      root.removeEventListener("mouseover", on);
+      root.removeEventListener("mouseout", off);
+      root.removeEventListener("focusin", on);
+      root.removeEventListener("focusout", off);
+    };
+  }, []);
+
   // When the tutor drives an instrument, light it up for a moment and bring it into view.
   const [driven, setDriven] = useState<Driven | null>(null);
   useEffect(() => {
@@ -118,6 +150,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
           onOpenConcept={props.onOpenConcept}
           onTeach={(name) => onSend(`Teach me ${name}.`)}
           canTeach={canTeach}
+          pointed={pointed}
         >
           <CalibrationBadge />
         </LessonStrip>

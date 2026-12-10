@@ -6832,3 +6832,46 @@ mark.find {
   color: var(--text-soft);
   font-size: 14px;
 }
+
+/* ================================================== lesson strip: pointing */
+
+/* An idea pointed at in the lesson text pulses on the strip. */
+.ego-point {
+  fill: none;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ego-point 1.4s var(--ease) infinite;
+  pointer-events: none;
+}
+
+@keyframes ego-point {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.strip-bar li.is-pointed button {
+  outline: 1.5px solid var(--c);
+  outline-offset: 2px;
+  animation: strip-point 1.4s var(--ease) infinite;
+}
+
+@keyframes strip-point {
+  50% {
+    outline-offset: 4px;
+    outline-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ego-point,
+  .strip-bar li.is-pointed button {
+    animation: none;
+  }
+}

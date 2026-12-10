@@ -6,7 +6,7 @@ import React, { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ConceptNode, LearningPathResponse } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
-import type { Analysis } from "../lib/graphMath";
+import { relationTo, type Analysis } from "../lib/graphMath";
 
 const READY = 0.6;
 
@@ -17,6 +17,8 @@ interface LessonStripProps {
   onOpenConcept: (id: string) => void;
   onTeach: (name: string) => void;
   canTeach: boolean;
+  /** An idea pointed at in the lesson text: pulse it here and say where it sits. */
+  pointed?: string | null;
   /** Extra content on the right (calibration). */
   children?: React.ReactNode;
 }
@@ -28,6 +30,7 @@ export const LessonStrip: React.FC<LessonStripProps> = ({
   onOpenConcept,
   onTeach,
   canTeach,
+  pointed = null,
   children,
 }) => {
   const [hover, setHover] = useState<string | null>(null);
@@ -46,18 +49,22 @@ export const LessonStrip: React.FC<LessonStripProps> = ({
   if (!focus && !path) return null;
   const lit = steps.filter((s) => s.mastery >= READY).length;
   const next = steps.find((s) => s.mastery < READY);
-  const hovered = hover ? live(hover) : null;
+  const shownId = hover ?? pointed;
+  const hovered = shownId ? live(shownId) : null;
+  const where = hovered && !hover ? relationTo(analysis, focus?.id ?? null, hovered.id, steps.filter((s) => !s.goal).map((s) => s.id)) : "";
 
   return (
     <div className="strip" role="region" aria-label="Where this lesson sits on your map">
-      {focus && <EgoMap focus={live(focus.id) ?? focus} analysis={analysis} onHover={setHover} onOpen={onOpenConcept} />}
+      {focus && (
+        <EgoMap focus={live(focus.id) ?? focus} analysis={analysis} onHover={setHover} onOpen={onOpenConcept} pointed={pointed} />
+      )}
 
       <div className="strip-path">
         <p className="strip-line">
           {hovered ? (
             <>
               <strong>{hovered.name}</strong> · {Math.round(hovered.mastery * 100)}% {masteryWord(hovered.mastery)}
-              <span className="strip-hint"> · click to open on the map</span>
+              <span className="strip-hint"> · {where || "click to open on the map"}</span>
             </>
           ) : path ? (
             <>
@@ -77,7 +84,7 @@ export const LessonStrip: React.FC<LessonStripProps> = ({
             {steps.map((s) => (
               <li
                 key={s.id}
-                className={`${s.mastery >= READY ? "is-lit" : ""} ${s.id === next?.id ? "is-next" : ""} ${s.goal ? "is-goal" : ""}`}
+                className={`${s.mastery >= READY ? "is-lit" : ""} ${s.id === next?.id ? "is-next" : ""} ${s.goal ? "is-goal" : ""} ${s.id === pointed ? "is-pointed" : ""}`}
                 style={{ ["--c" as string]: masteryColor(s.mastery), ["--m" as string]: Math.max(0.08, s.mastery) }}
               >
                 <button
@@ -112,7 +119,8 @@ const EgoMap: React.FC<{
   analysis: Analysis;
   onHover: (id: string | null) => void;
   onOpen: (id: string) => void;
-}> = ({ focus, analysis, onHover, onOpen }) => {
+  pointed: string | null;
+}> = ({ focus, analysis, onHover, onOpen, pointed }) => {
   const W = 236,
     H = 72;
   const pick = (ids: string[]) =>
@@ -133,7 +141,7 @@ const EgoMap: React.FC<{
   const node = (c: ConceptNode, x: number, y: number, big = false) => (
     <g
       key={c.id}
-      className={`ego-node ${big ? "is-focus" : ""}`}
+      className={`ego-node ${big ? "is-focus" : ""} ${c.id === pointed ? "is-pointed" : ""}`}
       transform={`translate(${x} ${y})`}
       onMouseEnter={() => onHover(c.id)}
       onMouseLeave={() => onHover(null)}
@@ -145,6 +153,7 @@ const EgoMap: React.FC<{
       {/* keyed on mastery: a change re-runs the ignite animation */}
       <circle key={c.mastery} r={big ? 7 : r(c)} className="ego-core" fill={masteryColor(c.mastery)} />
       {big && <circle r={11} className="ego-ring" />}
+      {c.id === pointed && <circle r={big ? 13 : 8} className="ego-point" stroke={masteryColor(c.mastery)} />}
       <title>{`${c.name} · ${Math.round(c.mastery * 100)}%`}</title>
     </g>
   );

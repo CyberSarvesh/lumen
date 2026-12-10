@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layoutConcepts, spread } from "../light";
+import { analyse, relationTo } from "../graphMath";
 import type { ConceptNode, GraphEdge } from "../../types/lumen";
 
 describe("spread", () => {
@@ -100,5 +101,24 @@ describe("layoutConcepts", () => {
 
   it("survives a prerequisite cycle", () => {
     expect(() => layoutConcepts([node("x", "maths"), node("y", "maths")], [pre("x", "y"), pre("y", "x")])).not.toThrow();
+  });
+});
+
+
+describe("relationTo", () => {
+  const c = (id: string) => ({ id, name: id.toUpperCase(), mastery: 0.5, importance: 0.5 }) as never;
+  const e = (s: string, t: string) => ({ id: `${s}-${t}`, source: s, target: t, edge_type: "PREREQUISITE_OF" });
+  // a -> b -> f -> d -> e ; x apart
+  const A = analyse([c("a"), c("b"), c("f"), c("d"), c("e"), c("x")], [e("a", "b"), e("b", "f"), e("f", "d"), e("d", "e")]);
+
+  it("says where an idea sits relative to the lesson's idea", () => {
+    expect(relationTo(A, "f", "f")).toBe("the idea of this lesson");
+    expect(relationTo(A, "f", "b")).toBe("F rests on it");
+    expect(relationTo(A, "f", "d")).toBe("it opens once F is lit");
+    expect(relationTo(A, "f", "a")).toBe("beneath F, 2 steps down");
+    expect(relationTo(A, "f", "e")).toBe("2 steps beyond F");
+    expect(relationTo(A, "f", "x")).toBe("elsewhere on your map");
+    expect(relationTo(A, "f", "a", ["a", "b", "f"])).toBe("step 1 of 3 on your way");
+    expect(relationTo(A, null, "a")).toBe("on your map");
   });
 });

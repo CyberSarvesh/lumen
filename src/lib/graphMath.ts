@@ -142,3 +142,24 @@ export const RELATION_WORDS: Record<string, string> = {
   APPLIES_TO: "applies to",
   RELATED_TO: "relates to",
 };
+
+/**
+ * Where an idea sits relative to the idea being taught, in words: for the lesson
+ * strip, when you point at an idea in the lesson text.
+ */
+export function relationTo(a: Analysis, focusId: string | null, id: string, pathIds: string[] = []): string {
+  const c = a.byId.get(id);
+  if (!c) return "";
+  if (!focusId || !a.byId.has(focusId)) return "on your map";
+  if (id === focusId) return "the idea of this lesson";
+  const focus = a.byId.get(focusId)!.name;
+  const stepOf = pathIds.indexOf(id);
+  const up = walk(a, focusId, "up").get(id);
+  if (up === 1) return `${focus} rests on it`;
+  const down = walk(a, focusId, "down").get(id);
+  if (down === 1) return `it opens once ${focus} is lit`;
+  if (stepOf >= 0) return `step ${stepOf + 1} of ${pathIds.length} on your way`;
+  if (up) return `beneath ${focus}, ${up} steps down`;
+  if (down) return `${down} steps beyond ${focus}`;
+  return "elsewhere on your map";
+}
