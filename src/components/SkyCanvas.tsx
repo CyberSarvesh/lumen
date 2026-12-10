@@ -205,7 +205,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   const weights = useRef({ radiant: 1, constellation: 0, ladder: 0 });
   const pal = useRef<Palette | null>(null);
   const igniteStart = useRef(performance.now());
-  const flashes = useRef(new Map<string, number>());
+  /** id -> when its flash starts and how strong it is (a ripple fades with distance). */
+  const flashes = useRef(new Map<string, { at: number; k: number }>());
   const simStart = useRef(0);
   const drag = useRef<{
     kind: "node" | "pan" | "mini";
@@ -283,7 +284,15 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   }, [theme]);
 
   useEffect(() => {
-    if (flashId) flashes.current.set(flashId, performance.now());
+    if (!flashId) return;
+    // The idea whose light changed flares, and the light ripples on through
+    // what it opens, a step at a time, fading as it goes.
+    const now = performance.now();
+    flashes.current.set(flashId, { at: now, k: 1 });
+    for (const [id, hop] of walk(analysis, flashId, "down", 3)) {
+      flashes.current.set(id, { at: now + 260 + hop * WAVE_MS, k: 0.75 * Math.pow(0.7, hop - 1) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flashId]);
 
   useEffect(() => {
@@ -1037,9 +1046,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         const m = masteryOf(b);
         const col = temperature(pl, m);
         const glowR = (night ? 9 + 25 * m : 8 + 16 * m) * (0.6 + 0.4 * b.c.importance) * zs;
-        const flashAt = flashes.current.get(b.c.id);
-        let flash = flashAt ? 1 - (now - flashAt) / FLASH_MS : 0;
-        if (flash <= 0 && flashAt) flashes.current.delete(b.c.id);
+        const fl = flashes.current.get(b.c.id);
+        const local = fl ? (now - fl.at) / FLASH_MS : -1;
+        let flash = fl && local >= 0 && local < 1 ? (1 - local) * fl.k : 0;
+        if (fl && local >= 1) flashes.current.delete(b.c.id);
         if (p.sim && b.c.id !== p.sim.id) {
           // the ripple of a what-if passes through each idea once
           const hop = p.sim.ripple.get(b.c.id);

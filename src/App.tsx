@@ -94,6 +94,13 @@ export const App: React.FC = () => {
   const [mapPath, setMapPath] = useState(false); // draw the path on the map only when asked
   const [focusId, setFocusId] = useState<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
+  // A flash plays when the map shows it (now, or on your next visit), once:
+  // leaving the map clears it, so it doesn't replay every time you come back.
+  const lastView = useRef(view);
+  useEffect(() => {
+    if (lastView.current === "map" && view !== "map") setFlashId(null);
+    lastView.current = view;
+  }, [view]);
   const [notes, setNotes] = useState<NotebookPage[]>([]);
   const [vault, setVault] = useState<VaultNote[]>([]);
   const [suggestions, setSuggestions] = useState<VaultSuggestion[]>([]);
@@ -475,6 +482,7 @@ export const App: React.FC = () => {
         setGraph((g) =>
           g ? { ...g, concepts: g.concepts.map((c) => (c.id === card.concept_id ? { ...c, mastery: next } : c)) } : g
         );
+        if (graded) setFlashId(card.concept_id);
         if (graded) {
           recordPreviewPoint({
             concept_id: card.concept_id,
