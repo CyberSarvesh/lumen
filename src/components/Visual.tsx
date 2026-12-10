@@ -13,6 +13,7 @@ import { GridVisual } from "./GridVisual";
 import { FieldVisual } from "./FieldVisual";
 import { TrialsVisual } from "./TrialsVisual";
 import { StepsVisual } from "./StepsVisual";
+import { CircuitVisual } from "./CircuitVisual";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
 
@@ -44,6 +45,8 @@ export const Visual: React.FC<{ source: string }> = ({ source }) => {
         <CurvesVisual spec={s} />
       ) : s.type === "geometry" ? (
         <GeometryVisual spec={s} />
+      ) : s.type === "circuit" ? (
+        <CircuitVisual spec={s} />
       ) : s.type === "steps" ? (
         <StepsVisual spec={s} />
       ) : s.type === "trials" ? (

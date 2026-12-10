@@ -7248,3 +7248,20 @@ mark.find {
 .lumen-visual .lv-step-note { margin: 0.5rem 0 0.2rem; color: var(--text); font-size: 0.92rem; min-height: 2.6em; }
 .lumen-visual .lv-step-scrub { width: 100%; margin-top: 0.4rem; accent-color: var(--accent); }
 .lv-sim-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Circuits */
+.lumen-visual .lv-wire { stroke: var(--text-soft); stroke-width: 2.2; stroke-linecap: round; }
+.lumen-visual .lv-part { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lumen-visual .lv-part-sign { fill: var(--text); stroke: none; font-size: 11px; font-weight: 700; }
+.lumen-visual .lv-glow { fill: #ffd166; filter: blur(5px); }
+.lumen-visual .lv-switch { cursor: pointer; }
+.lumen-visual .lv-switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lumen-visual .lv-junction { fill: var(--text-soft); }
+.lumen-visual .lv-charge-dot { fill: #ffd166; opacity: 0.9; }
+.lumen-visual .lv-charge-arrow { fill: none; stroke: #ffd166; stroke-width: 2; }
+.lumen-visual .lv-part-label { fill: var(--text); font-size: 11.5px; font-family: inherit; }
+.lumen-visual .lv-part-label.is-faint { fill: var(--text-faint); }
+.lumen-visual .lv-volt { fill: var(--text-faint); font-size: 10.5px; font-family: inherit; }
+.lv-circuit-table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--text-soft); }
+.lv-circuit-table th, .lv-circuit-table td { text-align: right; padding: 0.15rem 0.5rem; border-bottom: 1px solid var(--line); }
+.lv-circuit-table th:first-child, .lv-circuit-table td:first-child { text-align: left; color: var(--text); }

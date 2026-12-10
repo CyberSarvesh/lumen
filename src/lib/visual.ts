@@ -8,6 +8,7 @@
 
 import { parseExprWith, type Params } from "./expr";
 import { normalizeSim, type SimSpec } from "./sim";
+import { normalizeCircuit, type CircuitSpec } from "./circuit";
 import { normalizeSteps, type StepsSpec } from "./steps";
 import { normalizeTrials, type TrialsSpec } from "./trials";
 import { normalizeField, type FieldSpec } from "./field";
@@ -68,7 +69,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec | FieldSpec | TrialsSpec | StepsSpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec | FieldSpec | TrialsSpec | StepsSpec | CircuitSpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -129,6 +130,9 @@ export function normalize(input: string | unknown): Normalized {
       case "geometry":
       case "geometric":
         return { ok: true, spec: normalizeGeometry(raw, title) };
+      case "circuit":
+      case "schematic":
+        return { ok: true, spec: normalizeCircuit(raw, title) };
       case "steps":
       case "algorithm":
       case "stepbystep":
@@ -163,7 +167,7 @@ export function normalize(input: string | unknown): Normalized {
       case "flowchart":
         return { ok: true, spec: diagram(raw, title) };
       default:
-        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar" or "geometry".` };
+        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar", "geometry", "particles", "grid", "field", "trials", "steps" or "circuit".` };
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message };
