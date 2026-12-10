@@ -27,7 +27,7 @@ import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
 import { explainDelta, scoreExplanation } from "./lib/explain";
-import { addLearnerConcept, removeLearnerConcept } from "./lib/growMap";
+import { addLearnerConcept, removeLearnerConcept, saveAdded } from "./lib/growMap";
 import { noteExcerpt, noteFor } from "./lib/keep";
 import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
 import { PreviewMenu } from "./components/PreviewMenu";
@@ -665,6 +665,7 @@ export const App: React.FC = () => {
       } else {
         if (!graph) throw new Error("The map isn't loaded yet");
         next = addLearnerConcept(graph, name, subject, restsOn);
+        saveAdded(next);
       }
       setGraph(next);
       return next.concepts.find((c) => !before.has(c.id))?.id ?? "";
@@ -681,6 +682,7 @@ export const App: React.FC = () => {
       } else {
         if (!graph) throw new Error("The map isn't loaded yet");
         next = removeLearnerConcept(graph, id);
+        saveAdded(next);
       }
       setGraph(next);
     },

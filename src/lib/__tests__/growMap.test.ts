@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addLearnerConcept, conceptId, removeLearnerConcept, unmappedLinks, whyItStays } from "../growMap";
+import {
+  addLearnerConcept,
+  conceptId,
+  mergeAdded,
+  pickAdded,
+  removeLearnerConcept,
+  unmappedLinks,
+  whyItStays,
+} from "../growMap";
 import type { ConceptNode, FullGraphResponse } from "../../types/lumen";
 
 const c = (id: string, name: string, mastery = 0.5): ConceptNode => ({
@@ -56,5 +64,24 @@ describe("notes grow the map", () => {
     const back = removeLearnerConcept(removeLearnerConcept(b, "adamw"), "adam");
     expect(back.concepts.map((x) => x.id)).toEqual(g.concepts.map((x) => x.id));
     expect(back.edges).toEqual(g.edges);
+  });
+
+  it("puts saved ideas back on a fresh map, never twice", () => {
+    const grown = addLearnerConcept(addLearnerConcept(g, "Adam", "ai", ["derivative"]), "AdamW", "ai", ["adam"]);
+    const saved = pickAdded(grown);
+    expect(saved.concepts.map((x) => x.id)).toEqual(["adam", "adamw"]);
+    expect(saved.edges).toHaveLength(2);
+
+    const back = mergeAdded(g, saved);
+    expect(back.concepts.map((x) => x.id)).toEqual(grown.concepts.map((x) => x.id));
+    expect(back.edges).toEqual(grown.edges);
+    expect(mergeAdded(back, saved)).toBe(back);
+
+    // The snapshot now has an idea of that name: the saved copy gives way, and
+    // its edges go with it.
+    const later = { ...g, concepts: [...g.concepts, c("adam-official", "ADAM")] };
+    const merged = mergeAdded(later, saved);
+    expect(merged.concepts.map((x) => x.id)).toEqual(["derivative", "momentum", "adam-official", "adamw"]);
+    expect(merged.edges).toEqual([]);
   });
 });

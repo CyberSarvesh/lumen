@@ -19,6 +19,7 @@ interface DemoData {
 
 import { previewHistory } from "./history";
 import { currentPack } from "./demoPacks";
+import { loadAdded, mergeAdded } from "./growMap";
 
 const EMPTY: DemoData = {
   graph: { concepts: [], edges: [], misconceptions: [], sessions: [], store_path: ":memory:" },
@@ -50,7 +51,8 @@ function load(): Promise<DemoData> {
 
 export const demo = {
   async graph(subject?: string | null): Promise<FullGraphResponse> {
-    const { graph } = await load();
+    // Ideas you added from your notes in this browser come back with the map.
+    const graph = mergeAdded((await load()).graph, loadAdded());
     if (!subject) return graph;
     const keep = new Set(graph.concepts.filter((c) => c.subject === subject).map((c) => c.id));
     return {

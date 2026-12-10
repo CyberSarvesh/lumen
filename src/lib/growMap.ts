@@ -1,6 +1,7 @@
 // Notes grow the map: the preview's copy of GraphStore::add_learner_concept
 // (graph/tools.rs). Same rules: never overwrite, unique ids, real prerequisites.
-import type { ConceptNode, FullGraphResponse } from "../types/lumen";
+import type { ConceptNode, FullGraphResponse, GraphEdge } from "../types/lumen";
+import { packKey } from "./demoPacks";
 
 export const SUBJECTS = ["maths", "physics", "ai"] as const;
 
@@ -91,4 +92,58 @@ export function removeLearnerConcept(g: FullGraphResponse, id: string): FullGrap
     edges: g.edges.filter((e) => e.source !== id && e.target !== id),
     misconceptions: g.misconceptions.filter((m) => m.concept_id !== id),
   };
+}
+
+/* ------------------------------------------------ the preview remembers them */
+
+/** What the preview keeps of the ideas you added: them, and their edges. */
+export interface AddedIdeas {
+  concepts: ConceptNode[];
+  edges: GraphEdge[];
+}
+
+/** Your ideas in a graph, with every edge that touches one. */
+export function pickAdded(g: FullGraphResponse): AddedIdeas {
+  const concepts = g.concepts.filter((c) => c.learner_added);
+  const ids = new Set(concepts.map((c) => c.id));
+  return { concepts, edges: g.edges.filter((e) => ids.has(e.source) || ids.has(e.target)) };
+}
+
+/**
+ * A snapshot with your saved ideas put back. An idea whose name the snapshot
+ * now has is dropped (never two of one idea), and so is an edge to an idea
+ * that isn't there any more.
+ */
+export function mergeAdded(g: FullGraphResponse, saved: AddedIdeas): FullGraphResponse {
+  const ids = new Set(g.concepts.map((c) => c.id));
+  const names = new Set(g.concepts.map((c) => c.name.trim().toLowerCase()));
+  const extra = saved.concepts.filter((c) => !ids.has(c.id) && !names.has(c.name.trim().toLowerCase()));
+  if (!extra.length) return g;
+  for (const c of extra) ids.add(c.id);
+  const have = new Set(g.edges.map((e) => e.id));
+  const edges = saved.edges.filter((e) => ids.has(e.source) && ids.has(e.target) && !have.has(e.id));
+  return {
+    ...g,
+    concepts: [...g.concepts, ...extra.map((c) => ({ ...c, learner_added: true }))],
+    edges: [...g.edges, ...edges],
+  };
+}
+
+const ADDED_KEY = () => packKey("lumen.addedIdeas");
+
+export function loadAdded(): AddedIdeas {
+  try {
+    const s = JSON.parse(localStorage.getItem(ADDED_KEY()) ?? "null");
+    if (Array.isArray(s?.concepts) && Array.isArray(s?.edges)) return s;
+  } catch {
+    /* nothing saved, or not readable: start without */
+  }
+  return { concepts: [], edges: [] };
+}
+
+/** Keep the preview's added ideas for the next visit (called after add and remove). */
+export function saveAdded(g: FullGraphResponse) {
+  const a = pickAdded(g);
+  if (a.concepts.length) localStorage.setItem(ADDED_KEY(), JSON.stringify(a));
+  else localStorage.removeItem(ADDED_KEY());
 }
