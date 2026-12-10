@@ -6326,6 +6326,64 @@ mark.find {
   padding: 8px 11px;
 }
 
+/* Reaction Rate & Equilibrium: the flask beside the graph */
+.rx-equation {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.rx-dh {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.rx-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.rx-stage .rx-box {
+  border-right: 1px solid var(--line);
+  cursor: default;
+}
+
+.rx-stage .rx-graph {
+  cursor: default;
+}
+
+.instrument .component-controls > .slider-group:has(+ .slider-group),
+.instrument .component-controls > .slider-group + .slider-group {
+  flex: 1 1 240px;
+}
+
+.instrument .component-controls > .rx-readouts {
+  flex: 1 1 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.rx-readouts .rx-small {
+  font-size: 16px;
+}
+
+@media (max-width: 720px) {
+  .rx-stage {
+    grid-template-columns: 1fr;
+  }
+  .rx-stage .rx-box {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .instrument .component-controls > .rx-readouts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* x0 in prose: a small upright subscript that doesn't push the line apart */
 .math-sub {
   font-size: 0.7em;
