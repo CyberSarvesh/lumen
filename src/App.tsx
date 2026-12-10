@@ -461,7 +461,7 @@ export const App: React.FC = () => {
     [send]
   );
 
-  const submitCheck = useCallback(
+  const gradeCheck = useCallback(
     async (card: CheckCardData, a: CheckAnswer): Promise<AssessorOutcome | null> => {
       // Preview: no Assessor, so grade against the answer key here and light the
       // local map, so the reward and the strip can be seen without the desktop app.
@@ -551,6 +551,26 @@ export const App: React.FC = () => {
       return outcome;
     },
     [send, desktop, graph, refreshGraph, demoTutor, playDemo]
+  );
+
+  // Record the verdict on the turn itself, so the lesson knows which checks are
+  // done (the next one takes the keyboard; a passed one can end the lesson).
+  const submitCheck = useCallback(
+    async (card: CheckCardData, a: CheckAnswer): Promise<AssessorOutcome | null> => {
+      const outcome = await gradeCheck(card, a);
+      setTurns((ts) =>
+        ts.map((t) =>
+          t.checkCard?.id === card.id
+            ? {
+                ...t,
+                checkCard: { ...t.checkCard, answered: true, correct: Boolean(outcome?.graded && outcome.correct), answerGiven: a.answer },
+              }
+            : t
+        )
+      );
+      return outcome;
+    },
+    [gradeCheck]
   );
 
   const openOnMap = useCallback(
