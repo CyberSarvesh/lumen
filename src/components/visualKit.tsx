@@ -5,7 +5,7 @@ export const COLORS = ["var(--canvas-curve)", "var(--canvas-tangent)", "var(--ca
 export const W = 640;
 
 export const fmt = (v: number) => {
-  if (!isFinite(v)) return "â€”";
+  if (!isFinite(v)) return "—";
   const a = Math.abs(v);
   if (a !== 0 && (a < 1e-3 || a >= 1e5)) return v.toExponential(2);
   return String(+v.toPrecision(4));
@@ -84,3 +84,12 @@ export const svgPoint = (svg: SVGSVGElement, e: React.PointerEvent) => {
   return { x: ((e.clientX - r.left) / r.width) * vb.width, y: ((e.clientY - r.top) / r.height) * vb.height };
 };
 
+
+/** A range input whose lit track follows the thumb (the CSS reads --fill). Use it for every slider. */
+export const Range: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ style, ...props }) => {
+  const min = Number(props.min ?? 0);
+  const max = Number(props.max ?? 100);
+  const v = Number(props.value ?? (min + max) / 2);
+  const pct = max > min ? Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100)) : 0;
+  return <input type="range" {...props} style={{ ...style, ["--fill" as string]: `${pct}%` }} />;
+};

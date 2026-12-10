@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from "react";
 import { equalView, type ParametricSpec } from "../lib/shapes";
-import { Axes, COLORS, Legend, W, X, Y, type Frame } from "./visualKit";
+import { Axes, COLORS, Legend, W, X, Y, type Frame, Range } from "./visualKit";
 import type { Params } from "../lib/expr";
 
 const N = 600;
@@ -78,7 +78,7 @@ export const CurvesVisual: React.FC<{ spec: ParametricSpec }> = ({ spec }) => {
               <span>
                 {s.label} = <b>{+env[s.name].toFixed(3)}</b>
               </span>
-              <input type="range" min={s.min} max={s.max} step={s.step} value={env[s.name]} onChange={(e) => setEnv({ ...env, [s.name]: Number(e.target.value) })} aria-label={s.label} />
+              <Range min={s.min} max={s.max} step={s.step} value={env[s.name]} onChange={(e) => setEnv({ ...env, [s.name]: Number(e.target.value) })} aria-label={s.label} />
             </label>
           ))}
         </div>

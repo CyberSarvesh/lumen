@@ -2,7 +2,7 @@
 // interactive. The spec language lives in lib/visual.ts.
 
 import React, { useMemo, useRef, useState } from "react";
-import { layoutDiagram, niceTicks, normalize, type ChartSpec, type DiagramSpec, type FunctionSpec, type VectorsSpec } from "../lib/visual";
+import { layoutDiagram, niceTicks, normalize, type ChartSpec, type DiagramSpec, type FunctionSpec, type VectorsSpec, type VisualSpec } from "../lib/visual";
 import type { Params } from "../lib/expr";
 
 import { SimulationVisual } from "./Simulation";
@@ -14,12 +14,13 @@ import { FieldVisual } from "./FieldVisual";
 import { TrialsVisual } from "./TrialsVisual";
 import { StepsVisual } from "./StepsVisual";
 import { CircuitVisual } from "./CircuitVisual";
+import { InViewContext, useOnScreen } from "./simKit";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
 
-/** A ```visual block's source â†’ a drawing, or a gentle note saying what's wrong. */
-export const Visual: React.FC<{ source: string }> = ({ source }) => {
-  const parsed = useMemo(() => normalize(source), [source]);
+/** A ```visual block's source → a drawing, or a gentle note saying what's wrong. */
+export const Visual: React.FC<{ source: string; hint?: string }> = ({ source, hint = "" }) => {
+  const parsed = useMemo(() => normalize(source, hint), [source, hint]);
   if (!parsed.ok) {
     return (
       <figure className="lumen-visual is-error" role="note">
@@ -31,9 +32,15 @@ export const Visual: React.FC<{ source: string }> = ({ source }) => {
       </figure>
     );
   }
-  const s = parsed.spec;
+  return <Drawn spec={parsed.spec} />;
+};
+
+const Drawn: React.FC<{ spec: VisualSpec }> = ({ spec: s }) => {
+  const ref = useRef<HTMLElement | null>(null);
+  const onScreen = useOnScreen(ref);
   return (
-    <figure className="lumen-visual" data-type={s.type}>
+    <InViewContext.Provider value={onScreen}>
+    <figure className="lumen-visual" data-type={s.type} ref={ref}>
       {s.title && <figcaption className="lumen-visual-title">{s.title}</figcaption>}
       {s.type === "function" ? (
         <FunctionVisual spec={s} />
@@ -63,6 +70,7 @@ export const Visual: React.FC<{ source: string }> = ({ source }) => {
         <DiagramVisual spec={s} />
       )}
     </figure>
+    </InViewContext.Provider>
   );
 };
 
@@ -209,7 +217,7 @@ const FunctionVisual: React.FC<{ spec: FunctionSpec }> = ({ spec }) => {
         )}
         {area !== null && (
           <text className="lv-note" x={W - frame.m.r - 6} y={frame.m.t + 14} textAnchor="end">
-            area â‰ˆ {fmt(area)}
+            area ≈ {fmt(area)}
           </text>
         )}
       </svg>
@@ -220,7 +228,7 @@ const FunctionVisual: React.FC<{ spec: FunctionSpec }> = ({ spec }) => {
             {spec.functions.map((fn, i) => (
               <span key={i} style={{ color: COLORS[i % COLORS.length] }}>
                 {" "}
-                Â· {fn.label || "y"} = {fmt(fn.f(hover, env))}
+                · {fn.label || "y"} = {fmt(fn.f(hover, env))}
               </span>
             ))}
           </>
@@ -359,7 +367,7 @@ const ChartVisual: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
             {spec.series.map((s, i) => (
               <span key={i} style={{ color: COLORS[i % COLORS.length] }}>
                 {" "}
-                Â· {s.label || "value"} {fmt(s.data[hover] ?? NaN)}
+                · {s.label || "value"} {fmt(s.data[hover] ?? NaN)}
               </span>
             ))}
           </>
@@ -461,14 +469,14 @@ const VectorsVisual: React.FC<{ spec: VectorsSpec }> = ({ spec }) => {
       <div className="lv-readout">
         {vs.map((v, i) => (
           <span key={i} style={{ color: COLORS[i % COLORS.length] }}>
-            {i ? " Â· " : ""}
+            {i ? " · " : ""}
             {v.label} = ({fmt(v.x)}, {fmt(v.y)}), |{v.label}| = {fmt(Math.hypot(v.x, v.y))}
           </span>
         ))}
         {spec.sum && vs.length > 1 && (
           <span>
             {" "}
-            Â· sum = ({fmt(sum[0])}, {fmt(sum[1])})
+            · sum = ({fmt(sum[0])}, {fmt(sum[1])})
           </span>
         )}
         <span className="lv-hint"> Drag a tip to change it.</span>
@@ -482,14 +490,18 @@ const VectorsVisual: React.FC<{ spec: VectorsSpec }> = ({ spec }) => {
 const DiagramVisual: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
   const [hover, setHover] = useState<string | null>(null);
   const { layer, order, layers } = useMemo(() => layoutDiagram(spec), [spec]);
-  const right = spec.direction === "right";
   const label = new Map(spec.nodes.map((n) => [n.id, n.label]));
-  const boxW = (id: string) => Math.min(170, Math.max(56, (label.get(id) ?? id).length * 7.2 + 22));
+  const boxW = (id: string) => Math.min(300, Math.max(56, (label.get(id) ?? id).length * 7.2 + 22));
   const boxH = 30;
   const maxPer = Math.max(...layers.map((l) => l.length));
-  // Spacing: across layers and within a layer.
-  const along = right ? Math.min(190, (W - 40) / Math.max(layers.length, 1)) : 74;
-  const across = right ? 50 : Math.min(180, (W - 40) / Math.max(maxPer, 1));
+  const widest = Math.max(56, ...spec.nodes.map((n) => boxW(n.id)));
+  // A left-to-right chain too long for the width turns downward rather than
+  // letting its boxes overlap; anything still too wide widens the drawing.
+  const fitsRight = layers.length * (widest + 36) + 40 <= W;
+  const right = spec.direction === "right" && (fitsRight || layers.length <= maxPer);
+  const along = right ? Math.max(widest + 36, Math.min(190, (W - 40) / Math.max(layers.length, 1))) : 74;
+  const across = right ? 50 : Math.max(widest + 16, Math.min(180, (W - 40) / Math.max(maxPer, 1)));
+  const VW = Math.max(W, right ? layers.length * along + 40 : maxPer * across + 40);
   const H = right ? Math.max(120, maxPer * across + 30) : layers.length * along + 20;
   const pos = (id: string) => {
     const li = layer.get(id)!;
@@ -500,7 +512,7 @@ const DiagramVisual: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
       const y = H / 2 + (j - (count - 1) / 2) * across;
       return { x, y };
     }
-    const x = W / 2 + (j - (count - 1) / 2) * across;
+    const x = VW / 2 + (j - (count - 1) / 2) * across;
     const y = 20 + li * along + boxH / 2;
     return { x, y };
   };
@@ -508,7 +520,7 @@ const DiagramVisual: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
   const ids = useMemo(() => Math.random().toString(36).slice(2, 8), []);
 
   return (
-    <svg className="lv-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Diagram: ${spec.edges.map((e) => `${label.get(e.from)} to ${label.get(e.to)}`).join("; ")}`}>
+    <svg className="lv-svg" viewBox={`0 0 ${VW} ${H}`} role="img" aria-label={`Diagram: ${spec.edges.map((e) => `${label.get(e.from)} to ${label.get(e.to)}`).join("; ")}`}>
       <defs>
         <marker id={`lvd-${ids}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" className="lv-arrowhead" />
@@ -527,7 +539,7 @@ const DiagramVisual: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
           <g key={i} className={`lv-edge ${lit(e) ? "" : "is-dim"}`}>
             <path d={d} markerEnd={`url(#lvd-${ids})`} />
             {e.label && (
-              <text className="lv-edge-label" x={(ax + bx) / 2} y={(ay + by) / 2 - 5} textAnchor="middle">
+              <text className="lv-edge-label" x={(ax + bx) / 2 + (right ? 0 : 7)} y={(ay + by) / 2 + (right ? -5 : 4)} textAnchor={right ? "middle" : "start"}>
                 {e.label}
               </text>
             )}
@@ -538,7 +550,7 @@ const DiagramVisual: React.FC<{ spec: DiagramSpec }> = ({ spec }) => {
         const p = pos(n.id);
         const w = boxW(n.id);
         const near = !hover || hover === n.id || spec.edges.some((e) => (e.from === hover && e.to === n.id) || (e.to === hover && e.from === n.id));
-        const text = n.label.length > 22 ? `${n.label.slice(0, 21)}â€¦` : n.label;
+        const text = n.label.length > 40 ? `${n.label.slice(0, 39)}…` : n.label;
         return (
           <g key={n.id} className={`lv-node ${near ? "" : "is-dim"} ${hover === n.id ? "is-hover" : ""}`} onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)}>
             <rect x={p.x - w / 2} y={p.y - boxH / 2} width={w} height={boxH} rx={8} />

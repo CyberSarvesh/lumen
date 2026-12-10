@@ -3,7 +3,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { fieldAt, seeds, trace, type Charge, type FieldSpec } from "../lib/field";
-import { Axes, COLORS, W, X, Y, fmt, invX, svgPoint, type Frame } from "./visualKit";
+import { Axes, COLORS, W, X, Y, fmt, invX, svgPoint, type Frame, Range } from "./visualKit";
 
 type Vec = [number, number];
 
@@ -148,7 +148,7 @@ export const FieldVisual: React.FC<{ spec: FieldSpec }> = ({ spec }) => {
               <span>
                 {s.label} = <b>{fmt(env[s.name])}</b>
               </span>
-              <input type="range" min={s.min} max={s.max} step={s.step} value={env[s.name]} onChange={(e) => setEnv({ ...env, [s.name]: Number(e.target.value) })} aria-label={s.label} />
+              <Range min={s.min} max={s.max} step={s.step} value={env[s.name]} onChange={(e) => setEnv({ ...env, [s.name]: Number(e.target.value) })} aria-label={s.label} />
             </label>
           ))}
         </div>

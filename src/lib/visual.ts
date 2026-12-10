@@ -99,7 +99,35 @@ const pair = (v: unknown): [number, number] | null => {
 const LIMITS = { functions: 6, sliders: 4, points: 30, series: 6, values: 400, vectors: 12, nodes: 40, edges: 80 };
 
 /** Read JSON text (or an object) into a strict spec, or say what's wrong. */
-export function normalize(input: string | unknown): Normalized {
+/** Every name `type` (or a fence's label) may take. */
+export const VISUAL_TYPES = new Set([
+  "function", "plot", "graph", "chart", "line", "bar", "scatter", "parametric", "curve", "polar",
+  "geometry", "geometric", "circuit", "schematic", "steps", "algorithm", "stepbystep", "trials",
+  "random", "experiment", "montecarlo", "field", "vectorfield", "slopefield", "electric", "grid",
+  "cells", "automaton", "particles", "gas", "simulation", "sim", "simulate", "animation", "vectors",
+  "vector", "diagram", "flow", "flowchart",
+]);
+
+/**
+ * Guess the type of a spec that left `type` out, from its keys. Models (cheap
+ * ones especially) often drop it when the fence label already says it.
+ */
+export function inferType(raw: Loose): string {
+  const has = (...k: string[]) => k.some((x) => raw[x] !== undefined);
+  if (has("parts") && has("nodes")) return "circuit";
+  if (has("vars", "rules", "rates", "equations", "state")) return "simulation";
+  if (has("curves")) return "parametric";
+  if (has("charges", "fx", "u")) return "field";
+  if (has("nodes") && has("edges") && !has("algorithm", "frames")) return "diagram";
+  if (has("algorithm", "frames")) return "steps";
+  if (has("vectors")) return "vectors";
+  if (has("series", "labels")) return "chart";
+  if (has("functions", "fns", "expr", "expressions")) return "function";
+  if (has("shapes") && has("points")) return "geometry";
+  return "";
+}
+
+export function normalize(input: string | unknown, hint = ""): Normalized {
   let raw: unknown = input;
   if (typeof input === "string") {
     try {
@@ -109,7 +137,9 @@ export function normalize(input: string | unknown): Normalized {
     }
   }
   if (!isObj(raw)) return { ok: false, error: "A visual is a JSON object, like {\"type\": \"function\", \"functions\": [\"x^2\"]}" };
-  const type = str(raw.type).toLowerCase();
+  const given = str(raw.type).toLowerCase();
+  const h = hint.toLowerCase();
+  const type = given || (VISUAL_TYPES.has(h) && h !== "graph" && h !== "plot" ? h : "") || inferType(raw) || (h === "graph" || h === "plot" ? "function" : "");
   const title = str(raw.title) || undefined;
   try {
     switch (type) {

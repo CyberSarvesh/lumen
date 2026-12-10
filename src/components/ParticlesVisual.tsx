@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Particles, type ParticleSpec } from "../lib/particles";
 import { PlayBar, prefersReducedMotion, useLoop } from "./simKit";
-import { COLORS, fmt } from "./visualKit";
+import { COLORS, fmt, Range } from "./visualKit";
 
 export const PALETTE: Record<string, string> = {
   blue: "#8fa4ff",
@@ -147,7 +147,7 @@ export const ParticlesVisual: React.FC<{ spec: ParticleSpec }> = ({ spec }) => {
               <span>
                 {s.label} = <b>{fmt(vals[s.name])}</b>
               </span>
-              <input type="range" min={s.min} max={s.max} step={s.step} value={vals[s.name]} onChange={(e) => change(s.name, Number(e.target.value))} aria-label={s.label} />
+              <Range min={s.min} max={s.max} step={s.step} value={vals[s.name]} onChange={(e) => change(s.name, Number(e.target.value))} aria-label={s.label} />
             </label>
           ))}
         </div>

@@ -1,14 +1,36 @@
 // Shared by every live drawing: the animation loop and the play bar.
 
-import React, { useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+
+/**
+ * Whether the drawing is on screen. A live drawing far down a reply would
+ * otherwise run unseen and be finished by the time the learner scrolls to it.
+ */
+export const InViewContext = createContext(true);
+export const useInView = () => useContext(InViewContext);
+
+/** Tracks whether `ref` is on screen; true where IntersectionObserver is missing (tests). */
+export function useOnScreen(ref: React.RefObject<Element | null>) {
+  const [on, setOn] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return on;
+}
 import { Pause, Play, RotateCcw } from "lucide-react";
 
 /** Calls `tick(realSeconds)` every frame while `active`. Seconds are clamped so a stalled tab doesn't jump. */
 export function useLoop(active: boolean, tick: (seconds: number) => void) {
   const cb = useRef(tick);
   cb.current = tick;
+  const inView = useInView();
+  const on = active && inView;
   useEffect(() => {
-    if (!active) return;
+    if (!on) return;
     let raf = 0;
     let last = performance.now();
     const frame = (now: number) => {
@@ -19,7 +41,7 @@ export function useLoop(active: boolean, tick: (seconds: number) => void) {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [active]);
+  }, [on]);
 }
 
 export const prefersReducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { Mark, NodeState, StepsSpec } from "../lib/steps";
 import { prefersReducedMotion, useLoop } from "./simKit";
-import { COLORS, W } from "./visualKit";
+import { COLORS, W, Range } from "./visualKit";
 
 const MARK_COLOR: Record<Mark | "none", string> = {
   none: COLORS[0],
@@ -180,7 +180,7 @@ export const StepsVisual: React.FC<{ spec: StepsSpec }> = ({ spec }) => {
           step {Math.min(i, last) + 1} of {last + 1}
         </span>
       </div>
-      <input className="lv-step-scrub" type="range" min={0} max={last} value={Math.min(i, last)} onChange={(e) => go(Number(e.target.value))} aria-label="Step" />
+      <Range className="lv-step-scrub" min={0} max={last} value={Math.min(i, last)} onChange={(e) => go(Number(e.target.value))} aria-label="Step" />
     </>
   );
 };

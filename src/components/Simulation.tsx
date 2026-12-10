@@ -5,7 +5,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { Sim, type SimShape, type SimSpec } from "../lib/sim";
-import { Axes, COLORS, Legend, W, X, Y, fmt, type Frame } from "./visualKit";
+import { useInView } from "./simKit";
+import { Axes, COLORS, Legend, W, X, Y, fmt, type Frame, Range } from "./visualKit";
 
 const NAMED: Record<string, string> = {
   blue: COLORS[0],
@@ -77,8 +78,9 @@ export const SimulationVisual: React.FC<{ spec: SimSpec }> = ({ spec }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const inView = useInView();
   useEffect(() => {
-    if (!running) return;
+    if (!running || !inView) return;
     let raf = 0;
     let last = performance.now();
     const frame = (now: number) => {
@@ -96,7 +98,7 @@ export const SimulationVisual: React.FC<{ spec: SimSpec }> = ({ spec }) => {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, speed]);
+  }, [running, speed, inView]);
 
   const setParam = (name: string, value: number) => {
     const next = { ...params, [name]: value };
@@ -235,7 +237,7 @@ export const SimulationVisual: React.FC<{ spec: SimSpec }> = ({ spec }) => {
               <span>
                 {p.label} = <b>{fmt(params[p.name])}</b>
               </span>
-              <input type="range" min={p.min} max={p.max} step={p.step} value={params[p.name]} onChange={(e) => setParam(p.name, Number(e.target.value))} aria-label={p.label} />
+              <Range min={p.min} max={p.max} step={p.step} value={params[p.name]} onChange={(e) => setParam(p.name, Number(e.target.value))} aria-label={p.label} />
             </label>
           ))}
         </div>

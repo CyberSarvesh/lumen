@@ -39,3 +39,33 @@ describe("fenced blocks", () => {
     expect(out).toContain("prose-list");
   });
 });
+
+// What a cheap model actually wrote: a correct circuit with no "type", fenced as circuit or json.
+const RC = `{
+  "nodes": {"a": [0, 0], "b": [4, 0], "c": [4, 2.5], "d": [0, 2.5]},
+  "parts": [
+    {"kind": "battery", "a": "d", "b": "a", "v": 9},
+    {"kind": "resistor", "a": "a", "b": "b", "r": "R"},
+    {"kind": "capacitor", "a": "b", "b": "c", "c": 0.1},
+    {"kind": "switch", "a": "c", "b": "d", "closed": true}
+  ],
+  "ground": "a",
+  "params": [{"name": "R", "min": 5, "max": 100, "value": 20}]
+}`;
+
+describe("forgiving drawings", () => {
+  it("draws a spec with no type from its fence label or its keys", () => {
+    for (const lang of ["circuit", "json", "", "visual"]) {
+      const out = html("```" + lang + "\n" + RC + "\n```");
+      expect(out, lang).toContain("lumen-visual");
+      expect(out, lang).not.toContain('class="code-block"');
+    }
+    expect(html('```graph\n{"functions":["x^2"]}\n```')).toContain("lumen-visual");
+    expect(html('```diagram\n{"nodes":["a","b"],"edges":[["a","b"]]}\n```')).toContain("lumen-visual");
+  });
+
+  it("keeps ordinary JSON and code as code", () => {
+    expect(html('```json\n{"name": "lumen", "version": 1}\n```')).toContain('class="code-block"');
+    expect(html("```\nplain text\n```")).toContain('class="code-block"');
+  });
+});

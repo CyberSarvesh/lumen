@@ -1,5 +1,6 @@
 import React from "react";
 import { Visual } from "../components/Visual";
+import { normalize, VISUAL_TYPES } from "./visual";
 import { EmbeddedInstrument } from "../components/EmbeddedInstrument";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 
@@ -99,6 +100,15 @@ export function splitFences(content: string): Segment[] {
 
 const VISUAL_LANGS = new Set(["visual", "plot", "chart", "diagram", "graph", "animation", "simulate", "world"]);
 const INSTRUMENT_LANGS = new Set(["instrument", "simulation", "sim"]);
+// Fences whose JSON is drawn only if it really is a drawing; otherwise shown as code.
+const MAYBE_VISUAL_LANGS = new Set(["", "json", "json5", "js", "javascript"]);
+
+/** Is this fence a drawing? By its label, or (for json / unlabelled) by its contents. */
+function isVisualFence(lang: string, body: string, closed: boolean): boolean {
+  if (VISUAL_LANGS.has(lang) || (VISUAL_TYPES.has(lang) && !INSTRUMENT_LANGS.has(lang))) return true;
+  if (!closed || !MAYBE_VISUAL_LANGS.has(lang) || !body.trim().startsWith("{")) return false;
+  return normalize(body).ok;
+}
 
 /** Lightweight scholarly Markdown + KaTeX renderer, with drawings and simulations. */
 export const RichMarkdown: React.FC<{ content: string; className?: string }> = ({
@@ -114,17 +124,18 @@ export const RichMarkdown: React.FC<{ content: string; className?: string }> = (
       return;
     }
     const key = `f${sIdx}`;
-    if (VISUAL_LANGS.has(seg.lang) || INSTRUMENT_LANGS.has(seg.lang)) {
+    const visual = isVisualFence(seg.lang, seg.body, seg.closed);
+    if (visual || INSTRUMENT_LANGS.has(seg.lang)) {
       if (!seg.closed) {
         blocks.push(
           <div key={key} className="lumen-visual is-pending">
             Drawing…
           </div>
         );
-      } else if (VISUAL_LANGS.has(seg.lang) || seg.body.trim().startsWith("{")) {
+      } else if (visual || seg.body.trim().startsWith("{")) {
         blocks.push(
           <Guarded key={key} source={seg.body}>
-            <Visual source={seg.body} />
+            <Visual source={seg.body} hint={seg.lang} />
           </Guarded>
         );
       } else {

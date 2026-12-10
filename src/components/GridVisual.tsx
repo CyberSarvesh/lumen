@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Grid, RULES, type GridSpec } from "../lib/grid";
 import { PlayBar, prefersReducedMotion, useLoop } from "./simKit";
-import { COLORS, Legend, fmt } from "./visualKit";
+import { COLORS, Legend, fmt, Range } from "./visualKit";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const mix = (c1: number[], c2: number[], t: number) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
@@ -143,8 +143,7 @@ export const GridVisual: React.FC<{ spec: GridSpec }> = ({ spec }) => {
               <span>
                 {s.label} = <b>{fmt(vals[s.name] ?? s.value)}</b>
               </span>
-              <input
-                type="range"
+              <Range
                 min={s.min}
                 max={s.max}
                 step={s.step}

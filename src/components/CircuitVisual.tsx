@@ -4,19 +4,19 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Circuit, unitOf, type CircuitSpec, type Part, type Solution } from "../lib/circuit";
 import { PlayBar, prefersReducedMotion, useLoop } from "./simKit";
-import { COLORS, W, fmt } from "./visualKit";
+import { COLORS, W, fmt, Range } from "./visualKit";
 
 const SYM = 23; // half the length of a symbol along its wire
 
 const si = (v: number, unit: string) => {
   const a = Math.abs(v);
-  if (a === 0) return `0 ${unit}`;
+  // A charged capacitor's current decays forever; past a micro-unit, call it 0.
+  if (a < 1e-6) return `0 ${unit}`;
   if (a >= 1e6) return `${+(v / 1e6).toPrecision(3)} M${unit}`;
   if (a >= 1e3) return `${+(v / 1e3).toPrecision(3)} k${unit}`;
   if (a >= 1) return `${+v.toPrecision(3)} ${unit}`;
   if (a >= 1e-3) return `${+(v * 1e3).toPrecision(3)} m${unit}`;
-  if (a >= 1e-6) return `${+(v * 1e6).toPrecision(3)} µ${unit}`;
-  return `${v.toExponential(1)} ${unit}`;
+  return `${+(v * 1e6).toPrecision(3)} µ${unit}`;
 };
 
 export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
@@ -258,9 +258,9 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
             {spec.parts.filter((p) => p.kind !== "wire").map((p) => (
               <tr key={p.id}>
                 <td>{p.id}</td>
-                <td>{fmt(Math.abs(sol.parts[p.id].v))}</td>
+                <td>{si(Math.abs(sol.parts[p.id].v), "V")}</td>
                 <td>{si(Math.abs(sol.parts[p.id].i), "A")}</td>
-                <td>{p.kind === "battery" ? `supplies ${fmt(-sol.parts[p.id].p)}` : fmt(sol.parts[p.id].p)}</td>
+                <td>{p.kind === "battery" ? `supplies ${si(-sol.parts[p.id].p, "W")}` : si(sol.parts[p.id].p, "W")}</td>
               </tr>
             ))}
           </tbody>
@@ -274,8 +274,7 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
               <span>
                 {s.label} = <b>{fmt(vals[s.name])}</b>
               </span>
-              <input
-                type="range"
+              <Range
                 min={s.min}
                 max={s.max}
                 step={s.step}

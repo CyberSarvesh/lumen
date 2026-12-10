@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Trials, type TrialsSpec } from "../lib/trials";
 import { PlayBar, prefersReducedMotion, useLoop } from "./simKit";
-import { COLORS, W, fmt } from "./visualKit";
+import { COLORS, W, fmt, Range } from "./visualKit";
 
 const H = 230;
 const M = { l: 44, r: 14, t: 14, b: 30 };
@@ -183,8 +183,7 @@ export const TrialsVisual: React.FC<{ spec: TrialsSpec }> = ({ spec }) => {
               <span>
                 {s.label} = <b>{fmt(vals[s.name])}</b>
               </span>
-              <input
-                type="range"
+              <Range
                 min={s.min}
                 max={s.max}
                 step={s.step}
