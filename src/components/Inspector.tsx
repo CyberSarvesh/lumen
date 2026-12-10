@@ -6,6 +6,8 @@ import { masteryColor, masteryWord } from "../lib/light";
 import { MathText } from "../lib/mathText";
 import { LIT, simulate, walk, weakestLink, type Analysis } from "../lib/graphMath";
 import { subjectLabel } from "../lib/subjects";
+import { allManifests } from "@components/index";
+import { EmbeddedInstrument } from "./EmbeddedInstrument";
 
 interface InspectorProps {
   conceptId: string;
@@ -425,6 +427,27 @@ const RemoveIdea: React.FC<{ name: string; heldBy: string[]; onRemove: () => Pro
         </>
       )}
       {err && <span className="insp-yours-err" role="alert">{err}</span>}
+    </div>
+  );
+};
+
+/** Simulations that cover this idea, opened right here to play with. */
+export const TryIt: React.FC<{ conceptId: string }> = ({ conceptId }) => {
+  const [open, setOpen] = React.useState<string | null>(null);
+  React.useEffect(() => setOpen(null), [conceptId]);
+  const sims = allManifests.filter((m) => m.concepts.includes(conceptId));
+  if (sims.length === 0) return null;
+  return (
+    <div className="inspector-group">
+      <h3>Try it</h3>
+      {sims.map((m) => (
+        <div key={m.id}>
+          <button type="button" className={`btn ${open === m.id ? "is-on" : ""}`} onClick={() => setOpen(open === m.id ? null : m.id)}>
+            <FlaskConical size={15} /> {m.title}
+          </button>
+          {open === m.id && <EmbeddedInstrument id={m.id} />}
+        </div>
+      ))}
     </div>
   );
 };

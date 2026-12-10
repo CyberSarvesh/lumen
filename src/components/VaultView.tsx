@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun } from "lucide-react";
 import type { ConceptNode, ExplainOutcome, NoteTies, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
+import { TryIt } from "./Inspector";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { fadingFirst, lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
@@ -552,7 +553,7 @@ const WikiProse: React.FC<{
     if (!root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) =>
-        n.parentElement?.closest(".katex, code, .wlink") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+        n.parentElement?.closest(".katex, code, .wlink, .lumen-visual, .instrument") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
     });
     const nodes: Text[] = [];
     while (walker.nextNode()) nodes.push(walker.currentNode as Text);
@@ -630,6 +631,7 @@ const WikiProse: React.FC<{
       }}
     >
       <RichMarkdown content={body} className="prose" />
+      {noteConcept && <TryIt conceptId={noteConcept.id} />}
     </div>
   );
 };
