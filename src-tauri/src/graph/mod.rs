@@ -1,3 +1,4 @@
+pub mod notes;
 pub mod tools;
 pub mod types;
 
