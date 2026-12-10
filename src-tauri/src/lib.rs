@@ -392,6 +392,10 @@ fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraph
         .store
         .execute_cypher_script(&filtered)
         .map_err(|e| e.to_string())?;
+    state
+        .store
+        .apply_subject_packs_from(&GraphStore::resolve_packs_dir())
+        .map_err(|e| e.to_string())?;
     let full = state.store.get_full_graph(None).map_err(|e| e.to_string())?;
     let _ = app.emit("graph:updated", json!({ "reason": "store_reset" }));
     Ok(full)

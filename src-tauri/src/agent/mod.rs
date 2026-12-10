@@ -137,7 +137,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                 "properties": {
                     "id": { "type": "string" },
                     "name": { "type": "string" },
-                    "subject": { "type": "string", "enum": ["maths", "physics", "ai"] },
+                    "subject": { "type": "string", "enum": crate::graph::packs::SUBJECTS },
                     "description": { "type": "string" },
                     "mastery": { "type": "number" },
                     "importance": { "type": "number" }

@@ -1,4 +1,5 @@
 pub mod notes;
+pub mod packs;
 pub mod tools;
 pub mod types;
 
@@ -72,6 +73,8 @@ impl GraphStore {
                 store.execute_cypher_script(&cypher)?;
             }
         }
+        // New subjects reach existing stores too, without touching what's there.
+        store.apply_subject_packs();
         Ok(store)
     }
 
@@ -107,6 +110,7 @@ impl GraphStore {
             path: store_path.to_path_buf(),
         };
         store.execute_cypher_script(&cypher)?;
+        store.apply_subject_packs_from(&Self::resolve_packs_dir())?;
         Ok(store)
     }
 
@@ -186,43 +190,7 @@ impl GraphStore {
 
     /// Execute a multi-statement `;`-delimited Cypher script (stripping `//` comments & UTF-8 BOM).
     pub fn execute_cypher_script(&self, script: &str) -> Result<usize> {
-        let cleaned = script.strip_prefix('\u{feff}').unwrap_or(script);
-        let mut statements = Vec::new();
-        let mut current = String::new();
-        let mut in_single = false;
-        let mut in_double = false;
-        let mut prev_backslash = false;
-
-        for line in cleaned.lines() {
-            let trimmed = line.trim();
-            if !in_single && !in_double && trimmed.starts_with("//") {
-                continue;
-            }
-            for ch in line.chars() {
-                if ch == '\'' && !in_double && !prev_backslash {
-                    in_single = !in_single;
-                } else if ch == '"' && !in_single && !prev_backslash {
-                    in_double = !in_double;
-                }
-                if ch == ';' && !in_single && !in_double {
-                    let stmt = current.trim().to_string();
-                    if !stmt.is_empty() {
-                        statements.push(stmt);
-                    }
-                    current.clear();
-                    prev_backslash = false;
-                    continue;
-                }
-                prev_backslash = ch == '\\' && !prev_backslash;
-                current.push(ch);
-            }
-            current.push('\n');
-        }
-        let tail = current.trim().to_string();
-        if !tail.is_empty() {
-            statements.push(tail);
-        }
-
+        let statements = split_cypher(script);
         let mut conn = self
             .db
             .connect()
@@ -235,6 +203,49 @@ impl GraphStore {
         }
         Ok(count)
     }
+}
+
+/// Split a Cypher script into statements on `;`, skipping `//` comment lines
+/// and leaving quoted text alone.
+pub fn split_cypher(script: &str) -> Vec<String> {
+    let cleaned = script.strip_prefix('\u{feff}').unwrap_or(script);
+    let mut statements = Vec::new();
+    let mut current = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut prev_backslash = false;
+
+    for line in cleaned.lines() {
+        let trimmed = line.trim();
+        if !in_single && !in_double && trimmed.starts_with("//") {
+            continue;
+        }
+        for ch in line.chars() {
+            if ch == '\'' && !in_double && !prev_backslash {
+                in_single = !in_single;
+            } else if ch == '"' && !in_single && !prev_backslash {
+                in_double = !in_double;
+            }
+            if ch == ';' && !in_single && !in_double {
+                let stmt = current.trim().to_string();
+                if !stmt.is_empty() {
+                    statements.push(stmt);
+                }
+                current.clear();
+                prev_backslash = false;
+                continue;
+            }
+            prev_backslash = ch == '\\' && !prev_backslash;
+            current.push(ch);
+        }
+        current.push('\n');
+    }
+    let tail = current.trim().to_string();
+    if !tail.is_empty() {
+        statements.push(tail);
+    }
+
+    statements
 }
 
 /// Constructors for `relate::Value` parameters.

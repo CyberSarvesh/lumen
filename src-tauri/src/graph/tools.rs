@@ -561,7 +561,7 @@ impl GraphStore {
         if name.chars().filter(|c| c.is_alphanumeric()).count() < 2 {
             return Err(anyhow!("An idea needs a name"));
         }
-        if !["maths", "physics", "ai"].contains(&subject) {
+        if !crate::graph::packs::SUBJECTS.contains(&subject) {
             return Err(anyhow!("Unknown subject '{}'", subject));
         }
         let graph = self.get_full_graph(None)?;
@@ -1397,7 +1397,7 @@ mod tests {
         assert!(after.edges.iter().any(|e| e.source == "derivative" && e.target == "momentum-optimisers"));
 
         assert!(store.add_learner_concept("Nesterov", "ai", "", &["no-such-idea".to_string()]).is_err());
-        assert!(store.add_learner_concept("Nesterov", "chemistry", "", &[]).is_err());
+        assert!(store.add_learner_concept("Nesterov", "music", "", &[]).is_err());
     }
 
     #[test]
