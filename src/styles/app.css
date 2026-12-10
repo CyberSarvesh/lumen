@@ -7265,3 +7265,14 @@ mark.find {
 .lv-circuit-table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--text-soft); }
 .lv-circuit-table th, .lv-circuit-table td { text-align: right; padding: 0.15rem 0.5rem; border-bottom: 1px solid var(--line); }
 .lv-circuit-table th:first-child, .lv-circuit-table td:first-child { text-align: left; color: var(--text); }
+
+/* A reply's embedded simulation that is already open in the lesson below. */
+.instrument-pointer {
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+.instrument-pointer a {
+  color: var(--k3500);
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}

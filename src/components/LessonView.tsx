@@ -14,6 +14,7 @@ import type {
 import { keepOffer, keepRequest } from "../lib/keep";
 import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
+import { LessonInstrumentsContext } from "./EmbeddedInstrument";
 import { masteryColor, masteryWord } from "../lib/light";
 import { CheckCard, type CheckAnswer } from "./CheckCard";
 import { Composer } from "./Composer";
@@ -262,8 +263,10 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
   const instruments = Object.entries(p.instrumentAnchors)
     .filter(([, turnId]) => turnId === turn.id)
     .map(([id]) => id);
+  const inLesson = new Set(Object.keys(p.instrumentAnchors));
 
   return (
+    <LessonInstrumentsContext.Provider value={inLesson}>
     <section className="teach">
       {turn.demo && (
         <p className="demo-tag" title="Written by the browser preview's scripted demo tutor. The real tutor runs in the desktop app.">
@@ -327,6 +330,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
         <LightChange note={turn.assessorNote} name={nameOf(concepts, turn.assessorNote.concept_id)} />
       )}
     </section>
+    </LessonInstrumentsContext.Provider>
   );
 };
 
