@@ -6680,3 +6680,96 @@ mark.find {
   gap: 6px;
   margin-top: 2px;
 }
+
+/* ================================================== vault: local graph */
+
+.lgraph-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.lgraph-edge {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  transition: opacity var(--t-fast);
+}
+
+.lgraph-edge.is-spoke {
+  stroke: color-mix(in srgb, var(--accent) 35%, var(--line-strong));
+}
+
+.lgraph-edge.is-dim,
+.lgraph-node.is-dim {
+  opacity: 0.22;
+}
+
+.lgraph-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--t-fast);
+}
+
+.lgraph-node.is-self {
+  cursor: default;
+}
+
+.lgraph-hit {
+  fill: transparent;
+}
+
+.lgraph-dot {
+  fill: var(--c);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent));
+  transition: r var(--t-fast);
+}
+
+.lgraph-node.is-self .lgraph-dot {
+  stroke: var(--bg);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 8px var(--c));
+}
+
+.lgraph-node.is-missing .lgraph-dot {
+  fill: var(--bg);
+  stroke: var(--c);
+  stroke-width: 1.3;
+  stroke-dasharray: 2 2;
+  filter: none;
+}
+
+.lgraph-node:not(.is-self):hover .lgraph-dot,
+.lgraph-node:not(.is-self):focus-visible .lgraph-dot {
+  r: 5.5;
+}
+
+.lgraph-node:focus-visible .lgraph-hit {
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+
+.lgraph-label {
+  fill: var(--text-soft);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.lgraph-node.is-self .lgraph-label {
+  fill: var(--text);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.lgraph-key {
+  display: flex;
+  justify-content: space-between;
+  margin: 2px 0 0;
+  color: var(--text-faint);
+  font-size: 11px;
+}

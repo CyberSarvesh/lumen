@@ -10,6 +10,7 @@ import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
 import { SUBJECTS, unmappedLinks } from "../lib/growMap";
+import { localGraph } from "../lib/noteGraph";
 
 const OPEN_KEY = "lumen.vaultOpen";
 
@@ -373,6 +374,13 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
             </section>
           ) : (
           <>
+          <LocalGraph
+            note={note}
+            notes={notes}
+            concept={concept ?? null}
+            conceptByName={conceptByName}
+            onFollow={follow}
+          />
           <section>
             <h2 className="rail-title">Backlinks {backlinks.length > 0 && <span className="vault-count">{backlinks.length}</span>}</h2>
             {backlinks.length === 0 ? (
@@ -1221,5 +1229,95 @@ const GrowForm: React.FC<{
         </button>
       </div>
     </form>
+  );
+};
+
+/* ------------------------------------------------------------ local graph */
+
+const LG_W = 226;
+const LG_H = 176;
+const short = (t: string) => (t.length > 18 ? `${t.slice(0, 16).trimEnd()}…` : t);
+
+/**
+ * The note's neighbourhood, Obsidian-style: this note in the middle, notes
+ * that link here on the left, notes and ideas it links to on the right, both
+ * ways on top. Each star takes its idea's light; a hollow one has no note yet.
+ */
+const LocalGraph: React.FC<{
+  note: VaultNote;
+  notes: VaultNote[];
+  concept: ConceptNode | null;
+  conceptByName: Map<string, ConceptNode>;
+  onFollow: (title: string) => void;
+}> = ({ note, notes, concept, conceptByName, onFollow }) => {
+  const g = useMemo(
+    () => localGraph(note, notes, LG_W, LG_H, concept ? [concept.name] : []),
+    [note, notes, concept]
+  );
+  const [hover, setHover] = useState<string | null>(null);
+  if (g.nodes.length < 2) return null;
+  const at = new Map(g.nodes.map((n) => [n.key, n]));
+  const colorOf = (key: string, title: string) => {
+    const c = key === g.nodes[0].key ? concept ?? conceptByName.get(key) : conceptByName.get(lc(title));
+    return c ? masteryColor(c.mastery) : "var(--text-faint)";
+  };
+  const lit = (a: string, b: string) => !hover || hover === a || hover === b;
+  return (
+    <section className="lgraph">
+      <h2 className="rail-title">Neighbourhood</h2>
+      <svg viewBox={`0 0 ${LG_W} ${LG_H}`} className="lgraph-svg" role="group" aria-label={`Notes linked with ${note.title}`}>
+        {g.edges.map(([a, b]) => {
+          const p = at.get(a)!;
+          const q = at.get(b)!;
+          return (
+            <line
+              key={`${a}|${b}`}
+              x1={p.x}
+              y1={p.y}
+              x2={q.x}
+              y2={q.y}
+              className={`lgraph-edge ${a === g.nodes[0].key ? "is-spoke" : ""} ${lit(a, b) ? "" : "is-dim"}`}
+            />
+          );
+        })}
+        {g.nodes.map((n, i) => {
+          const self = i === 0;
+          const col = colorOf(n.key, n.title);
+          const dim = hover && hover !== n.key && !g.edges.some(([a, b]) => (a === hover && b === n.key) || (b === hover && a === n.key));
+          const labelBelow = self || n.y >= LG_H / 2 - 4;
+          return (
+            <g
+              key={n.key}
+              className={`lgraph-node ${self ? "is-self" : ""} ${n.exists ? "" : "is-missing"} ${dim ? "is-dim" : ""}`}
+              transform={`translate(${n.x} ${n.y})`}
+              style={{ ["--c" as string]: col }}
+              onMouseEnter={() => setHover(n.key)}
+              onMouseLeave={() => setHover(null)}
+              onClick={() => !self && onFollow(n.title)}
+              role={self ? undefined : "button"}
+              tabIndex={self ? undefined : 0}
+              aria-label={self ? undefined : `${n.exists ? "Open" : "Create"} ${n.title}`}
+              onKeyDown={(e) => {
+                if (!self && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  onFollow(n.title);
+                }
+              }}
+            >
+              <title>{`${n.title}${n.tie === "back" ? " links here" : n.tie === "out" ? "" : n.tie === "both" ? " (linked both ways)" : ""}`}</title>
+              <circle r={14} className="lgraph-hit" />
+              <circle r={self ? 6.5 : 4.2} className="lgraph-dot" />
+              <text y={labelBelow ? (self ? 17 : 14) : -9} textAnchor="middle" className="lgraph-label">
+                {short(n.title)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <p className="lgraph-key">
+        <span>← links here</span>
+        <span>links out →</span>
+      </p>
+    </section>
   );
 };
