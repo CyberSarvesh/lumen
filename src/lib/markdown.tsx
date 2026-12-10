@@ -1,4 +1,6 @@
 import React from "react";
+import { Visual } from "../components/Visual";
+import { EmbeddedInstrument } from "../components/EmbeddedInstrument";
 import katex from "katex";
 // Chemistry: \ce{2H2 + O2 -> 2H2O}, \pu{6.02e23 mol-1} inside $...$.
 import "katex/contrib/mhchem";
@@ -48,16 +50,78 @@ function renderInline(line: string): string {
   return processed;
 }
 
-/** Lightweight scholarly Markdown + KaTeX renderer. */
+export type Segment =
+  | { kind: "text"; text: string }
+  | { kind: "fence"; lang: string; body: string; closed: boolean };
+
+/**
+ * Split out fenced blocks (```lang … ```). A fence still open at the end (a
+ * reply mid-stream, a note mid-edit) is returned with closed: false.
+ */
+export function splitFences(content: string): Segment[] {
+  const out: Segment[] = [];
+  const re = /^[ \t]*```[ \t]*([\w-]*)[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(content))) {
+    if (m.index > last) out.push({ kind: "text", text: content.slice(last, m.index) });
+    out.push({ kind: "fence", lang: m[1].toLowerCase(), body: m[2].replace(/\n$/, ""), closed: true });
+    last = m.index + m[0].length;
+  }
+  const rest = content.slice(last);
+  const open = rest.match(/^[ \t]*```[ \t]*([\w-]*)[^\n]*(?:\n([\s\S]*))?$/m);
+  if (open && open.index !== undefined) {
+    if (open.index > 0) out.push({ kind: "text", text: rest.slice(0, open.index) });
+    out.push({ kind: "fence", lang: open[1].toLowerCase(), body: open[2] ?? "", closed: false });
+  } else if (rest) out.push({ kind: "text", text: rest });
+  return out;
+}
+
+const VISUAL_LANGS = new Set(["visual", "plot", "chart", "diagram", "graph"]);
+const INSTRUMENT_LANGS = new Set(["instrument", "simulation", "sim"]);
+
+/** Lightweight scholarly Markdown + KaTeX renderer, with drawings and simulations. */
 export const RichMarkdown: React.FC<{ content: string; className?: string }> = ({
   content,
   className = "",
 }) => {
   const blocks: React.ReactNode[] = [];
+  splitFences(content).forEach((seg, sIdx) => {
+    if (seg.kind === "text") {
+      renderText(seg.text, `s${sIdx}`, blocks);
+      return;
+    }
+    const key = `f${sIdx}`;
+    if (VISUAL_LANGS.has(seg.lang) || INSTRUMENT_LANGS.has(seg.lang)) {
+      if (!seg.closed) {
+        blocks.push(
+          <div key={key} className="lumen-visual is-pending">
+            Drawing…
+          </div>
+        );
+      } else if (VISUAL_LANGS.has(seg.lang)) {
+        blocks.push(<Visual key={key} source={seg.body} />);
+      } else {
+        blocks.push(<EmbeddedInstrument key={key} id={seg.body} />);
+      }
+      return;
+    }
+    blocks.push(
+      <pre key={key} className="code-block" data-lang={seg.lang || undefined}>
+        <code>{seg.body}</code>
+      </pre>
+    );
+  });
+  return <div className={`scholarly-prose ${className}`}>{blocks}</div>;
+};
+
+function renderText(content: string, prefix: string, blocks: React.ReactNode[]) {
   // Split display math $$...$$ first
   const parts = content.split(/(\$\$[\s\S]*?\$\$)/g);
 
-  parts.forEach((part, pIdx) => {
+  parts.forEach((rawPart, rawIdx) => {
+    const part = rawPart;
+    const pIdx = `${prefix}-${rawIdx}`;
     if (part.startsWith("$$") && part.endsWith("$$")) {
       const tex = part.slice(2, -2).trim();
       blocks.push(
@@ -132,6 +196,4 @@ export const RichMarkdown: React.FC<{ content: string; className?: string }> = (
     });
     flushList(`ul-end-${pIdx}`);
   });
-
-  return <div className={`scholarly-prose ${className}`}>{blocks}</div>;
-};
+}

@@ -8,7 +8,7 @@ import type { ConceptNode } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 
-const SKIP = "code, pre, a, .katex, .math-display, .clink";
+const SKIP = "code, pre, a, .katex, .math-display, .clink, .lumen-visual, .instrument";
 
 interface Matcher {
   re: RegExp;

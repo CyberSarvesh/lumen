@@ -7140,3 +7140,46 @@ mark.find {
 .review-note-text p {
   margin: 0;
 }
+
+/* ── Drawings (```visual) and embedded simulations (```instrument) ── */
+.lumen-visual {
+  margin: 1.1rem 0;
+  padding: 0.8rem 0.9rem 0.7rem;
+  background: var(--canvas-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text-soft);
+}
+.lumen-visual.is-pending { font-style: italic; color: var(--text-faint); }
+.lumen-visual.is-error { border-color: var(--shadow); color: var(--text-soft); font-size: 0.85rem; }
+.lumen-visual.is-error details { margin-top: 0.4rem; color: var(--text-faint); }
+.lumen-visual.is-error pre { white-space: pre-wrap; margin: 0.3rem 0 0; font-size: 0.75rem; }
+.lumen-visual-title { font-weight: 600; color: var(--text); margin-bottom: 0.4rem; font-size: 0.9rem; }
+.lv-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.lv-grid { stroke: var(--canvas-grid); stroke-width: 1; }
+.lv-axis { stroke: var(--canvas-axis); stroke-width: 1.2; }
+.lv-tick, .lv-axis-label, .lv-point-label, .lv-edge-label, .lv-readout, .lv-hint {
+  fill: var(--text-faint);
+  font-size: 11px;
+  font-family: inherit;
+}
+.lv-axis-label { fill: var(--text-soft); }
+.lv-curve { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.lv-ghost { opacity: 0.35; }
+.lv-tangent { stroke: var(--canvas-tangent); stroke-width: 1.6; fill: none; }
+.lv-shade { fill: var(--canvas-curve); opacity: 0.18; stroke: none; }
+.lv-dot { stroke: var(--canvas-bg); stroke-width: 1.5; }
+.lv-handle { cursor: grab; }
+.lv-band { fill: var(--accent-soft); }
+.lv-bar { opacity: 0.88; }
+.lv-scatter { opacity: 0.85; }
+.lv-arrowhead { fill: currentColor; }
+.lv-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.4rem; font-size: 0.78rem; }
+.lv-swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; margin-right: 0.3rem; vertical-align: -1px; }
+.lv-note { font-size: 0.78rem; color: var(--text-faint); margin-top: 0.3rem; }
+.lv-controls { display: grid; gap: 0.35rem; margin-top: 0.55rem; }
+.lv-slider { display: grid; grid-template-columns: 5.5rem 1fr 3.2rem; align-items: center; gap: 0.6rem; font-size: 0.8rem; }
+.lv-slider input[type="range"] { width: 100%; accent-color: var(--accent); }
+.instrument-embed { margin: 1.1rem 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.instrument-loading { padding: 1rem; color: var(--text-faint); font-style: italic; }
+.code-block { margin: 0.9rem 0; padding: 0.7rem 0.9rem; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 0.82rem; }
