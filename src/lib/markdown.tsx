@@ -1,6 +1,26 @@
 import React from "react";
 import { Visual } from "../components/Visual";
 import { EmbeddedInstrument } from "../components/EmbeddedInstrument";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+
+/** A drawing or simulation that throws shows a note, not a blank window. */
+const Guarded: React.FC<{ source: string; children: React.ReactNode }> = ({ source, children }) => (
+  <ErrorBoundary
+    where="a drawing"
+    resetKey={source}
+    fallback={(error) => (
+      <figure className="lumen-visual is-error" role="note">
+        <figcaption>Couldn't draw this: {error.message}</figcaption>
+        <details>
+          <summary>Show the source</summary>
+          <pre>{source}</pre>
+        </details>
+      </figure>
+    )}
+  >
+    {children}
+  </ErrorBoundary>
+);
 import katex from "katex";
 // Chemistry: \ce{2H2 + O2 -> 2H2O}, \pu{6.02e23 mol-1} inside $...$.
 import "katex/contrib/mhchem";
@@ -82,9 +102,11 @@ const INSTRUMENT_LANGS = new Set(["instrument", "simulation", "sim"]);
 
 /** Lightweight scholarly Markdown + KaTeX renderer, with drawings and simulations. */
 export const RichMarkdown: React.FC<{ content: string; className?: string }> = ({
-  content,
+  content: rawContent,
   className = "",
 }) => {
+  // Text can arrive missing from the AI; draw nothing rather than crash.
+  const content = typeof rawContent === "string" ? rawContent : "";
   const blocks: React.ReactNode[] = [];
   splitFences(content).forEach((seg, sIdx) => {
     if (seg.kind === "text") {
@@ -100,9 +122,17 @@ export const RichMarkdown: React.FC<{ content: string; className?: string }> = (
           </div>
         );
       } else if (VISUAL_LANGS.has(seg.lang) || seg.body.trim().startsWith("{")) {
-        blocks.push(<Visual key={key} source={seg.body} />);
+        blocks.push(
+          <Guarded key={key} source={seg.body}>
+            <Visual source={seg.body} />
+          </Guarded>
+        );
       } else {
-        blocks.push(<EmbeddedInstrument key={key} id={seg.body} />);
+        blocks.push(
+          <Guarded key={key} source={seg.body}>
+            <EmbeddedInstrument id={seg.body} />
+          </Guarded>
+        );
       }
       return;
     }
