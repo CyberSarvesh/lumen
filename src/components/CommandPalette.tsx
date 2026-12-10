@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
-import type { ConceptNode } from "../types/lumen";
+import { FileText, Search } from "lucide-react";
+import type { ConceptNode, VaultNote } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
+import { rankPalette } from "../lib/palette";
 
 export interface PaletteAction {
   id: string;
@@ -12,18 +13,23 @@ export interface PaletteAction {
 
 interface CommandPaletteProps {
   concepts: ConceptNode[];
+  /** Vault notes, found by title or by what they say. */
+  notes: VaultNote[];
   actions: PaletteAction[];
   onPickConcept: (id: string) => void;
+  onPickNote: (path: string) => void;
   onClose: () => void;
 }
 
 const SUBJECT: Record<string, string> = { maths: "Mathematics", physics: "Physics", ai: "AI & ML" };
 
-/** Ctrl+K: find any idea on your map, or jump somewhere, without reaching for the mouse. */
+/** Ctrl+K: find any idea on your map or note in your vault, or jump somewhere, without reaching for the mouse. */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   concepts,
+  notes,
   actions,
   onPickConcept,
+  onPickNote,
   onClose,
 }) => {
   const [q, setQ] = useState("");
@@ -33,25 +39,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   useEffect(() => inputRef.current?.focus(), []);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const score = (s: string) => {
-      const h = s.toLowerCase();
-      if (!needle) return 1;
-      if (h.startsWith(needle)) return 3;
-      if (h.split(/\s+/).some((w) => w.startsWith(needle))) return 2;
-      return h.includes(needle) ? 1 : 0;
-    };
-    const acts = actions
-      .map((a) => ({ kind: "action" as const, a, s: score(a.label) }))
-      .filter((r) => r.s > 0);
-    const cons = concepts
-      .map((c) => ({ kind: "concept" as const, c, s: score(c.name) }))
-      .filter((r) => r.s > 0)
-      .sort((x, y) => y.s - x.s || y.c.importance - x.c.importance || x.c.name.localeCompare(y.c.name))
-      .slice(0, needle ? 12 : 7);
-    return needle ? [...cons, ...acts] : [...acts, ...cons];
-  }, [q, concepts, actions]);
+  const rows = useMemo(() => rankPalette(q, concepts, notes, actions), [q, concepts, notes, actions]);
 
   useEffect(() => setCursor(0), [q]);
   useEffect(() => {
@@ -63,6 +51,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (!r) return;
     onClose();
     if (r.kind === "action") r.a.run();
+    else if (r.kind === "note") onPickNote(r.n.path);
     else onPickConcept(r.c.id);
   };
 
@@ -72,7 +61,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         className="palette"
         role="dialog"
         aria-modal="true"
-        aria-label="Find an idea"
+        aria-label="Find an idea or a note"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="palette-field">
@@ -80,8 +69,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <input
             ref={inputRef}
             value={q}
-            placeholder="Find an idea, or go somewhere"
-            aria-label="Find an idea"
+            placeholder="Find an idea or a note, or go somewhere"
+            aria-label="Find an idea or a note"
             aria-activedescendant={rows[cursor] ? `pal-${cursor}` : undefined}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -102,10 +91,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <kbd>Esc</kbd>
         </div>
         <ul className="palette-list" role="listbox" ref={listRef}>
-          {rows.length === 0 && <li className="palette-empty">No idea on your map is called that yet.</li>}
+          {rows.length === 0 && <li className="palette-empty">Nothing on your map or in your vault is called that yet.</li>}
           {rows.map((r, i) => (
             <li
-              key={r.kind === "action" ? r.a.id : r.c.id}
+              key={r.kind === "action" ? `a-${r.a.id}` : r.kind === "note" ? `n-${r.n.path}` : `c-${r.c.id}`}
               id={`pal-${i}`}
               data-row={i}
               role="option"
@@ -114,7 +103,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               onMouseMove={() => setCursor(i)}
               onClick={() => choose(i)}
             >
-              {r.kind === "concept" ? (
+              {r.kind === "note" ? (
+                <>
+                  <FileText size={14} className="palette-note-icon" aria-hidden="true" />
+                  <span className="palette-name">
+                    {r.n.title}
+                    {r.snippet && <span className="palette-snippet">{r.snippet}</span>}
+                  </span>
+                  <span className="palette-meta">Note</span>
+                </>
+              ) : r.kind === "concept" ? (
                 <>
                   <span
                     className="palette-dot"

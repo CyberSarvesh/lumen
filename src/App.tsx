@@ -15,6 +15,7 @@ import type {
   TutorTurn,
   VaultNote,
   VaultSuggestion,
+  VaultRequest,
   ExplainOutcome,
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
@@ -152,7 +153,7 @@ export const App: React.FC = () => {
     );
   }, []);
 
-  // Keyboard: Ctrl+K finds an idea, Ctrl+1/2/3 moves between rooms.
+  // Keyboard: Ctrl+K finds an idea or note, Ctrl+1/2/3 moves between rooms.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -591,9 +592,13 @@ export const App: React.FC = () => {
 
   // Open a vault note from elsewhere (the lesson's Keep card). The vault mounts
   // fresh when its view opens and reads the open note from storage.
+  // Requests to the vault from elsewhere (the palette, the Keep card, Ctrl+N):
+  // stored for a vault that mounts fresh, and passed in for one already open.
+  const [vaultRequest, setVaultRequest] = useState<VaultRequest | null>(null);
   const openNote = useCallback(
     (path: string) => {
       localStorage.setItem("lumen.vaultOpen", path);
+      setVaultRequest({ kind: "open", path, n: Date.now() });
       setNotesTab("vault");
       setView("notes");
     },
@@ -874,6 +879,8 @@ export const App: React.FC = () => {
             onOpenConcept={openOnMap}
             onAsk={(text) => send(text, { stay: true })}
             onExplain={explainNote}
+            request={vaultRequest}
+            onRequestHandled={() => setVaultRequest(null)}
             onAddIdea={addIdeaFromNote}
             canAsk={desktop}
             busy={isStreaming}
@@ -917,8 +924,10 @@ export const App: React.FC = () => {
       {showPalette && (
         <CommandPalette
           concepts={graph?.concepts ?? []}
+          notes={vault}
           actions={paletteActions}
           onClose={() => setShowPalette(false)}
+          onPickNote={openNote}
           onPickConcept={(id) => {
             setMapSelect({ id, n: Date.now() });
             setView("map");

@@ -6951,3 +6951,28 @@ mark.find {
   font-size: 13px;
   font-style: italic;
 }
+
+/* Palette: vault notes beside ideas. */
+.palette-note-icon {
+  justify-self: center;
+  color: var(--text-faint);
+}
+
+.palette-row.is-cursor .palette-note-icon {
+  color: var(--accent);
+}
+
+.palette-snippet {
+  display: block;
+  overflow: hidden;
+  margin-top: 1px;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-name {
+  min-width: 0;
+}

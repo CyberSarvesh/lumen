@@ -5,7 +5,7 @@
 // proposes edits, which you review line by line before anything changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun } from "lucide-react";
-import type { ConceptNode, ExplainOutcome, VaultNote, VaultSuggestion } from "../types/lumen";
+import type { ConceptNode, ExplainOutcome, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
@@ -29,6 +29,9 @@ interface VaultViewProps {
   onAddIdea: (name: string, subject: string, restsOn: string[]) => Promise<string>;
   canAsk: boolean;
   busy: boolean;
+  /** Open a note or start one, from the palette, a lesson or Ctrl+N. */
+  request?: VaultRequest | null;
+  onRequestHandled?: () => void;
   /** The Ideas / Sessions switch, rendered in the shelf. */
   tabs: React.ReactNode;
 }
@@ -68,6 +71,20 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
     setReviewing(null);
     setError(null);
   }, []);
+
+  // A request from elsewhere: each one is acted on once (by its n), including
+  // the one that was waiting when the vault mounted.
+  const handled = useRef(0);
+  useEffect(() => {
+    const r = p.request;
+    if (!r || r.n === handled.current) return;
+    handled.current = r.n;
+    if (r.kind === "open") {
+      if (notes.some((x) => x.path === r.path)) open(r.path);
+    } else setCreating("");
+    p.onRequestHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.request, notes, open]);
 
   /** Follow a [[link]]: open the note, or create it (Obsidian does the same). */
   const follow = useCallback(

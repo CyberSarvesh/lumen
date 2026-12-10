@@ -222,3 +222,6 @@ export interface ExplainOutcome {
   new_mastery: number;
   check_id: string;
 }
+
+/** Asked of the vault from elsewhere: open a note, or start a new one. */
+export type VaultRequest = { kind: "open"; path: string; n: number } | { kind: "new"; n: number };
