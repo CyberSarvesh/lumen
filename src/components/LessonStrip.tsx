@@ -2,7 +2,7 @@
 // being taught (what it rests on, what it opens), and the road to the goal as a
 // bar that fills with light as each step is understood. When a check changes
 // mastery, the idea re-ignites here, in front of you.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ConceptNode, LearningPathResponse } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
@@ -123,6 +123,15 @@ const EgoMap: React.FC<{
 }> = ({ focus, analysis, onHover, onOpen, pointed }) => {
   const W = 236,
     H = 72;
+  // When the idea brightens (a check went well), light runs from it along each
+  // edge to the ideas it opens, and they catch it as it arrives.
+  const prev = useRef<{ id: string; m: number } | null>(null);
+  const [spread, setSpread] = useState(0);
+  useEffect(() => {
+    const p = prev.current;
+    if (p && p.id === focus.id && focus.mastery > p.m + 0.004) setSpread(Date.now());
+    prev.current = { id: focus.id, m: focus.mastery };
+  }, [focus.id, focus.mastery]);
   const pick = (ids: string[]) =>
     ids
       .map((id) => analysis.byId.get(id))
@@ -178,8 +187,23 @@ const EgoMap: React.FC<{
           style={{ opacity: 0.2 + focus.mastery * 0.5 }}
         />
       ))}
+      {spread > 0 &&
+        R.map(({ c, x, y }, i) => (
+          <path
+            key={`s-${c.id}-${spread}`}
+            d={`M${F.x},${F.y} C${F.x + 40},${F.y} ${x - 40},${y} ${x},${y}`}
+            className="ego-spread"
+            pathLength={1}
+            stroke={masteryColor(focus.mastery)}
+            style={{ animationDelay: `${i * 90}ms`, color: masteryColor(focus.mastery) }}
+          />
+        ))}
       {L.map(({ c, x, y }) => node(c, x, y))}
-      {R.map(({ c, x, y }) => node(c, x, y))}
+      {R.map(({ c, x, y }, i) => (
+        <g key={`${c.id}-${spread}`} className={spread ? "ego-reached" : ""} style={{ animationDelay: `${620 + i * 90}ms` }}>
+          {node(c, x, y)}
+        </g>
+      ))}
       {node(focus, F.x, F.y, true)}
     </svg>
   );
