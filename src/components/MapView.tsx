@@ -292,6 +292,17 @@ export const MapView: React.FC<MapViewProps> = ({
   // On a narrow window an open inspector leaves no room for the recall card.
   const showDock = !!(worst || due.length > 0) && !(compact && selected);
   const folded = showDock && short && !recallOpen;
+  // The map keeps clear of the dock (notices and the composer). Its height
+  // depends on how many notices there are, so measure it rather than guess.
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockH, setDockH] = useState(0);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setDockH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const recallSummary = [
     worst ? `a shadow on ${worst.root_concept_name}` : null,
     due.length ? `${due.length} fading` : null,
@@ -319,7 +330,7 @@ export const MapView: React.FC<MapViewProps> = ({
           setMenu({ id, x, y });
         }}
         flashId={flashId}
-        bottomInset={!showDock ? 130 : folded ? 186 : 262}
+        bottomInset={dockH > 0 ? Math.max(130, dockH + 22 + 18) : !showDock ? 130 : folded ? 186 : 262}
         rightInset={selected ? 400 : 0}
         theme={theme}
         layout={layout}
@@ -593,7 +604,7 @@ export const MapView: React.FC<MapViewProps> = ({
         )}
       </div>
 
-      <div className="map-dock">
+      <div className="map-dock" ref={dockRef}>
         {folded && (
           <button
             type="button"
