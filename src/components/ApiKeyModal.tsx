@@ -11,6 +11,53 @@ interface ApiKeyModalProps {
   onClose: () => void;
 }
 
+const PROVIDERS: {
+  id: LlmProvider;
+  label: string;
+  blurb: React.ReactNode;
+  model: string;
+  env: string;
+  placeholder: string;
+}[] = [
+  {
+    id: "gemini",
+    label: "Gemini",
+    blurb: (
+      <>
+        A free <strong>Google AI Studio</strong> Gemini key: no card needed.
+      </>
+    ),
+    model: "gemini-3.5-flash",
+    env: "GEMINI_API_KEY",
+    placeholder: "AIzaSy...",
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    blurb: (
+      <>
+        <em>Experimental.</em> A <strong>DeepSeek</strong> key from platform.deepseek.com:
+        prepaid, and the cheapest for long study sessions.
+      </>
+    ),
+    model: "deepseek-chat",
+    env: "DEEPSEEK_API_KEY",
+    placeholder: "sk-...",
+  },
+  {
+    id: "anthropic",
+    label: "Claude",
+    blurb: (
+      <>
+        An <strong>Anthropic</strong> key: the strongest tutor, and the most expensive.
+      </>
+    ),
+    model: "claude-sonnet-5-5",
+    env: "ANTHROPIC_API_KEY",
+    placeholder: "sk-ant-api03-...",
+  },
+];
+
 export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
   status,
   storePath,
@@ -23,14 +70,15 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
   const [keyInput, setKeyInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const info = PROVIDERS.find((p) => p.id === provider) ?? PROVIDERS[0];
 
-  const selectedInfo = provider === "gemini" ? status.gemini : status.anthropic;
+  const selectedInfo = status[provider];
 
   const handleProviderTab = async (next: LlmProvider) => {
     setProvider(next);
     setKeyInput("");
     setError(null);
-    const info = next === "gemini" ? status.gemini : status.anthropic;
+    const info = status[next];
     if (info?.configured) {
       try {
         await onSelectProvider(next);
@@ -65,38 +113,22 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
         </div>
 
         <div className="nav-tabs" style={{ width: "100%" }}>
-          <button
-            type="button"
-            className={`nav-tab ${provider === "gemini" ? "active" : ""}`}
-            style={{ flex: 1, justifyContent: "center" }}
-            onClick={() => handleProviderTab("gemini")}
-          >
-            Google AI Studio {status.gemini?.configured ? "✓" : ""}
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${provider === "anthropic" ? "active" : ""}`}
-            style={{ flex: 1, justifyContent: "center" }}
-            onClick={() => handleProviderTab("anthropic")}
-          >
-            Anthropic Claude {status.anthropic?.configured ? "✓" : ""}
-          </button>
+          {PROVIDERS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`nav-tab ${provider === p.id ? "active" : ""}`}
+              style={{ flex: 1, justifyContent: "center", whiteSpace: "nowrap" }}
+              onClick={() => handleProviderTab(p.id)}
+            >
+              {p.label} {status[p.id]?.configured ? "✓" : ""}
+            </button>
+          ))}
         </div>
 
         <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5 }}>
-          {provider === "gemini" ? (
-            <>
-              Use your free <strong>Google AI Studio</strong> Gemini API key (default model{" "}
-              <code className="mono">gemini-3.5-flash</code>). Stored securely in your OS keychain
-              or read from <code className="mono">GEMINI_API_KEY</code>.
-            </>
-          ) : (
-            <>
-              Use your <strong>Anthropic</strong> API key (default model{" "}
-              <code className="mono">claude-sonnet-5-5</code>). Stored securely in your OS
-              keychain or read from <code className="mono">ANTHROPIC_API_KEY</code>.
-            </>
-          )}
+          {info.blurb} Default model <code className="mono">{info.model}</code>. Stored securely
+          in your OS keychain or read from <code className="mono">{info.env}</code>.
         </p>
 
         <div style={{ fontSize: 12, padding: "8px 10px", borderRadius: 8, background: "var(--bg-surface)" }}>
@@ -122,7 +154,7 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
             type="password"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            placeholder={provider === "gemini" ? "AIzaSy..." : "sk-ant-api03-..."}
+            placeholder={info.placeholder}
             autoFocus
           />
           {error && <div style={{ color: "var(--accent-danger)", fontSize: 12 }}>{error}</div>}

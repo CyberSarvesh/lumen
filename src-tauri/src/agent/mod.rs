@@ -560,7 +560,7 @@ pub fn execute_tool(
     }
 }
 
-/// Dispatch a multi-step streaming agent turn using the active provider (Google AI Studio Gemini OR Anthropic Claude).
+/// Dispatch a multi-step streaming agent turn using the active provider (Gemini, DeepSeek or Claude).
 pub async fn run_agent_turn(
     app: AppHandle,
     store: GraphStore,
@@ -573,7 +573,7 @@ pub async fn run_agent_turn(
     recent_events: Vec<InteractionEvent>,
 ) -> Result<Vec<ChatMessage>> {
     let (provider, api_key) = keychain::get_active_api_key().ok_or_else(|| {
-        anyhow!("No API key configured. Add a Google AI Studio (GEMINI_API_KEY) or Anthropic (ANTHROPIC_API_KEY) key in Settings.")
+        anyhow!("No API key configured. Add a Google AI Studio, DeepSeek or Anthropic key in Settings.")
     })?;
 
     let model = keychain::active_model_name(provider);
@@ -592,6 +592,20 @@ pub async fn run_agent_turn(
     match provider {
         LlmProvider::Gemini => {
             run_gemini_turn(
+                app,
+                store,
+                session_id,
+                session_started_at,
+                api_key,
+                model,
+                system_prompt,
+                tools,
+                messages,
+            )
+            .await
+        }
+        LlmProvider::DeepSeek => {
+            run_deepseek_turn(
                 app,
                 store,
                 session_id,
@@ -892,56 +906,8 @@ async fn run_gemini_turn(
             break;
         }
 
-        let mut tool_results = Vec::new();
-        for (id, name, input, _) in tool_calls {
-            let category = tool_category(&name);
-            let _ = app.emit(
-                "agent:tool_start",
-                json!({ "id": id, "name": name, "input": input, "category": category }),
-            );
-            let _ = append_session_log(
-                &session_id,
-                AgentActionLogEntry {
-                    timestamp: Utc::now().to_rfc3339(),
-                    agent: "tutor".to_string(),
-                    kind: "tool_call".to_string(),
-                    name: name.clone(),
-                    payload: input.clone(),
-                },
-            );
-
-            let (output, is_error) = execute_tool(
-                &app,
-                &store,
-                &session_id,
-                &session_started_at,
-                &name,
-                &input,
-            );
-
-            let _ = app.emit(
-                "agent:tool_result",
-                json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category }),
-            );
-            let _ = append_session_log(
-                &session_id,
-                AgentActionLogEntry {
-                    timestamp: Utc::now().to_rfc3339(),
-                    agent: "tutor".to_string(),
-                    kind: "tool_result".to_string(),
-                    name: name.clone(),
-                    payload: output.clone(),
-                },
-            );
-
-            tool_results.push(json!({
-                "type": "tool_result",
-                "tool_use_id": id,
-                "name": name,
-                "is_error": is_error,
-                "content": serde_json::to_string(&output).unwrap_or_default()
-            }));
-        }
+        let calls = tool_calls.into_iter().map(|(id, name, input, _)| (id, name, input)).collect();
+        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, calls);
 
         messages.push(ChatMessage {
             role: "user".to_string(),
@@ -1139,61 +1105,356 @@ async fn run_anthropic_turn(
             break;
         }
 
-        let mut tool_results = Vec::new();
-        for tu in tool_uses {
-            let id = tu.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let name = tu.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let input = tu.get("input").cloned().unwrap_or_else(|| json!({}));
-            let category = tool_category(&name);
+        let calls = tool_uses
+            .iter()
+            .map(|tu| {
+                (
+                    tu.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    tu.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    tu.get("input").cloned().unwrap_or_else(|| json!({})),
+                )
+            })
+            .collect();
+        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, calls);
 
-            let _ = app.emit(
-                "agent:tool_start",
-                json!({ "id": id, "name": name, "input": input, "category": category }),
-            );
-            let _ = append_session_log(
-                &session_id,
-                AgentActionLogEntry {
-                    timestamp: Utc::now().to_rfc3339(),
-                    agent: "tutor".to_string(),
-                    kind: "tool_call".to_string(),
-                    name: name.clone(),
-                    payload: input.clone(),
-                },
-            );
+        messages.push(ChatMessage {
+            role: "user".to_string(),
+            content: JsonValue::Array(tool_results),
+        });
+    }
 
-            let (output, is_error) = execute_tool(
-                &app,
-                &store,
-                &session_id,
-                &session_started_at,
-                &name,
-                &input,
-            );
+    Ok(messages)
+}
 
-            let _ = app.emit(
-                "agent:tool_result",
-                json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category }),
-            );
-            let _ = append_session_log(
-                &session_id,
-                AgentActionLogEntry {
-                    timestamp: Utc::now().to_rfc3339(),
-                    agent: "tutor".to_string(),
-                    kind: "tool_result".to_string(),
-                    name: name.clone(),
-                    payload: output.clone(),
-                },
-            );
+/// Run the model's tool calls in order, telling the screen and the session
+/// log about each, and return them as `tool_result` blocks for the history.
+fn run_tool_calls(
+    app: &AppHandle,
+    store: &GraphStore,
+    session_id: &str,
+    session_started_at: &str,
+    calls: Vec<(String, String, JsonValue)>,
+) -> Vec<JsonValue> {
+    let mut tool_results = Vec::new();
+    for (id, name, input) in calls {
+        let category = tool_category(&name);
+        let _ = app.emit(
+            "agent:tool_start",
+            json!({ "id": id, "name": name, "input": input, "category": category }),
+        );
+        let _ = append_session_log(
+            session_id,
+            AgentActionLogEntry {
+                timestamp: Utc::now().to_rfc3339(),
+                agent: "tutor".to_string(),
+                kind: "tool_call".to_string(),
+                name: name.clone(),
+                payload: input.clone(),
+            },
+        );
 
-            tool_results.push(json!({
-                "type": "tool_result",
-                "tool_use_id": id,
-                "name": name,
-                "is_error": is_error,
-                "content": serde_json::to_string(&output).unwrap_or_default()
-            }));
+        let (output, is_error) = execute_tool(app, store, session_id, session_started_at, &name, &input);
+
+        let _ = app.emit(
+            "agent:tool_result",
+            json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category }),
+        );
+        let _ = append_session_log(
+            session_id,
+            AgentActionLogEntry {
+                timestamp: Utc::now().to_rfc3339(),
+                agent: "tutor".to_string(),
+                kind: "tool_result".to_string(),
+                name: name.clone(),
+                payload: output.clone(),
+            },
+        );
+
+        tool_results.push(json!({
+            "type": "tool_result",
+            "tool_use_id": id,
+            "name": name,
+            "is_error": is_error,
+            "content": serde_json::to_string(&output).unwrap_or_default()
+        }));
+    }
+    tool_results
+}
+
+/// History in the OpenAI chat format DeepSeek speaks: tool calls ride on the
+/// assistant message, and each result is its own `tool` message right after.
+fn to_openai_messages(system_prompt: &str, messages: &[ChatMessage]) -> Vec<JsonValue> {
+    let mut out = vec![json!({ "role": "system", "content": system_prompt })];
+    for m in messages {
+        match &m.content {
+            JsonValue::String(s) => {
+                if !s.is_empty() {
+                    out.push(json!({ "role": m.role, "content": s }));
+                }
+            }
+            JsonValue::Array(blocks) => {
+                let mut text = String::new();
+                let mut calls = Vec::new();
+                let mut results = Vec::new();
+                for b in blocks {
+                    match b.get("type").and_then(|v| v.as_str()).unwrap_or("") {
+                        "text" => {
+                            if let Some(t) = b.get("text").and_then(|v| v.as_str()) {
+                                if !t.is_empty() {
+                                    if !text.is_empty() {
+                                        text.push_str("\n\n");
+                                    }
+                                    text.push_str(t);
+                                }
+                            }
+                        }
+                        "tool_use" => {
+                            let input = b.get("input").cloned().unwrap_or_else(|| json!({}));
+                            calls.push(json!({
+                                "id": b.get("id").and_then(|v| v.as_str()).unwrap_or(""),
+                                "type": "function",
+                                "function": {
+                                    "name": b.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+                                    "arguments": serde_json::to_string(&input).unwrap_or_else(|_| "{}".into())
+                                }
+                            }));
+                        }
+                        "tool_result" => {
+                            let content = match b.get("content") {
+                                Some(JsonValue::String(s)) => s.clone(),
+                                Some(other) => other.to_string(),
+                                None => String::new(),
+                            };
+                            results.push(json!({
+                                "role": "tool",
+                                "tool_call_id": b.get("tool_use_id").and_then(|v| v.as_str()).unwrap_or(""),
+                                "content": content
+                            }));
+                        }
+                        _ => {}
+                    }
+                }
+                if m.role == "assistant" {
+                    if text.is_empty() && calls.is_empty() {
+                        continue;
+                    }
+                    let mut msg = json!({
+                        "role": "assistant",
+                        "content": if text.is_empty() { JsonValue::Null } else { json!(text) }
+                    });
+                    if !calls.is_empty() {
+                        msg["tool_calls"] = json!(calls);
+                    }
+                    out.push(msg);
+                } else {
+                    out.extend(results);
+                    if !text.is_empty() {
+                        out.push(json!({ "role": "user", "content": text }));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// One reply being pieced together from OpenAI-style stream chunks.
+#[derive(Default)]
+struct OpenAiReply {
+    text: String,
+    /// (id, name, arguments as JSON text), by the index the stream gives.
+    calls: Vec<(String, String, String)>,
+    finish: String,
+    usage: Option<JsonValue>,
+}
+
+impl OpenAiReply {
+    /// Take in one chunk; returns any new reply text to show straight away.
+    fn feed(&mut self, ev: &JsonValue) -> Option<String> {
+        if let Some(u) = ev.get("usage").filter(|u| !u.is_null()) {
+            self.usage = Some(u.clone());
+        }
+        let choice = ev.pointer("/choices/0")?;
+        if let Some(f) = choice.get("finish_reason").and_then(|v| v.as_str()) {
+            self.finish = f.to_string();
+        }
+        let delta = choice.get("delta")?;
+        if let Some(tcs) = delta.get("tool_calls").and_then(|v| v.as_array()) {
+            for tc in tcs {
+                let i = tc
+                    .get("index")
+                    .and_then(|v| v.as_u64())
+                    .map(|i| i as usize)
+                    .unwrap_or(self.calls.len());
+                while self.calls.len() <= i {
+                    self.calls.push(Default::default());
+                }
+                let c = &mut self.calls[i];
+                if let Some(id) = tc.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                    c.0 = id.to_string();
+                }
+                if let Some(n) = tc.pointer("/function/name").and_then(|v| v.as_str()) {
+                    c.1.push_str(n);
+                }
+                if let Some(a) = tc.pointer("/function/arguments").and_then(|v| v.as_str()) {
+                    c.2.push_str(a);
+                }
+            }
+        }
+        let t = delta.get("content").and_then(|v| v.as_str()).filter(|t| !t.is_empty())?;
+        self.text.push_str(t);
+        Some(t.to_string())
+    }
+
+    /// The finished tool calls, with ids filled in and arguments parsed.
+    fn tool_calls(&self) -> Vec<(String, String, JsonValue)> {
+        self.calls
+            .iter()
+            .filter(|(_, name, _)| !name.is_empty())
+            .map(|(id, name, args)| {
+                let id = if id.is_empty() {
+                    format!("call-{}", &Uuid::new_v4().to_string()[..8])
+                } else {
+                    id.clone()
+                };
+                let input = if args.trim().is_empty() {
+                    json!({})
+                } else {
+                    serde_json::from_str(args).unwrap_or_else(|_| json!({}))
+                };
+                (id, name.clone(), input)
+            })
+            .collect()
+    }
+}
+
+/// DeepSeek (OpenAI-compatible chat completions) streaming + tool-calling loop.
+/// Experimental: covered by unit tests, not yet tried against the live API.
+async fn run_deepseek_turn(
+    app: AppHandle,
+    store: GraphStore,
+    session_id: String,
+    session_started_at: String,
+    api_key: String,
+    model: String,
+    system_prompt: String,
+    tools: Vec<JsonValue>,
+    mut messages: Vec<ChatMessage>,
+) -> Result<Vec<ChatMessage>> {
+    let client = reqwest::Client::new();
+    let oa_tools: Vec<JsonValue> = tools
+        .iter()
+        .map(|t| {
+            json!({
+                "type": "function",
+                "function": {
+                    "name": t.get("name").cloned().unwrap_or(json!("")),
+                    "description": t.get("description").cloned().unwrap_or(json!("")),
+                    "parameters": t.get("input_schema").cloned()
+                        .unwrap_or_else(|| json!({ "type": "object", "properties": {} }))
+                }
+            })
+        })
+        .collect();
+
+    const MAX_TOOL_ROUNDS: usize = 8;
+    for _round in 0..MAX_TOOL_ROUNDS {
+        let body = json!({
+            "model": model,
+            "messages": to_openai_messages(&system_prompt, &messages),
+            "tools": oa_tools,
+            "stream": true,
+            "stream_options": { "include_usage": true },
+            "max_tokens": 8192,
+            "temperature": 0.4
+        });
+
+        let resp = client
+            .post("https://api.deepseek.com/chat/completions")
+            .bearer_auth(&api_key)
+            .header("content-type", "application/json")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| anyhow!("Network error calling DeepSeek: {}", e))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let err_text = resp.text().await.unwrap_or_default();
+            return Err(match status.as_u16() {
+                401 => anyhow!("DeepSeek didn't accept the key. Check it in Settings."),
+                402 => anyhow!("Your DeepSeek balance has run out. Top it up at platform.deepseek.com."),
+                429 => anyhow!("DeepSeek is busy or rate-limiting this key. Wait a moment and ask again."),
+                _ => anyhow!("DeepSeek error ({}): {}", status, err_text),
+            });
         }
 
+        let mut stream = resp.bytes_stream();
+        let mut sse_buf = String::new();
+        let mut reply = OpenAiReply::default();
+
+        while let Some(chunk_res) = stream.next().await {
+            let chunk = chunk_res.map_err(|e| anyhow!("DeepSeek stream read error: {}", e))?;
+            sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+            if sse_buf.contains('\r') {
+                sse_buf = sse_buf.replace("\r\n", "\n");
+            }
+            while let Some(idx) = sse_buf.find("\n\n") {
+                let raw_event = sse_buf[..idx].to_string();
+                sse_buf = sse_buf[idx + 2..].to_string();
+                for line in raw_event.lines() {
+                    let Some(data) = line.strip_prefix("data:").map(|d| d.trim()) else { continue };
+                    if data == "[DONE]" {
+                        continue;
+                    }
+                    let Ok(ev) = serde_json::from_str::<JsonValue>(data) else { continue };
+                    if let Some(t) = reply.feed(&ev) {
+                        let _ = app.emit("agent:delta", json!({ "text": t }));
+                    }
+                }
+            }
+        }
+
+        if let Some(u) = &reply.usage {
+            eprintln!(
+                "[lumen] {} tokens: prompt {} (cached {}), reply {}",
+                model,
+                u.get("prompt_tokens").and_then(|v| v.as_u64()).unwrap_or(0),
+                u.get("prompt_cache_hit_tokens").and_then(|v| v.as_u64()).unwrap_or(0),
+                u.get("completion_tokens").and_then(|v| v.as_u64()).unwrap_or(0),
+            );
+        }
+
+        let tool_calls = reply.tool_calls();
+        if reply.text.trim().is_empty() && tool_calls.is_empty() {
+            let why = match reply.finish.as_str() {
+                "length" => "it ran out of room".to_string(),
+                "content_filter" => "DeepSeek filtered it".to_string(),
+                "" => "no reason given".to_string(),
+                f => f.to_string(),
+            };
+            return Err(anyhow!("{} sent an empty reply ({}). Ask again, perhaps more simply.", model, why));
+        }
+
+        let mut content_blocks = Vec::new();
+        if !reply.text.is_empty() {
+            content_blocks.push(json!({ "type": "text", "text": reply.text }));
+        }
+        for (id, name, input) in &tool_calls {
+            content_blocks.push(json!({ "type": "tool_use", "id": id, "name": name, "input": input }));
+        }
+        messages.push(ChatMessage {
+            role: "assistant".to_string(),
+            content: JsonValue::Array(content_blocks),
+        });
+
+        if tool_calls.is_empty() {
+            let _ = app.emit("agent:done", json!({ "stop_reason": "end_turn", "provider": "deepseek" }));
+            break;
+        }
+
+        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, tool_calls);
         messages.push(ChatMessage {
             role: "user".to_string(),
             content: JsonValue::Array(tool_results),
@@ -1222,5 +1483,49 @@ mod tests {
         assert!(t.len() <= 17 && t.len() >= 13, "kept {}", t.len());
         assert!(is_learner_text(&t[0]));
         assert_eq!(t.last().unwrap().content, json!("last question"));
+    }
+
+    #[test]
+    fn deepseek_history_pairs_each_tool_call_with_its_result() {
+        let msg = |role: &str, content: JsonValue| ChatMessage { role: role.into(), content };
+        let h = vec![
+            msg("user", json!("What is a derivative?")),
+            msg("assistant", json!([
+                { "type": "text", "text": "Let me look." },
+                { "type": "tool_use", "id": "c1", "name": "get_concept", "input": { "id": "derivative" } }
+            ])),
+            msg("user", json!([{ "type": "tool_result", "tool_use_id": "c1", "name": "get_concept", "content": "{\"m\":0.3}" }])),
+            msg("assistant", json!([{ "type": "text", "text": "Your map shows 30%." }])),
+        ];
+        let out = to_openai_messages("sys", &h);
+        let roles: Vec<&str> = out.iter().map(|m| m["role"].as_str().unwrap()).collect();
+        assert_eq!(roles, ["system", "user", "assistant", "tool", "assistant"]);
+        assert_eq!(out[2]["content"], "Let me look.");
+        assert_eq!(out[2]["tool_calls"][0]["id"], "c1");
+        assert_eq!(out[2]["tool_calls"][0]["function"]["arguments"], "{\"id\":\"derivative\"}");
+        assert_eq!(out[3]["tool_call_id"], "c1");
+        assert_eq!(out[3]["content"], "{\"m\":0.3}");
+    }
+
+    #[test]
+    fn deepseek_stream_pieces_together_text_and_split_tool_arguments() {
+        let mut r = OpenAiReply::default();
+        assert_eq!(r.feed(&json!({ "choices": [{ "delta": { "content": "Hi" } }] })).as_deref(), Some("Hi"));
+        r.feed(&json!({ "choices": [{ "delta": { "tool_calls": [
+            { "index": 0, "id": "call_a", "function": { "name": "get_concept", "arguments": "{\"id\":" } }
+        ] } }] }));
+        r.feed(&json!({ "choices": [{ "delta": { "tool_calls": [
+            { "index": 0, "function": { "arguments": "\"derivative\"}" } }
+        ] } }] }));
+        r.feed(&json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] }));
+        r.feed(&json!({ "choices": [], "usage": { "prompt_tokens": 10 } }));
+        assert_eq!(r.text, "Hi");
+        assert_eq!(r.finish, "tool_calls");
+        assert!(r.usage.is_some());
+        let calls = r.tool_calls();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, "call_a");
+        assert_eq!(calls[0].1, "get_concept");
+        assert_eq!(calls[0].2, json!({ "id": "derivative" }));
     }
 }

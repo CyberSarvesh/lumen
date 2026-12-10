@@ -212,7 +212,7 @@ export interface TutorTurn {
   demo?: boolean;
 }
 
-export type LlmProvider = "gemini" | "anthropic";
+export type LlmProvider = "gemini" | "deepseek" | "anthropic";
 
 export interface ProviderKeyInfo {
   configured: boolean;
@@ -226,6 +226,7 @@ export interface ApiKeyStatus {
   source: "env" | "keychain" | "none" | string;
   gemini: ProviderKeyInfo;
   anthropic: ProviderKeyInfo;
+  deepseek: ProviderKeyInfo;
 }
 
 /** Explain it back: an explanation from memory, graded against the note's key points. */

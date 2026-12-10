@@ -136,6 +136,7 @@ export const App: React.FC = () => {
     source: "none",
     gemini: { configured: false, source: "none" },
     anthropic: { configured: false, source: "none" },
+    deepseek: { configured: false, source: "none" },
   });
   const [showSettings, setShowSettings] = useState(false);
   const [showReview, setShowReview] = useState(false);

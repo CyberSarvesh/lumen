@@ -79,7 +79,7 @@ All graph tools execute parameterized openCypher directly against the embedded R
 ### Prerequisites
 - **Rust** 1.88+ (`rustc`, `cargo`)
 - **Node.js** 20+ & `npm`
-- **Anthropic API key** (for Claude tool-calling tutor)
+- **An API key** for the tutor: Google AI Studio (Gemini), DeepSeek, or Anthropic (Claude)
 - Platform Tauri 2 prerequisites (WebView2 on Windows, Xcode CLT on macOS, WebKitGTK on Linux)
 
 ### 1. Install dependencies
@@ -87,18 +87,27 @@ All graph tools execute parameterized openCypher directly against the embedded R
 npm install
 ```
 
-### 2. Configure your API key (Google AI Studio or Anthropic)
-Lumen supports **Google AI Studio (Gemini)** and **Anthropic (Claude)** with full streaming tool calling.
+### 2. Configure your API key (Google AI Studio, DeepSeek or Anthropic)
+Lumen supports **Google AI Studio (Gemini)**, **DeepSeek** (experimental) and **Anthropic (Claude)** with full streaming tool calling. Gemini keys are free to make; DeepSeek is the cheapest for long sessions; Claude is the strongest and costs the most.
+
+> **DeepSeek is experimental.** It passes Lumen's tests but has not yet been tried in a real lesson. If something goes wrong, switch back to Gemini in Settings and please open an issue.
 
 Either export an environment variable in your shell:
 ```bash
-# Google AI Studio (default: gemini-2.5-flash)
+# Google AI Studio (default: gemini-3.5-flash)
 export GEMINI_API_KEY="AIza..."
 
-# OR Anthropic Claude (default: claude-sonnet-4-20250514)
+# OR DeepSeek, experimental (default: deepseek-chat)
+export DEEPSEEK_API_KEY="sk-..."
+
+# OR Anthropic Claude (default: claude-sonnet-5-5)
 export ANTHROPIC_API_KEY="sk-ant-..."
+
+# Optional: pick the provider or model when more than one key is set
+export LUMEN_PROVIDER=deepseek        # gemini | deepseek | anthropic
+export LUMEN_DEEPSEEK_MODEL=deepseek-chat
 ```
-Or simply launch Lumen and paste either key in the first-run Settings modal — Lumen stores it securely in your OS keychain (`keyring` crate) and never writes it to plain files.
+Or simply launch Lumen and paste any of these keys in the first-run Settings modal — Lumen stores it securely in your OS keychain (`keyring` crate) and never writes it to plain files.
 
 ### 3. Run Lumen
 ```bash

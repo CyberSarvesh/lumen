@@ -436,13 +436,15 @@ fn get_api_key_status() -> JsonValue {
     let active = keychain::get_active_provider();
     let gemini_src = keychain::provider_key_source(keychain::LlmProvider::Gemini);
     let anthropic_src = keychain::provider_key_source(keychain::LlmProvider::Anthropic);
+    let deepseek_src = keychain::provider_key_source(keychain::LlmProvider::DeepSeek);
     json!({
         "configured": keychain::get_active_api_key().is_some(),
         "provider": active.as_str(),
         "model": keychain::active_model_name(active),
         "source": keychain::provider_key_source(active),
         "gemini": { "configured": gemini_src != "none", "source": gemini_src },
-        "anthropic": { "configured": anthropic_src != "none", "source": anthropic_src }
+        "anthropic": { "configured": anthropic_src != "none", "source": anthropic_src },
+        "deepseek": { "configured": deepseek_src != "none", "source": deepseek_src }
     })
 }
 

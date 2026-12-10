@@ -4,6 +4,7 @@ import type { ComponentManifest } from "@components/types";
 import type {
   VaultRenamed,
   ApiKeyStatus,
+  LlmProvider,
   AssessorOutcome,
   ConceptDetail,
   FullGraphResponse,
@@ -159,13 +160,13 @@ export const api = {
 
   getApiKeyStatus: () => invoke<ApiKeyStatus>("get_api_key_status"),
 
-  saveApiKey: (provider: "gemini" | "anthropic", key: string) =>
+  saveApiKey: (provider: LlmProvider, key: string) =>
     invoke("save_api_key", { provider, key }),
 
-  deleteApiKey: (provider: "gemini" | "anthropic") =>
+  deleteApiKey: (provider: LlmProvider) =>
     invoke("delete_api_key", { provider }),
 
-  setActiveProvider: (provider: "gemini" | "anthropic") =>
+  setActiveProvider: (provider: LlmProvider) =>
     invoke("set_active_provider", { provider }),
 
   resetGraphStore: () => invoke<FullGraphResponse>("reset_graph_store"),
