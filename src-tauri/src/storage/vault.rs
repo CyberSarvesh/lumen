@@ -195,7 +195,9 @@ pub fn list_notes(dir: &Path) -> Result<Vec<VaultNote>> {
         let raw = std::fs::read_to_string(&path).unwrap_or_default();
         notes.push(parse_note(name, &raw, modified(&path)));
     }
-    notes.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    // Ties (two notes with the same title) fall back to the file name, so the
+    // order, and which note a [[link]] opens first, never depends on the disk.
+    notes.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()).then_with(|| a.path.cmp(&b.path)));
     Ok(notes)
 }
 
@@ -237,8 +239,16 @@ pub fn create_note(dir: &Path, title: &str, concept: Option<&str>, body: &str) -
 /// File a suggested rewrite of a note's body. The front matter is kept as is.
 pub fn suggest_edit(dir: &Path, name: &str, new_body: &str, reason: &str) -> Result<VaultSuggestion> {
     let note = read_note(dir, name)?;
-    let after = format!("{}{}\n", front_matter_block(&note.content), new_body.trim());
-    if after == note.content {
+    // Keep the note's own line endings: a CRLF note stays CRLF, so the review
+    // shows only the lines that really change.
+    let crlf = note.content.contains("\r\n");
+    let body = new_body.trim().replace("\r\n", "\n");
+    let body = if crlf { body.replace('\n', "\r\n") } else { body };
+    let eol = if crlf { "\r\n" } else { "\n" };
+    // ...and its spacing under the front matter.
+    let lead: String = note.body.chars().take_while(|c| *c == '\n' || *c == '\r').collect();
+    let after = format!("{}{}{}{}", front_matter_block(&note.content), lead, body, eol);
+    if after.replace("\r\n", "\n").trim_end() == note.content.replace("\r\n", "\n").trim_end() {
         bail!("That suggestion would not change '{}'", note.path);
     }
     let s = VaultSuggestion {
@@ -266,7 +276,11 @@ pub fn list_suggestions(dir: &Path) -> Result<Vec<VaultSuggestion>> {
             continue;
         }
         if let Ok(s) = serde_json::from_str::<VaultSuggestion>(&std::fs::read_to_string(&path).unwrap_or_default()) {
-            out.push(s);
+            // A suggestion for a note that was renamed or deleted can never be
+            // applied; leave it on disk but don't offer it.
+            if dir.join(&s.path).is_file() {
+                out.push(s);
+            }
         }
     }
     out.sort_by(|a, b| a.created_at.cmp(&b.created_at));
@@ -292,7 +306,9 @@ pub fn resolve_suggestion(dir: &Path, id: &str, accept: bool) -> Result<Option<V
         std::fs::remove_file(&sp)?;
         return Ok(None);
     }
-    let current = read_note(dir, &s.path)?;
+    let current = read_note(dir, &s.path).map_err(|_| {
+        anyhow!("'{}' was renamed or deleted after this suggestion was made; it was not applied", s.title)
+    })?;
     if current.content != s.before {
         bail!("'{}' changed after this suggestion was made; it was not applied", s.title);
     }
@@ -378,5 +394,62 @@ mod tests {
         // No-op suggestions and bad ids are refused.
         assert!(suggest_edit(&d, "slope.md", "My own words.", "same").is_err());
         assert!(resolve_suggestion(&d, "../../etc", true).is_err());
+    }
+
+    #[test]
+    fn crlf_notes_parse_and_keep_their_line_endings() {
+        let d = tmp();
+        let raw = "---\r\ntitle: Slope\r\nconcept: slope\r\n---\r\n\r\nRise over run.\r\nSee [[Derivative]].\r\n";
+        write_note(&d, "slope.md", raw).unwrap();
+        let n = read_note(&d, "slope.md").unwrap();
+        assert_eq!(n.title, "Slope");
+        assert_eq!(n.concept.as_deref(), Some("slope"));
+        assert_eq!(n.links, vec!["Derivative"]);
+        assert_eq!(front_matter_block(raw), "---\r\ntitle: Slope\r\nconcept: slope\r\n---\r\n");
+
+        // The same text with LF endings is no change at all, not a +0 -0 review.
+        assert!(suggest_edit(&d, "slope.md", "Rise over run.\nSee [[Derivative]].", "same").is_err());
+
+        // A real change keeps CRLF throughout, so only the edited line differs.
+        let s = suggest_edit(&d, "slope.md", "Rise over run.\nSee [[Derivative]] and [[Limit]].", "link").unwrap();
+        assert!(!s.after.replace("\r\n", "").contains('\n'), "mixed line endings: {:?}", s.after);
+        let changed = s.before.lines().zip(s.after.lines()).filter(|(a, b)| a != b).count();
+        assert_eq!(changed, 1);
+    }
+
+    #[test]
+    fn a_suggestion_for_a_renamed_note_is_hidden_and_explains_itself() {
+        let d = tmp();
+        create_note(&d, "Slope", None, "Rise over run.").unwrap();
+        let s = suggest_edit(&d, "slope.md", "Rise over run, steeply.", "tweak").unwrap();
+        std::fs::rename(d.join("slope.md"), d.join("gradient.md")).unwrap();
+
+        assert!(list_suggestions(&d).unwrap().is_empty());
+        let err = resolve_suggestion(&d, &s.id, true).unwrap_err().to_string();
+        assert!(err.contains("renamed or deleted"), "{err}");
+        // Rejecting still clears it away.
+        assert!(resolve_suggestion(&d, &s.id, false).unwrap().is_none());
+        assert!(!d.join("gradient.md").read_to_string_ok().contains("steeply"));
+    }
+
+    #[test]
+    fn duplicate_titles_get_their_own_files_in_a_stable_order() {
+        let d = tmp();
+        // Written out of order on purpose: the listing must not follow the disk.
+        write_note(&d, "slope-b.md", "---\ntitle: Slope\n---\nB").unwrap();
+        write_note(&d, "slope-a.md", "---\ntitle: slope\n---\nA").unwrap();
+        create_note(&d, "Slope", None, "C").unwrap();
+        create_note(&d, "SLOPE", None, "D").unwrap();
+        let paths: Vec<String> = list_notes(&d).unwrap().into_iter().map(|n| n.path).collect();
+        assert_eq!(paths, vec!["slope-2.md", "slope-a.md", "slope-b.md", "slope.md"]);
+    }
+
+    trait ReadOk {
+        fn read_to_string_ok(&self) -> String;
+    }
+    impl ReadOk for PathBuf {
+        fn read_to_string_ok(&self) -> String {
+            std::fs::read_to_string(self).unwrap_or_default()
+        }
     }
 }
