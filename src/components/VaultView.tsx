@@ -8,7 +8,7 @@ import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, Bo
 import type { ConceptNode, ExplainOutcome, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
-import { lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
+import { fadingFirst, lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
 import { SUBJECTS, unmappedLinks } from "../lib/growMap";
 import { localGraph } from "../lib/noteGraph";
 
@@ -128,6 +128,17 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
 
   const pendingFor = (path: string) => suggestions.filter((s) => s.path === path);
 
+  // A note's idea, by its concept field or its title.
+  const conceptOf = useCallback(
+    (n: VaultNote) => (n.concept ? conceptById.get(n.concept) : undefined) ?? conceptByName.get(lc(n.title)),
+    [conceptById, conceptByName]
+  );
+  // Fading first, so the notes worth a look today are at the top (not while searching).
+  const groups = useMemo(
+    () => (query.trim() ? { fading: [], rest: shown } : fadingFirst(shown, conceptOf)),
+    [shown, query, conceptOf]
+  );
+
   // Backlinks: notes whose [[links]] point at this note's title or its concept's name.
   const backlinks = useMemo(() => {
     if (!note) return [];
@@ -208,26 +219,46 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
           </form>
         )}
         <ul className="vault-list">
-          {shown.map((n) => {
-            const c = n.concept ? conceptById.get(n.concept) : undefined;
+          {groups.fading.length > 0 && (
+            <li className="vault-group" aria-hidden="true">
+              Fading <span className="vault-count">{groups.fading.length}</span>
+            </li>
+          )}
+          {[...groups.fading, ...groups.rest].map((n, i) => {
+            const c = conceptOf(n);
+            const fading = !!c?.due_for_review;
             const sug = pendingFor(n.path).length;
             return (
-              <li key={n.path}>
-                <button
-                  type="button"
-                  className={`vault-item ${note?.path === n.path ? "is-on" : ""}`}
-                  onClick={() => open(n.path)}
-                >
-                  <i style={{ background: c ? masteryColor(c.mastery) : "var(--line-strong)" }} aria-hidden="true" />
-                  <span className="vault-item-title">{n.title}</span>
-                  {sug > 0 && (
-                    <span className="vault-item-sug" title={`${sug} suggestion${sug > 1 ? "s" : ""} from Lumen`}>
-                      <Sparkles size={11} />
+              <React.Fragment key={n.path}>
+                {i === groups.fading.length && i > 0 && (
+                  <li className="vault-group" aria-hidden="true">
+                    Notes
+                  </li>
+                )}
+                <li>
+                  <button
+                    type="button"
+                    className={`vault-item ${note?.path === n.path ? "is-on" : ""} ${fading ? "is-fading" : ""}`}
+                    onClick={() => open(n.path)}
+                    title={fading && c ? `${c.name} is fading: a look today keeps it lit` : undefined}
+                  >
+                    <i
+                      style={{ ["--dot" as string]: c ? masteryColor(c.mastery) : "var(--line-strong)" }}
+                      aria-hidden="true"
+                    />
+                    <span className="vault-item-title">
+                      {n.title}
+                      {fading && <span className="sr-only">, fading</span>}
                     </span>
-                  )}
-                  <span className="vault-item-links">{n.links.length || ""}</span>
-                </button>
-              </li>
+                    {sug > 0 && (
+                      <span className="vault-item-sug" title={`${sug} suggestion${sug > 1 ? "s" : ""} from Lumen`}>
+                        <Sparkles size={11} />
+                      </span>
+                    )}
+                    <span className="vault-item-links">{n.links.length || ""}</span>
+                  </button>
+                </li>
+              </React.Fragment>
             );
           })}
         </ul>

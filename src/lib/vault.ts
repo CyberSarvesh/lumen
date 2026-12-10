@@ -1,7 +1,7 @@
 // Vault helpers shared by the desktop app and the browser preview: parsing notes
 // the same way the Rust side does, a line diff for reviewing suggestions, and a
 // preview store (seeded from /vault, edits kept in localStorage).
-import type { VaultNote, VaultSuggestion } from "../types/lumen";
+import type { ConceptNode, VaultNote, VaultSuggestion } from "../types/lumen";
 import { currentPack, packKey } from "./demoPacks";
 
 export function slugify(title: string): string {
@@ -103,6 +103,31 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   while (i < n) out.push({ kind: "del", text: a[i++] });
   while (j < m) out.push({ kind: "add", text: b[j++] });
   return out;
+}
+
+/**
+ * The vault list, fading first: notes whose idea is due for review, soonest
+ * due first (then the dimmest), so what needs you stands out. The rest keep
+ * their order. `conceptOf` finds a note's idea (by id or title).
+ */
+export function fadingFirst(
+  notes: VaultNote[],
+  conceptOf: (n: VaultNote) => ConceptNode | undefined
+): { fading: VaultNote[]; rest: VaultNote[] } {
+  const fading: { n: VaultNote; c: ConceptNode }[] = [];
+  const rest: VaultNote[] = [];
+  for (const n of notes) {
+    const c = conceptOf(n);
+    if (c?.due_for_review) fading.push({ n, c });
+    else rest.push(n);
+  }
+  fading.sort(
+    (a, b) =>
+      (a.c.next_review || "9999").localeCompare(b.c.next_review || "9999") ||
+      a.c.mastery - b.c.mastery ||
+      a.n.title.localeCompare(b.n.title)
+  );
+  return { fading: fading.map((x) => x.n), rest };
 }
 
 /* ------------------------------------------------------- preview store */

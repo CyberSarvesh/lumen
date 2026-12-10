@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { extractLinks, lineDiff, parseNote, slugify, splitFrontMatter, withBody, withField } from "../vault";
+import { extractLinks, fadingFirst, lineDiff, parseNote, slugify, splitFrontMatter, withBody, withField } from "../vault";
+import type { ConceptNode, VaultNote } from "../../types/lumen";
 
 const NOTE = `---
 title: Gradient Descent
@@ -81,5 +82,25 @@ describe("lineDiff", () => {
   it("ignores CRLF against LF (the +0 −0 review bug)", () => {
     const d = lineDiff("a\r\nb", "a\nb");
     expect(d.every((l) => l.kind === "same")).toBe(true);
+  });
+});
+
+describe("fading notes first", () => {
+  const n = (title: string, concept: string | null) => ({ title, concept, path: `${title}.md` }) as VaultNote;
+  const c = (id: string, due: boolean, next: string, mastery: number) =>
+    ({ id, due_for_review: due, next_review: next, mastery }) as ConceptNode;
+  const ideas = new Map([
+    ["a", c("a", true, "2026-12-08", 0.6)],
+    ["b", c("b", false, "2026-12-20", 0.2)],
+    ["d", c("d", true, "2026-12-01", 0.5)],
+    ["e", c("e", true, "2026-12-08", 0.3)],
+  ]);
+  const of = (x: VaultNote) => (x.concept ? ideas.get(x.concept) : undefined);
+
+  it("lifts notes on fading ideas, soonest due then dimmest, and leaves the rest be", () => {
+    const notes = [n("Alpha", "a"), n("Beta", "b"), n("Free", null), n("Delta", "d"), n("Echo", "e")];
+    const { fading, rest } = fadingFirst(notes, of);
+    expect(fading.map((x) => x.title)).toEqual(["Delta", "Echo", "Alpha"]);
+    expect(rest.map((x) => x.title)).toEqual(["Beta", "Free"]);
   });
 });

@@ -5617,6 +5617,46 @@ mark.find {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: var(--dot);
+}
+
+/* A note whose idea is fading: its dot breathes, like the map's review lens. */
+.vault-item.is-fading i {
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--dot) 55%, transparent);
+  animation: vault-fade-breathe 2.8s ease-in-out infinite;
+}
+
+@keyframes vault-fade-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dot) 50%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-item.is-fading i {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--dot) 35%, transparent);
+  }
+}
+
+.vault-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vault-group:first-child {
+  padding-top: 2px;
 }
 
 .vault-item:hover {
