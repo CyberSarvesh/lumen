@@ -1,5 +1,7 @@
 import React from "react";
 import katex from "katex";
+// Chemistry: \ce{2H2 + O2 -> 2H2O}, \pu{6.02e23 mol-1} inside $...$.
+import "katex/contrib/mhchem";
 
 function renderKatex(tex: string, displayMode: boolean): string {
   try {
