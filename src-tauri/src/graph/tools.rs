@@ -543,6 +543,62 @@ impl GraphStore {
         })
     }
 
+    /// A learner adds an idea from their notes: a `[[link]]` that isn't on the map
+    /// yet. Unlike `add_concept`, this never touches an idea that already exists
+    /// (MERGE would reset its mastery): a name already on the map is refused, and
+    /// the id is made unique. It starts faint, resting on the ideas chosen.
+    pub fn add_learner_concept(
+        &self,
+        name: &str,
+        subject: &str,
+        description: &str,
+        rests_on: &[String],
+    ) -> Result<(ConceptNode, Vec<GraphEdge>)> {
+        let name = name.trim();
+        if name.chars().filter(|c| c.is_alphanumeric()).count() < 2 {
+            return Err(anyhow!("An idea needs a name"));
+        }
+        if !["maths", "physics", "ai"].contains(&subject) {
+            return Err(anyhow!("Unknown subject '{}'", subject));
+        }
+        let graph = self.get_full_graph(None)?;
+        if let Some(c) = graph.concepts.iter().find(|c| c.name.eq_ignore_ascii_case(name)) {
+            return Err(anyhow!("{} is already on your map", c.name));
+        }
+        for r in rests_on {
+            if !graph.concepts.iter().any(|c| &c.id == r) {
+                return Err(anyhow!("No idea '{}' on your map to rest on", r));
+            }
+        }
+        let base: String = {
+            let mut s = String::new();
+            for ch in name.to_lowercase().chars() {
+                if ch.is_ascii_alphanumeric() {
+                    s.push(ch);
+                } else if !s.ends_with('-') && !s.is_empty() {
+                    s.push('-');
+                }
+            }
+            let s = s.trim_end_matches('-').to_string();
+            if s.is_empty() { "idea".to_string() } else { s }
+        };
+        let id = (1..1000)
+            .map(|i| if i == 1 { base.clone() } else { format!("{base}-{i}") })
+            .find(|id| !graph.concepts.iter().any(|c| &c.id == id))
+            .ok_or_else(|| anyhow!("Too many ideas named '{}'", name))?;
+        let description = if description.trim().is_empty() {
+            format!("{name}, added from your notes.")
+        } else {
+            description.trim().to_string()
+        };
+        let concept = self.add_concept(&id, name, subject, &description, 0.05, 0.5)?;
+        let mut edges = Vec::new();
+        for r in rests_on {
+            edges.push(self.add_edge(r, "PREREQUISITE_OF", &id)?);
+        }
+        Ok((concept, edges))
+    }
+
     /// `add_edge(from, edge_type, to)` — connect two concepts.
     pub fn add_edge(&self, from: &str, edge_type: &str, to: &str) -> Result<GraphEdge> {
         let allowed = [
@@ -1268,6 +1324,33 @@ mod tests {
             .log_check("derivative", "What is f'(1) for x^2?", "numeric", "2", true, None)
             .expect("log_check");
         assert!(chk.correct);
+    }
+
+    #[test]
+    fn learner_concepts_never_overwrite_and_rest_on_what_was_chosen() {
+        let store = seeded_memory_store();
+        let before = store.get_full_graph(None).unwrap();
+        let deriv = before.concepts.iter().find(|c| c.id == "derivative").unwrap().clone();
+
+        // A name already on the map is refused, whatever its case, and left alone.
+        assert!(store.add_learner_concept(&deriv.name.to_uppercase(), "maths", "", &[]).is_err());
+        let again = store.get_full_graph(None).unwrap();
+        assert_eq!(again.concepts.iter().find(|c| c.id == "derivative").unwrap().mastery, deriv.mastery);
+
+        let (c, edges) = store
+            .add_learner_concept("Momentum (optimisers)", "ai", "", &["derivative".to_string()])
+            .expect("add");
+        assert_eq!(c.id, "momentum-optimisers");
+        assert!(c.mastery < 0.1);
+        assert_eq!(edges.len(), 1);
+        assert_eq!((edges[0].source.as_str(), edges[0].target.as_str()), ("derivative", "momentum-optimisers"));
+
+        let after = store.get_full_graph(None).unwrap();
+        assert_eq!(after.concepts.len(), before.concepts.len() + 1);
+        assert!(after.edges.iter().any(|e| e.source == "derivative" && e.target == "momentum-optimisers"));
+
+        assert!(store.add_learner_concept("Nesterov", "ai", "", &["no-such-idea".to_string()]).is_err());
+        assert!(store.add_learner_concept("Nesterov", "chemistry", "", &[]).is_err());
     }
 
     #[test]

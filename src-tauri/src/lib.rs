@@ -238,6 +238,24 @@ fn explain_vault_note(
     Ok(outcome)
 }
 
+/// Notes grow the map: add an idea a note links to that isn't on the map yet.
+#[tauri::command]
+fn add_concept_from_note(
+    app: AppHandle,
+    state: State<AppState>,
+    name: String,
+    subject: String,
+    description: Option<String>,
+    rests_on: Vec<String>,
+) -> Result<FullGraphResponse, String> {
+    let (concept, _) = state
+        .store
+        .add_learner_concept(&name, &subject, description.as_deref().unwrap_or(""), &rests_on)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("graph:updated", json!({ "reason": "concept_added", "concept_id": concept.id }));
+    state.store.get_full_graph(None).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn list_notes() -> Result<Vec<NotebookPage>, String> {
     list_notebook_pages().map_err(|e| e.to_string())
@@ -372,6 +390,7 @@ pub fn run() {
             list_vault_suggestions,
             resolve_vault_suggestion,
             explain_vault_note,
+            add_concept_from_note,
             get_api_key_status,
             save_api_key,
             delete_api_key,
