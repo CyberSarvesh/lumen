@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keepOffer, keepRequest } from "../keep";
+import { keepOffer, keepRequest, noteExcerpt } from "../keep";
 import type { ConceptNode, ToolChip, TutorTurn, VaultNote } from "../../types/lumen";
 
 const focus = { id: "derivative", name: "Derivative", mastery: 0.5 } as ConceptNode;
@@ -53,5 +53,24 @@ describe("keep what you learned", () => {
   it("asks the tutor to write through the reviewed vault tools", () => {
     expect(keepRequest({ kind: "create", concept: focus })).toContain("vault_create_note");
     expect(keepRequest({ kind: "update", concept: focus, note })).toContain("vault_suggest_edit");
+  });
+});
+
+describe("a note at a glance", () => {
+  it("reads the opening prose, links as words", () => {
+    const body = "# Derivative\n\nThe slope of the [[Tangent Line]] at a point, via [[Slope|slopes]].\n\n$$\nf'(x)\n$$\n\nMore.";
+    expect(noteExcerpt(body)).toBe("The slope of the Tangent Line at a point, via slopes. More.");
+  });
+
+  it("skips maths blocks that contain blank lines, lists and code", () => {
+    const body = "$$\na\n\nb\n$$\n\n- a list\n\n```\ncode\n```\n\nProse at last.";
+    expect(noteExcerpt(body)).toBe("Prose at last.");
+  });
+
+  it("cuts at a sentence end when it can, and says so when it can't", () => {
+    const long = "First sentence is here. " + "word ".repeat(80);
+    expect(noteExcerpt(long, 60)).toBe("First sentence is here.");
+    expect(noteExcerpt("word ".repeat(80), 40).endsWith("…")).toBe(true);
+    expect(noteExcerpt("## Only a heading")).toBe("");
   });
 });

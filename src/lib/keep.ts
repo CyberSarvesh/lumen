@@ -69,3 +69,35 @@ export function keepRequest(o: Exclude<KeepOffer, { kind: "saved" }>): string {
     `covered about ${o.concept.name} that it doesn't say yet. Keep my wording where it's right.`
   );
 }
+
+/**
+ * The opening of a note, for a glance: its first paragraphs of prose (not
+ * headings, maths blocks, code or lists), with [[links]] read as plain words,
+ * cut at a sentence end near `max` characters. Empty if the note has no prose.
+ */
+export function noteExcerpt(body: string, max = 280): string {
+  const blocks = body.replace(/\r\n/g, "\n").split(/\n\s*\n/);
+  const prose: string[] = [];
+  let inFence = false;
+  for (const raw of blocks) {
+    const b = raw.trim();
+    if (!b) continue;
+    const fences = (b.match(/^(```|\$\$)/gm) ?? []).length;
+    if (inFence || /^(```|\$\$)/.test(b)) {
+      if (fences % 2 === 1) inFence = !inFence;
+      continue;
+    }
+    if (/^(#{1,6}\s|[-*+]\s|\d+\.\s|>|\||<)/.test(b)) continue;
+    prose.push(b.replace(/\s*\n\s*/g, " "));
+    if (prose.join(" ").length >= max) break;
+  }
+  const text = prose
+    .join(" ")
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
+    .replace(/\[\[([^\]]+)\]\]/g, "$1");
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  if (end > max * 0.3) return cut.slice(0, end + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "") + "…";
+}

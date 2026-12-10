@@ -6999,3 +6999,39 @@ mark.find {
   flex-basis: 100%;
   color: var(--shadow);
 }
+
+/* Review: your own words on the idea, under the answer. */
+.review-note {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-left: 2px solid var(--c, var(--line-strong));
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--c, var(--text)) 6%, transparent);
+  animation: fade-up 320ms 80ms var(--ease) both;
+}
+
+.review-note figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--text-faint);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.review-note figcaption .link-btn {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.review-note-text {
+  color: var(--text-soft);
+  font-family: var(--font-text);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
+.review-note-text p {
+  margin: 0;
+}

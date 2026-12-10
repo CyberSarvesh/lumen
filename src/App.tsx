@@ -28,6 +28,7 @@ import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
 import { explainDelta, scoreExplanation } from "./lib/explain";
 import { addLearnerConcept, removeLearnerConcept } from "./lib/growMap";
+import { noteExcerpt, noteFor } from "./lib/keep";
 import { currentPack, setCurrentPack, type PackId } from "./lib/demoPacks";
 import { PreviewMenu } from "./components/PreviewMenu";
 import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./lib/demoTutor";
@@ -951,6 +952,15 @@ export const App: React.FC = () => {
           }}
           canAsk={canTeach}
           cues={reviewCues}
+          noteOf={(id) => {
+            const c = graph.concepts.find((x) => x.id === id);
+            const n = c ? noteFor(c, vault) : undefined;
+            return n ? { path: n.path, title: n.title, excerpt: noteExcerpt(n.body) } : null;
+          }}
+          onOpenNote={(path) => {
+            setShowReview(false);
+            openNote(path);
+          }}
         />
         </Suspense>
       )}

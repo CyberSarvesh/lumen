@@ -2,7 +2,8 @@
 // what you can, reveal, then say honestly how it went. Each answer goes to the
 // Assessor like any other check, so the map brightens (or doesn't) as you go.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Flame, MessageCircleQuestion, X } from "lucide-react";
+import { FileText, Flame, MessageCircleQuestion, X } from "lucide-react";
+import { RichMarkdown } from "../lib/markdown";
 import type { ConceptNode } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
 
@@ -29,6 +30,9 @@ interface ReviewModeProps {
   canAsk: boolean;
   /** Names of each concept's prerequisites, as recall cues. */
   cues: (id: string) => string[];
+  /** Your own note on an idea, shown once you reveal: you wrote it, so it's the answer that sticks. */
+  noteOf?: (id: string) => { path: string; title: string; excerpt: string } | null;
+  onOpenNote?: (path: string) => void;
 }
 
 const SUBJECT: Record<string, string> = { maths: "Mathematics", physics: "Physics", ai: "AI & ML" };
@@ -61,7 +65,16 @@ export function readStreak(): number {
   }
 }
 
-export const ReviewMode: React.FC<ReviewModeProps> = ({ concepts, onGrade, onClose, onQuiz, canAsk, cues }) => {
+export const ReviewMode: React.FC<ReviewModeProps> = ({
+  concepts,
+  onGrade,
+  onClose,
+  onQuiz,
+  canAsk,
+  cues,
+  noteOf,
+  onOpenNote,
+}) => {
   // Freeze the deck when the room opens, so grading doesn't reshuffle it.
   const [deck] = useState(() =>
     [...concepts].sort((a, b) => b.importance - a.importance || a.mastery - b.mastery)
@@ -116,6 +129,7 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({ concepts, onGrade, onClo
   const C = 2 * Math.PI * R;
   const weak = useMemo(() => results.filter((r) => r.rating !== "Got it").map((r) => r.name), [results]);
   const cueNames = card ? cues(card.id).slice(0, 4) : [];
+  const note = card && revealed ? noteOf?.(card.id) ?? null : null;
 
   return (
     <div className="review" role="dialog" aria-modal="true" aria-label="Review what's fading">
@@ -174,6 +188,19 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({ concepts, onGrade, onClo
             ) : (
               <>
                 <p className="review-desc">{card.description || "No description yet. Judge by what you could say about it."}</p>
+                {note && note.excerpt && (
+                  <figure className="review-note">
+                    <figcaption>
+                      <FileText size={13} /> From your note
+                      {onOpenNote && (
+                        <button type="button" className="link-btn" onClick={() => onOpenNote(note.path)}>
+                          Open {note.title}
+                        </button>
+                      )}
+                    </figcaption>
+                    <RichMarkdown content={note.excerpt} className="review-note-text" />
+                  </figure>
+                )}
                 <p className="review-ask">How did your recall compare?</p>
                 <div className="review-rates">
                   {RATINGS.map((x) => (
