@@ -117,6 +117,13 @@ export interface VaultNote {
   updated_at: string;
 }
 
+/** A renamed note (at its new path) and the notes whose [[links]] followed it. */
+export interface VaultRenamed {
+  note: VaultNote;
+  old_path: string;
+  relinked: string[];
+}
+
 /** How a note ties to the rest of the vault, from Relate (graph/notes.rs). */
 export interface NoteTies {
   /** Notes it links to (and the notes about ideas it mentions); path null = no note yet. */

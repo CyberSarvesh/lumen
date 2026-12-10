@@ -5,7 +5,7 @@
 // proposes edits, which you review line by line before anything changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun, Trash2 } from "lucide-react";
-import type { ConceptNode, ExplainOutcome, NoteTies, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
+import type { ConceptNode, ExplainOutcome, NoteTies, VaultNote, VaultRenamed, VaultRequest, VaultSuggestion } from "../types/lumen";
 import { TryIt } from "./Inspector";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
@@ -23,10 +23,13 @@ interface VaultViewProps {
   concepts: ConceptNode[];
   onSave: (path: string, content: string) => Promise<VaultNote>;
   onCreate: (title: string, concept?: string | null, body?: string) => Promise<VaultNote>;
-  onDelete: (path: string) => Promise<void>;
+  /** Moves the note to the trash; returns its name there, for Undo. */
+  onDelete: (path: string) => Promise<string>;
+  onRestore: (trashed: string) => Promise<VaultNote>;
+  onRename: (path: string, title: string) => Promise<VaultRenamed>;
   onResolve: (id: string, accept: boolean) => Promise<void>;
   onOpenConcept: (id: string) => void;
-  onAsk: (text: string) => void;
+  onAsk: (text: string, shown?: string) => void;
   /** Explain it back: grade an explanation written from memory. */
   onExplain: (note: VaultNote, text: string) => Promise<ExplainOutcome>;
   /** Notes grow the map: add a linked idea; resolves to its new id. */
@@ -67,6 +70,19 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
   const conceptByName = useMemo(() => new Map(concepts.map((c) => [lc(c.name), c])), [concepts]);
 
   const note = notes.find((n) => n.path === openPath) ?? notes[0] ?? null;
+  // After a delete: a few seconds to take it back.
+  const [undo, setUndo] = useState<{ title: string; trashed: string } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 12000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
   useEffect(() => {
     if (note) localStorage.setItem(OPEN_KEY, note.path);
   }, [note]);
@@ -278,15 +294,25 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                       aria-hidden="true"
                     />
                     <span className="vault-item-title">
-                      {n.title}
+                      <Highlight text={n.title} q={query} />
                       {fading && <span className="sr-only">, fading</span>}
+                      {query.trim() && !lc(n.title).includes(lc(query.trim())) && (
+                        <span className="vault-item-hit">
+                          <Highlight text={snippet(n.body, query)} q={query} />
+                        </span>
+                      )}
                     </span>
                     {sug > 0 && (
                       <span className="vault-item-sug" title={`${sug} suggestion${sug > 1 ? "s" : ""} from Lumen`}>
                         <Sparkles size={11} />
                       </span>
                     )}
-                    <span className="vault-item-links">{n.links.length || ""}</span>
+                    <span
+                      className="vault-item-links"
+                      title={n.links.length ? `Links to ${n.links.length} other idea${n.links.length > 1 ? "s" : ""}` : undefined}
+                    >
+                      {n.links.length || ""}
+                    </span>
                   </button>
                 </li>
               </React.Fragment>
@@ -295,6 +321,9 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
         </ul>
         {notes.length === 0 && (
           <p className="rail-note vault-empty-note">No notes yet. Start one, or ask Lumen to write up what you've learned.</p>
+        )}
+        {notes.length > 0 && query.trim() && shown.length === 0 && (
+          <p className="rail-note vault-empty-note">Nothing in your notes mentions “{query.trim()}”.</p>
         )}
       </nav>
 
@@ -348,7 +377,13 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                   <MessageSquareQuote size={13} /> Explain
                 </button>
               </div>
-              <DeleteNote title={note.title} onDelete={() => p.onDelete(note.path)} />
+              <DeleteNote
+                title={note.title}
+                onDelete={async () => {
+                  const trashed = await p.onDelete(note.path);
+                  setUndo({ title: note.title, trashed });
+                }}
+              />
               </div>
             </header>
 
@@ -386,7 +421,20 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                 onClose={() => setReviewing(null)}
               />
             ) : mode === "edit" ? (
-              <NoteEditor note={note} notes={notes} concepts={concepts} onSave={p.onSave} />
+              <NoteEditor
+                key={note.path}
+                note={note}
+                notes={notes}
+                concepts={concepts}
+                onSave={p.onSave}
+                onRename={async (path, title) => {
+                  const r = await p.onRename(path, title);
+                  if (r.note.path !== path) open(r.note.path, "edit");
+                  if (r.relinked.length)
+                    setToast(`Renamed. ${r.relinked.length === 1 ? "1 note's link" : `${r.relinked.length} notes' links`} now point${r.relinked.length === 1 ? "s" : ""} here.`);
+                  return r;
+                }}
+              />
             ) : mode === "explain" ? (
               <ExplainPanel
                 note={note}
@@ -440,6 +488,33 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
             </div>
           </div>
         )}
+        {(undo || toast) && (
+          <div className="vault-toast" role="status">
+            {undo ? (
+              <>
+                <span>“{undo.title}” moved to the trash.</span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    const u = undo;
+                    setUndo(null);
+                    try {
+                      const n = await p.onRestore(u.trashed);
+                      open(n.path);
+                    } catch (e) {
+                      setToast(String(e));
+                    }
+                  }}
+                >
+                  <Undo2 size={13} /> Undo
+                </button>
+              </>
+            ) : (
+              <span>{toast}</span>
+            )}
+          </div>
+        )}
       </article>
 
       {note && (
@@ -460,6 +535,18 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                   <MapPin size={13} /> See it on the map
                 </button>
               </div>
+            </section>
+          )}
+          {mode === "read" && fade && (concept || note.links.length > 0) && (
+            <section className="vault-fade-legend">
+              <h2 className="rail-title">Light by mastery</h2>
+              <p className="rail-note">
+                <span className="legend-known">Dimmed lines</span> lean on ideas you know well.
+              </p>
+              <p className="rail-note">
+                <i className="legend-dot" aria-hidden="true" /> A dot marks a line that rests on an idea that's still faint: read
+                those twice.
+              </p>
             </section>
           )}
           {mode !== "explain" && (
@@ -642,6 +729,23 @@ const WikiProse: React.FC<{
   );
 };
 
+/** `text` with every match of `q` marked. */
+const Highlight: React.FC<{ text: string; q: string }> = ({ text, q }) => {
+  const k = q.trim();
+  if (!k) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"));
+  return <>{parts.map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s))}</>;
+};
+
+/** A few words around the first match of `q` in a note's body. */
+function snippet(body: string, q: string): string {
+  const plain = body.replace(/```[\s\S]*?```/g, " ").replace(/\[\[([^\]|#]+)[^\]]*\]\]/g, "$1").replace(/[#*_`>$]/g, "").replace(/\s+/g, " ");
+  const i = plain.toLowerCase().indexOf(q.trim().toLowerCase());
+  if (i < 0) return "";
+  const from = Math.max(0, i - 24);
+  return `${from > 0 ? "…" : ""}${plain.slice(from, i + q.trim().length + 36).trim()}…`;
+}
+
 /** Delete, asked twice in place: the note goes to the vault's .trash folder. */
 const DeleteNote: React.FC<{ title: string; onDelete: () => Promise<void> }> = ({ title, onDelete }) => {
   const [asking, setAsking] = useState(false);
@@ -728,10 +832,11 @@ const NoteEditor: React.FC<{
   notes: VaultNote[];
   concepts: ConceptNode[];
   onSave: (path: string, content: string) => Promise<VaultNote>;
-}> = ({ note, notes, concepts, onSave }) => {
+  onRename: (path: string, title: string) => Promise<VaultRenamed>;
+}> = ({ note, notes, concepts, onSave, onRename }) => {
   const [title, setTitle] = useState(note.title);
   const [conceptId, setConceptId] = useState(note.concept ?? "");
-  const [body, setBody] = useState(() => note.body.replace(/^\n/, ""));
+  const [body, setBody] = useState(() => note.body.replace(/^(\r?\n)+/, "").replace(/^\s+$/, ""));
   const [status, setStatus] = useState<"saved" | "saving" | "dirty">("saved");
   const [ac, setAc] = useState<{ q: string; start: number; x: number; y: number; i: number } | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -744,29 +849,45 @@ const NoteEditor: React.FC<{
       base.current = note.content;
       setTitle(note.title);
       setConceptId(note.concept ?? "");
-      setBody(note.body.replace(/^\n/, ""));
+      setBody(note.body.replace(/^(\r?\n)+/, "").replace(/^\s+$/, ""));
     }
   }, [note]);
 
-  // Autosave, quietly.
+  // Autosave, quietly. The title isn't part of it: a new title renames the
+  // note (file and links) once you're done typing it.
+  const timer = useRef<number | undefined>(undefined);
+  const saveNow = useCallback(async () => {
+    window.clearTimeout(timer.current);
+    if (!dirty.current) return;
+    setStatus("saving");
+    let content = withBody(base.current, `\n${body}`);
+    const fm = splitFrontMatter(base.current).fields;
+    if (conceptId !== (fm.concept ?? "")) content = withField(content, "concept", conceptId);
+    const saved = await onSave(note.path, content);
+    base.current = saved.content;
+    dirty.current = false;
+    setStatus("saved");
+  }, [body, conceptId, note.path, onSave]);
   useEffect(() => {
     if (!dirty.current) return;
     setStatus("dirty");
-    const t = window.setTimeout(async () => {
-      setStatus("saving");
-      let content = withBody(base.current, `\n${body}`);
-      const fm = splitFrontMatter(base.current).fields;
-      if (title.trim() && title.trim() !== fm.title) {
-        content = withField(content, "title", title.trim());
-      }
-      if (conceptId !== (fm.concept ?? "")) content = withField(content, "concept", conceptId);
-      const saved = await onSave(note.path, content);
-      base.current = saved.content;
-      dirty.current = false;
-      setStatus("saved");
-    }, 650);
-    return () => window.clearTimeout(t);
-  }, [body, title, conceptId, note.path, onSave]);
+    timer.current = window.setTimeout(saveNow, 650);
+    return () => window.clearTimeout(timer.current);
+  }, [saveNow]);
+
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const commitTitle = async () => {
+    const t = title.trim();
+    if (!t) return setTitle(note.title);
+    if (t === note.title) return;
+    try {
+      await saveNow();
+      await onRename(note.path, t);
+      setRenameError(null);
+    } catch (e) {
+      setRenameError(String(e));
+    }
+  };
 
   const options: Option[] = useMemo(() => {
     if (!ac) return [];
@@ -830,11 +951,19 @@ const NoteEditor: React.FC<{
         className="vault-title-input"
         value={title}
         aria-label="Title"
-        onChange={(e) => {
-          dirty.current = true;
-          setTitle(e.target.value);
+        title="Press Enter to rename. Links to this note follow the new name."
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={commitTitle}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            ta.current?.focus();
+          } else if (e.key === "Escape") {
+            setTitle(note.title);
+          }
         }}
       />
+      {renameError && <p className="vault-review-warn">{renameError}</p>}
       <label className="vault-concept-pick">
         <MapPin size={13} aria-hidden="true" />
         <span>On your map</span>
@@ -993,7 +1122,7 @@ const SuggestionReview: React.FC<{
 
 /* ------------------------------------------------------------ asking */
 
-const AskBar: React.FC<{ note: VaultNote; onAsk: (t: string) => void; canAsk: boolean; busy: boolean }> = ({
+const AskBar: React.FC<{ note: VaultNote; onAsk: (t: string, shown?: string) => void; canAsk: boolean; busy: boolean }> = ({
   note,
   onAsk,
   canAsk,
@@ -1004,7 +1133,8 @@ const AskBar: React.FC<{ note: VaultNote; onAsk: (t: string) => void; canAsk: bo
     const r = req.trim();
     if (!r || !canAsk || busy) return;
     onAsk(
-      `About my vault note [[${note.title}]] (\`${note.path}\`): ${r} Read it with vault_read first, then use vault_suggest_edit so I can review the change.`
+      `About my vault note [[${note.title}]] (\`${note.path}\`): ${r} Read it with vault_read first, then use vault_suggest_edit so I can review the change.`,
+      `About my note [[${note.title}]]: ${r}`
     );
     setText("");
   };
@@ -1056,7 +1186,7 @@ const ExplainPanel: React.FC<{
   note: VaultNote;
   concept: ConceptNode | null;
   onExplain: (note: VaultNote, text: string) => Promise<ExplainOutcome>;
-  onAsk: (t: string) => void;
+  onAsk: (t: string, shown?: string) => void;
   canAsk: boolean;
   onDone: () => void;
   renderNote: () => React.ReactNode;
@@ -1250,7 +1380,7 @@ const GrowMap: React.FC<{
   concepts: ConceptNode[];
   conceptByName: Map<string, ConceptNode>;
   canAsk: boolean;
-  onAsk: (t: string) => void;
+  onAsk: (t: string, shown?: string) => void;
   onAdd: (name: string, subject: string, restsOn: string[]) => Promise<string>;
   onRemove: (id: string) => Promise<void>;
   onOpenConcept: (id: string) => void;

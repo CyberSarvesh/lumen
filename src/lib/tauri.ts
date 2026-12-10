@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ComponentManifest } from "@components/types";
 import type {
+  VaultRenamed,
   ApiKeyStatus,
   AssessorOutcome,
   ConceptDetail,
@@ -99,7 +100,19 @@ export const api = {
 
   /** Moves the note to the vault's .trash folder (the preview just forgets it). */
   deleteVaultNote: (path: string) =>
-    isTauriRuntime() ? invoke<void>("delete_vault_note", { path }) : Promise.resolve(previewVault.remove(path)),
+    isTauriRuntime() ? invoke<string>("delete_vault_note", { path }) : Promise.resolve(previewVault.remove(path)),
+
+  /** Undo a delete: `trashed` is what deleteVaultNote returned. */
+  restoreVaultNote: (trashed: string) =>
+    isTauriRuntime()
+      ? invoke<VaultNote>("restore_vault_note", { trashed })
+      : Promise.resolve().then(() => previewVault.restore(trashed)),
+
+  /** New title: the file and every [[link]] to the note follow. */
+  renameVaultNote: (path: string, title: string) =>
+    isTauriRuntime()
+      ? invoke<VaultRenamed>("rename_vault_note", { path, title })
+      : Promise.resolve().then(() => previewVault.rename(path, title)),
 
   createVaultNote: (title: string, concept?: string | null, body?: string) =>
     isTauriRuntime()

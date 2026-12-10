@@ -374,10 +374,26 @@ fn save_vault_note(state: State<AppState>, path: String, content: String) -> Res
 
 /// Move a note to the vault's .trash folder; the Relate mirror forgets it.
 #[tauri::command]
-fn delete_vault_note(state: State<AppState>, path: String) -> Result<(), String> {
-    vault::trash_note(&vault::vault_dir(), &path).map_err(|e| e.to_string())?;
+fn delete_vault_note(state: State<AppState>, path: String) -> Result<String, String> {
+    let to = vault::trash_note(&vault::vault_dir(), &path).map_err(|e| e.to_string())?;
     state.store.mirror_vault(&vault::vault_dir());
-    Ok(())
+    Ok(to.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string())
+}
+
+/// Undo a delete: the note comes back from the vault's .trash folder.
+#[tauri::command]
+fn restore_vault_note(state: State<AppState>, trashed: String) -> Result<VaultNote, String> {
+    let n = vault::restore_note(&vault::vault_dir(), &trashed).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    Ok(n)
+}
+
+/// New title for a note: the file and every [[link]] to it follow.
+#[tauri::command]
+fn rename_vault_note(state: State<AppState>, path: String, title: String) -> Result<vault::Renamed, String> {
+    let r = vault::retitle_note(&vault::vault_dir(), &path, &title).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    Ok(r)
 }
 
 #[tauri::command]
@@ -509,6 +525,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_external,
             delete_vault_note,
+            restore_vault_note,
+            rename_vault_note,
             get_lesson,
             new_lesson,
             get_full_graph,

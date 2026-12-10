@@ -282,6 +282,155 @@ pub fn trash_note(dir: &Path, name: &str) -> Result<PathBuf> {
     Ok(to)
 }
 
+/// Put a trashed note back (`.trash/<stem>-<stamp>.md` → `<stem>.md`, or
+/// `<stem>-2.md` if that name was taken since). Returns the restored note.
+pub fn restore_note(dir: &Path, trashed: &str) -> Result<VaultNote> {
+    let trashed = safe_name(trashed)?;
+    let from = dir.join(".trash").join(&trashed);
+    if !from.is_file() {
+        bail!("Nothing in the trash named '{}'", trashed);
+    }
+    let stem = trashed.trim_end_matches(".md");
+    // Drop the "-YYYYMMDD-HHMMSS" the trash added.
+    let base = match stem.len().checked_sub(16) {
+        Some(i) if stem.is_char_boundary(i) && stem[i..].starts_with('-') && stem[i + 1..].chars().filter(|c| c.is_ascii_digit()).count() == 14 => &stem[..i],
+        _ => stem,
+    };
+    let name = (1..100)
+        .map(|i| if i == 1 { format!("{base}.md") } else { format!("{base}-{i}.md") })
+        .find(|n| !dir.join(n).exists())
+        .ok_or_else(|| anyhow!("No free name to restore '{}'", base))?;
+    std::fs::rename(&from, dir.join(&name))?;
+    read_note(dir, &name)
+}
+
+/// `[[Old]]`, `[[old|shown]]`, `[[Old#part]]` → the same with `new`, outside
+/// code. Returns the new text and how many links changed.
+pub fn rewrite_links(body: &str, old: &str, new: &str) -> (String, usize) {
+    let old_l = old.trim().to_lowercase();
+    let mut out = String::with_capacity(body.len());
+    let mut n = 0;
+    let mut fenced = false;
+    for line in body.split_inclusive('\n') {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+            out.push_str(line);
+            continue;
+        }
+        if fenced || !line.contains("[[") {
+            out.push_str(line);
+            continue;
+        }
+        let mut rest = line;
+        let mut in_code = false;
+        while !rest.is_empty() {
+            if rest.starts_with('`') {
+                in_code = !in_code;
+                out.push('`');
+                rest = &rest[1..];
+                continue;
+            }
+            if !in_code && rest.starts_with("[[") {
+                if let Some(j) = rest[2..].find("]]") {
+                    let inner = &rest[2..2 + j];
+                    let cut = inner.find(['|', '#']).unwrap_or(inner.len());
+                    if !inner.contains('\n') && inner[..cut].trim().to_lowercase() == old_l {
+                        out.push_str("[[");
+                        out.push_str(new.trim());
+                        out.push_str(&inner[cut..]);
+                        out.push_str("]]");
+                        rest = &rest[2 + j + 2..];
+                        n += 1;
+                        continue;
+                    }
+                }
+            }
+            let c = rest.chars().next().unwrap();
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    (out, n)
+}
+
+/// Set (or add) the `title:` line of a note's front matter.
+fn with_title(raw: &str, title: &str) -> String {
+    let title = title.replace(['\n', '\r'], " ");
+    let block = front_matter_block(raw);
+    if block.is_empty() {
+        return format!("---\ntitle: {title}\n---\n\n{raw}");
+    }
+    let body = &raw[block.len()..];
+    let mut lines: Vec<String> = block.lines().map(str::to_string).collect();
+    let eol = if block.contains("\r\n") { "\r\n" } else { "\n" };
+    match lines.iter().position(|l| l.trim_start().to_lowercase().starts_with("title:")) {
+        Some(i) => lines[i] = format!("title: {title}"),
+        None => lines.insert(1, format!("title: {title}")),
+    }
+    format!("{}{eol}{body}", lines.join(eol))
+}
+
+/// What a rename did: the note (at its new path) and the notes whose links followed it.
+#[derive(Debug, Clone, Serialize)]
+pub struct Renamed {
+    pub note: VaultNote,
+    pub old_path: String,
+    pub relinked: Vec<String>,
+}
+
+/// Give a note a new title: its file takes the new name (when free), pending
+/// suggestions follow it, and `[[links]]` to the old title in other notes
+/// are rewritten so nothing points at a name that no longer exists.
+pub fn retitle_note(dir: &Path, name: &str, new_title: &str) -> Result<Renamed> {
+    let note = read_note(dir, name)?;
+    let new_title = new_title.trim();
+    if new_title.is_empty() {
+        bail!("A note needs a title");
+    }
+    let old_title = note.title.clone();
+    if new_title == old_title {
+        return Ok(Renamed { old_path: note.path.clone(), note, relinked: Vec::new() });
+    }
+    // Links in the other notes.
+    let mut relinked = Vec::new();
+    for other in list_notes(dir)? {
+        if other.path == note.path {
+            continue;
+        }
+        let (text, n) = rewrite_links(&other.content, &old_title, new_title);
+        if n > 0 {
+            write_note(dir, &other.path, &text)?;
+            relinked.push(other.path);
+        }
+    }
+    // The note itself, under its new name if that name is free.
+    let content = with_title(&note.content, new_title);
+    let wanted = format!("{}.md", slugify(new_title));
+    let path = if wanted != note.path && !dir.join(&wanted).exists() { wanted } else { note.path.clone() };
+    write_note(dir, &note.path, &content)?;
+    if path != note.path {
+        std::fs::rename(dir.join(&note.path), dir.join(&path))?;
+        // Suggestions waiting on the old name follow the note.
+        let sd = suggestions_dir(dir);
+        if let Ok(rd) = std::fs::read_dir(&sd) {
+            for e in rd.flatten() {
+                let p = e.path();
+                let Ok(raw) = std::fs::read_to_string(&p) else { continue };
+                let Ok(mut s) = serde_json::from_str::<VaultSuggestion>(&raw) else { continue };
+                if s.path == note.path {
+                    s.path = path.clone();
+                    s.title = new_title.to_string();
+                    // The title line changed under it: re-base so it still applies.
+                    s.before = with_title(&s.before, new_title);
+                    s.after = with_title(&s.after, new_title);
+                    atomic_write(&p, &serde_json::to_string_pretty(&s)?)?;
+                }
+            }
+        }
+    }
+    Ok(Renamed { note: read_note(dir, &path)?, old_path: note.path, relinked })
+}
+
 /// Create a new note from a title; never overwrites. Returns the new note.
 pub fn create_note(dir: &Path, title: &str, concept: Option<&str>, body: &str) -> Result<VaultNote> {
     let title = title.trim();
@@ -402,6 +551,38 @@ mod tests {
         assert!(!d.join(&n.path).exists());
         assert!(list_notes(&d).unwrap().iter().all(|x| x.path != n.path));
         assert!(trash_note(&d, "../x.md").is_err());
+    }
+
+    #[test]
+    fn a_trashed_note_comes_back_under_its_old_name() {
+        let d = tmp();
+        let n = create_note(&d, "Back again", None, "text").unwrap();
+        let to = trash_note(&d, &n.path).unwrap();
+        let back = restore_note(&d, to.file_name().unwrap().to_str().unwrap()).unwrap();
+        assert_eq!(back.path, "back-again.md");
+        assert_eq!(back.title, "Back again");
+    }
+
+    #[test]
+    fn renaming_moves_the_file_and_the_links_follow() {
+        let d = tmp();
+        let a = create_note(&d, "Slope", None, "Rise over run.").unwrap();
+        let b = create_note(&d, "Derivative", None, "The [[slope]] at a point, see [[Slope|it]] and [[Slope#Sign]].\n`[[Slope]]` stays.\n```\n[[Slope]]\n```").unwrap();
+        suggest_edit(&d, &a.path, "Rise over run, the gradient.", "clearer").unwrap();
+        let r = retitle_note(&d, &a.path, "Gradient of a line").unwrap();
+        assert_eq!(r.note.path, "gradient-of-a-line.md");
+        assert_eq!(r.note.title, "Gradient of a line");
+        assert!(!d.join("slope.md").exists());
+        assert_eq!(r.relinked, vec![b.path.clone()]);
+        let b2 = read_note(&d, &b.path).unwrap();
+        assert!(b2.body.contains("The [[Gradient of a line]] at a point, see [[Gradient of a line|it]] and [[Gradient of a line#Sign]]."));
+        assert!(b2.body.contains("`[[Slope]]` stays."));
+        assert!(b2.body.contains("```\n[[Slope]]\n```"));
+        // The pending suggestion follows and still applies.
+        let s = list_suggestions(&d).unwrap();
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].path, "gradient-of-a-line.md");
+        assert!(resolve_suggestion(&d, &s[0].id, true).unwrap().is_some());
     }
 
     #[test]

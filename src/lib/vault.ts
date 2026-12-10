@@ -1,7 +1,7 @@
 // Vault helpers shared by the desktop app and the browser preview: parsing notes
 // the same way the Rust side does, a line diff for reviewing suggestions, and a
 // preview store (seeded from /vault, edits kept in localStorage).
-import type { ConceptNode, VaultNote, VaultSuggestion } from "../types/lumen";
+import type { ConceptNode, VaultNote, VaultRenamed, VaultSuggestion } from "../types/lumen";
 import { currentPack, packKey } from "./demoPacks";
 
 export function slugify(title: string): string {
@@ -205,6 +205,41 @@ function seedSuggestions(files: Stored["files"]): VaultSuggestion[] {
   ];
 }
 
+/** `[[Old]]`, `[[old|shown]]`, `[[Old#part]]` → the same with `next`, outside code. */
+export function rewriteLinks(body: string, old: string, next: string): { text: string; count: number } {
+  const want = old.trim().toLowerCase();
+  let count = 0;
+  let fenced = false;
+  const text = body
+    .split(/(?<=\n)/)
+    .map((line) => {
+      if (line.trimStart().startsWith("```")) {
+        fenced = !fenced;
+        return line;
+      }
+      if (fenced || !line.includes("[[")) return line;
+      // Odd pieces of a split on ` are inline code: leave them alone.
+      return line
+        .split("`")
+        .map((part, k) =>
+          k % 2 === 1
+            ? part
+            : part.replace(/\[\[([^\]\n]*?)\]\]/g, (m, inner: string) => {
+                const cut = inner.search(/[|#]/);
+                const target = cut < 0 ? inner : inner.slice(0, cut);
+                if (target.trim().toLowerCase() !== want) return m;
+                count++;
+                return `[[${next.trim()}${cut < 0 ? "" : inner.slice(cut)}]]`;
+              })
+        )
+        .join("`");
+    })
+    .join("");
+  return { text, count };
+}
+
+const previewTrash = new Map<string, { path: string; content: string }>();
+
 export const previewVault = {
   list(): VaultNote[] {
     const s = load();
@@ -219,10 +254,47 @@ export const previewVault = {
     save(s);
     return parseNote(path, content, at);
   },
-  remove(path: string): void {
+  remove(path: string): string {
     const s = load();
+    const id = `${path.replace(/\.md$/, "")}-${Date.now()}.md`;
+    if (s.files[path]) previewTrash.set(id, { path, content: s.files[path].content });
     delete s.files[path];
     save(s);
+    return id;
+  },
+  restore(id: string): VaultNote {
+    const t = previewTrash.get(id);
+    if (!t) throw new Error("That note is no longer in the trash.");
+    previewTrash.delete(id);
+    const s = load();
+    const base = t.path.replace(/\.md$/, "");
+    let path = t.path;
+    for (let i = 2; s.files[path]; i++) path = `${base}-${i}.md`;
+    return previewVault.save(path, t.content);
+  },
+  rename(path: string, title: string): VaultRenamed {
+    const s = load();
+    const f = s.files[path];
+    if (!f) throw new Error(`No note '${path}'`);
+    const old = parseNote(path, f.content, f.at).title;
+    const next = title.trim();
+    if (!next) throw new Error("A note needs a title");
+    const relinked: string[] = [];
+    const at = new Date().toISOString();
+    for (const [p, other] of Object.entries(s.files)) {
+      if (p === path) continue;
+      const r = rewriteLinks(other.content, old, next);
+      if (r.count) {
+        s.files[p] = { content: r.text, at };
+        relinked.push(p);
+      }
+    }
+    const wanted = `${slugify(next)}.md`;
+    const to = wanted !== path && !s.files[wanted] ? wanted : path;
+    delete s.files[path];
+    s.files[to] = { content: withField(f.content, "title", next), at };
+    save(s);
+    return { note: parseNote(to, s.files[to].content, at), old_path: path, relinked };
   },
   create(title: string, concept?: string | null, body = ""): VaultNote {
     const s = load();

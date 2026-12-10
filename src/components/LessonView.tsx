@@ -165,7 +165,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         </LessonStrip>
         <article className="lesson-doc" aria-label="Lesson">
           <header className="lesson-head">
-            {turns.length > 0 && <NewLessonButton busy={isStreaming} onNew={props.onNewLesson} />}
+            {turns.length > 0 && <NewLessonButton busy={isStreaming} count={turns.filter((t) => t.text.trim()).length} onNew={props.onNewLesson} />}
             <h1
               className="lesson-title"
               style={focus ? { ["--glow" as string]: masteryColor(focus.mastery) } : undefined}
@@ -572,7 +572,7 @@ const KeepCard: React.FC<{
 };
 
 /** Start over, asked once in place: the conversation is forgotten, the map and notes stay. */
-const NewLessonButton: React.FC<{ busy: boolean; onNew: () => void }> = ({ busy, onNew }) => {
+const NewLessonButton: React.FC<{ busy: boolean; count: number; onNew: () => void }> = ({ busy, count, onNew }) => {
   const [asking, setAsking] = useState(false);
   if (!asking)
     return (
@@ -581,9 +581,10 @@ const NewLessonButton: React.FC<{ busy: boolean; onNew: () => void }> = ({ busy,
         className="btn btn-sm lesson-new"
         disabled={busy}
         onClick={() => setAsking(true)}
-        title="Start a fresh lesson. Lumen forgets this conversation; your map and notes stay."
+        title={`${count} messages so far. Each reply re-reads all of them, so a long lesson gets slower; a new one starts clean. Your map and notes stay.`}
       >
         <RotateCcw size={13} /> New lesson
+        <span className="lesson-new-n">{count}</span>
       </button>
     );
   return (

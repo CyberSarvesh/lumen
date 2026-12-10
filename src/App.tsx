@@ -132,7 +132,7 @@ export const App: React.FC = () => {
   const [apiKeyStatus, setApiKeyStatus] = useState<ApiKeyStatus>({
     configured: false,
     provider: "gemini",
-    model: "gemini-2.5-flash",
+    model: "gemini-3.5-flash",
     source: "none",
     gemini: { configured: false, source: "none" },
     anthropic: { configured: false, source: "none" },
@@ -497,12 +497,14 @@ export const App: React.FC = () => {
   }, []);
 
   const send = useCallback(
-    /** `stay`: keep the current room (e.g. asking about a vault note from the vault). */
-    async (text: string, opts?: { stay?: boolean }) => {
+    /** `stay`: keep the current room (e.g. asking about a vault note from the vault).
+     *  `shown`: what your bubble says, when the tutor needs more than you typed. */
+    async (text: string, opts?: { stay?: boolean; shown?: string }) => {
+      const said = opts?.shown ?? text;
       if (!desktop) {
         if (!demoTutor) return;
         if (!opts?.stay) setView("lesson");
-        setTurns((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", text, tools: [], timestamp: new Date().toISOString() }]);
+        setTurns((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", text: said, tools: [], timestamp: new Date().toISOString() }]);
         playDemo(demoReply(text, { graph: graphRef.current, focusId: focusRef.current }));
         return;
       }
@@ -514,7 +516,7 @@ export const App: React.FC = () => {
       if (!opts?.stay) setView("lesson");
       setTurns((prev) => [
         ...prev,
-        { id: `u-${Date.now()}`, role: "user", text, tools: [], timestamp: now },
+        { id: `u-${Date.now()}`, role: "user", text: said, tools: [], timestamp: now },
         { id: `a-${Date.now() + 1}`, role: "assistant", text: "", tools: [], timestamp: now },
       ]);
       setIsStreaming(true);
@@ -624,7 +626,9 @@ export const App: React.FC = () => {
                 }`;
       const sure = a.unsure ? "" : ` I was ${Math.round(a.confidence * 100)}% sure.`;
       const why = a.reasoning.trim() ? ` My reasoning: "${a.reasoning.trim()}"` : "";
-      void send(`My answer to the check on \`${card.concept_id}\`: "${a.answer}" (${verdict}).${sure}${why}`);
+      void send(`My answer to the check on \`${card.concept_id}\`: "${a.answer}" (${verdict}).${sure}${why}`, {
+        shown: `${a.unsure ? "I'm not sure yet." : `My answer: ${a.answer}.${sure}`}${a.reasoning.trim() ? `\n\n“${a.reasoning.trim()}”` : ""}`,
+      });
       return outcome;
     },
     [send, desktop, graph, refreshGraph, demoTutor, playDemo]
@@ -964,9 +968,20 @@ export const App: React.FC = () => {
               return n;
             }}
             onDelete={async (path) => {
-              await api.deleteVaultNote(path);
+              const trashed = await api.deleteVaultNote(path);
               setVault((v) => v.filter((x) => x.path !== path));
               setSuggestions((s) => s.filter((x) => x.path !== path));
+              return trashed;
+            }}
+            onRestore={async (trashed) => {
+              const n = await api.restoreVaultNote(trashed);
+              await refreshVault();
+              return n;
+            }}
+            onRename={async (path, title) => {
+              const r = await api.renameVaultNote(path, title);
+              await refreshVault();
+              return r;
             }}
             onCreate={async (title, concept, body) => {
               const n = await api.createVaultNote(title, concept, body);
@@ -979,7 +994,7 @@ export const App: React.FC = () => {
               if (n) setVault((v) => v.map((x) => (x.path === n.path ? n : x)));
             }}
             onOpenConcept={openOnMap}
-            onAsk={(text) => send(text, { stay: true })}
+            onAsk={(text, shown) => send(text, { stay: true, shown })}
             onExplain={explainNote}
             request={vaultRequest}
             onRequestHandled={() => setVaultRequest(null)}

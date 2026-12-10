@@ -127,6 +127,20 @@ export function inferType(raw: Loose): string {
   return "";
 }
 
+const SUP: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
+
+/** How a formula reads to a person: `2*x^2 - sqrt(x)` → `2x² − √(x)`. */
+export function prettyExpr(expr: string): string {
+  return expr
+    .replace(/\*\*/g, "^")
+    .replace(/\^\(?(-?\d+)\)?/g, (_, n: string) => [...n].map((c) => SUP[c]).join(""))
+    .replace(/(\d)\s*\*\s*(?=[a-zA-Z(])/g, "$1")
+    .replace(/\s*\*\s*/g, "·")
+    .replace(/\bsqrt\(/g, "√(")
+    .replace(/\bpi\b/g, "π")
+    .replace(/ - /g, " − ");
+}
+
 export function normalize(input: string | unknown, hint = ""): Normalized {
   let raw: unknown = input;
   if (typeof input === "string") {
@@ -230,7 +244,7 @@ function fn(raw: Loose, title?: string): FunctionSpec {
     } catch (e) {
       throw new Error(`Can't read "${expr}": ${(e as Error).message}`);
     }
-    const label = isObj(it) && it.label !== undefined ? str(it.label) : items.length > 1 || i > 0 ? `y = ${expr}` : "";
+    const label = isObj(it) && it.label !== undefined ? str(it.label) : items.length > 1 || i > 0 ? `y = ${prettyExpr(expr)}` : "";
     return { expr, label, f };
   });
   const x = range(raw.x ?? raw.xRange ?? raw.domain) ?? [-5, 5];
