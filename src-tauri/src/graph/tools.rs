@@ -591,7 +591,12 @@ impl GraphStore {
         } else {
             description.trim().to_string()
         };
-        let concept = self.add_concept(&id, name, subject, &description, 0.05, 0.5)?;
+        let mut concept = self.add_concept(&id, name, subject, &description, 0.05, 0.5)?;
+        // New to you: you can't yet feel sure of it either.
+        let mut p = BTreeMap::new();
+        p.insert("id".to_string(), v_str(&id));
+        self.query_params("MATCH (c:Concept {id: $id}) SET c.confidence = 0.1", p)?;
+        concept.confidence = 0.1;
         let mut edges = Vec::new();
         for r in rests_on {
             edges.push(self.add_edge(r, "PREREQUISITE_OF", &id)?);
@@ -1342,6 +1347,7 @@ mod tests {
             .expect("add");
         assert_eq!(c.id, "momentum-optimisers");
         assert!(c.mastery < 0.1);
+        assert!(c.confidence <= 0.1);
         assert_eq!(edges.len(), 1);
         assert_eq!((edges[0].source.as_str(), edges[0].target.as_str()), ("derivative", "momentum-optimisers"));
 
