@@ -196,6 +196,12 @@ export const MapView: React.FC<MapViewProps> = ({
     [analysis]
   );
 
+  // A selection that has left the map (removed, or filtered out by subject) is
+  // no selection: otherwise the sky stays dimmed and the Inspector's space kept.
+  useEffect(() => {
+    if (selected && !analysis.byId.has(selected)) setSelected(null);
+  }, [selected, analysis]);
+
   // What a screen reader hears: the selected idea and where it connects, or why
   // a step along the connections went nowhere.
   const [said, setSaid] = useState("");
