@@ -8,6 +8,7 @@
 
 import { parseExprWith, type Params } from "./expr";
 import { normalizeSim, type SimSpec } from "./sim";
+import { normalizeGeometry, normalizeParametric, type GeometrySpec, type ParametricSpec } from "./shapes";
 
 export interface Slider {
   name: string;
@@ -62,7 +63,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -115,6 +116,14 @@ export function normalize(input: string | unknown): Normalized {
       case "bar":
       case "scatter":
         return { ok: true, spec: chart(raw, title, type) };
+      case "parametric":
+      case "curve":
+        return { ok: true, spec: normalizeParametric(raw, title, false) };
+      case "polar":
+        return { ok: true, spec: normalizeParametric(raw, title, true) };
+      case "geometry":
+      case "geometric":
+        return { ok: true, spec: normalizeGeometry(raw, title) };
       case "simulation":
       case "sim":
       case "simulate":
@@ -128,7 +137,7 @@ export function normalize(input: string | unknown): Normalized {
       case "flowchart":
         return { ok: true, spec: diagram(raw, title) };
       default:
-        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram" or "simulation".` };
+        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar" or "geometry".` };
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message };

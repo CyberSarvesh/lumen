@@ -6,6 +6,8 @@ import { layoutDiagram, niceTicks, normalize, type ChartSpec, type DiagramSpec, 
 import type { Params } from "../lib/expr";
 
 import { SimulationVisual } from "./Simulation";
+import { CurvesVisual } from "./Curves";
+import { GeometryVisual } from "./Geometry";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
 
@@ -33,6 +35,10 @@ export const Visual: React.FC<{ source: string }> = ({ source }) => {
         <ChartVisual spec={s} />
       ) : s.type === "vectors" ? (
         <VectorsVisual spec={s} />
+      ) : s.type === "parametric" ? (
+        <CurvesVisual spec={s} />
+      ) : s.type === "geometry" ? (
+        <GeometryVisual spec={s} />
       ) : s.type === "simulation" ? (
         <SimulationVisual spec={s} />
       ) : (

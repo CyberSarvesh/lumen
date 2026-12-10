@@ -7212,3 +7212,13 @@ mark.find {
 .lv-sim-error { color: var(--shadow-text); }
 .lv-legend { list-style: none; padding: 0; }
 .lv-legend li { list-style: none; }
+
+/* Geometry */
+.lumen-visual .lv-geo-line { stroke-width: 2; fill: none; stroke-linecap: round; }
+.lumen-visual .lv-geo-fill { fill-opacity: 0.14; stroke-width: 2; stroke-linejoin: round; }
+.lumen-visual .lv-geo-circle { fill-opacity: 0.06; stroke-width: 2; }
+.lumen-visual .lv-geo-angle { fill: none; stroke-width: 1.6; }
+.lumen-visual .lv-geo-point { fill: var(--text); stroke: var(--canvas-bg); stroke-width: 2; }
+.lumen-visual .lv-geo-point.is-draggable { fill: var(--accent); cursor: grab; touch-action: none; }
+.lumen-visual .lv-geo-point.is-draggable:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.lumen-visual .lv-geo-name { fill: var(--text); font-weight: 600; font-size: 13px; }
