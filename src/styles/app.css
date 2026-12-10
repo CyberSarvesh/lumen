@@ -7235,3 +7235,16 @@ mark.find {
 .lumen-visual .lv-charge.is-draggable { cursor: grab; touch-action: none; }
 .lumen-visual .lv-charge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .lumen-visual .lv-charge-sign { fill: #fff; font-size: 16px; font-weight: 700; pointer-events: none; }
+
+/* Step-by-step */
+.lumen-visual .lv-step-bar { transition: fill 0.15s, height 0.15s, y 0.15s; }
+.lumen-visual .lv-step-edge { stroke: var(--line-strong); stroke-width: 2; }
+.lumen-visual .lv-step-edge.is-tree { stroke: var(--text-faint); stroke-width: 2.4; }
+.lumen-visual .lv-step-edge.is-current { stroke: #ff9a4d; stroke-width: 3; }
+.lumen-visual .lv-step-edge.is-path { stroke: #6fcf8f; stroke-width: 4; }
+.lumen-visual .lv-step-node circle { stroke-width: 2.5; transition: fill 0.2s; }
+.lumen-visual .lv-step-node text { font-size: 13px; font-weight: 600; font-family: inherit; }
+.lumen-visual .lv-step-node .lv-step-dist { fill: var(--text-soft); font-size: 12px; font-weight: 500; }
+.lumen-visual .lv-step-note { margin: 0.5rem 0 0.2rem; color: var(--text); font-size: 0.92rem; min-height: 2.6em; }
+.lumen-visual .lv-step-scrub { width: 100%; margin-top: 0.4rem; accent-color: var(--accent); }
+.lv-sim-btn:disabled { opacity: 0.4; cursor: default; }
