@@ -1,6 +1,6 @@
 // The local note graph: the open note, the notes and ideas it links to and the
 // notes that link back, laid out on a ring around it. Pure, so it can be tested.
-import type { VaultNote } from "../types/lumen";
+import type { NoteTies, VaultNote } from "../types/lumen";
 
 export type Tie = "out" | "back" | "both";
 
@@ -22,13 +22,20 @@ export interface LocalGraph {
 
 const lc = (s: string) => s.trim().toLowerCase();
 
+/** One neighbour of a note and which way the tie runs. */
+export interface TieEntry {
+  key: string;
+  title: string;
+  tie: Tie;
+  /** A note exists for it (otherwise following the link creates one). */
+  exists: boolean;
+}
+
 /**
- * Lay out the neighbourhood of `note` in a box of `w` x `h`, centred.
- * Backlinks sit on the left, links out on the right, and notes tied both ways
- * at the top, so the direction of a tie can be read from where it sits.
- * `alsoKnownAs` lets a note answer to its idea's name as well as its title.
+ * The preview's way to find a note's ties: match [[link]] text against note
+ * titles. `alsoKnownAs` lets a note answer to its idea's name as well.
  */
-export function localGraph(note: VaultNote, notes: VaultNote[], w: number, h: number, alsoKnownAs: string[] = []): LocalGraph {
+export function tiesFromLinks(note: VaultNote, notes: VaultNote[], alsoKnownAs: string[] = []): TieEntry[] {
   const self = lc(note.title);
   const selfNames = new Set([self, ...alsoKnownAs.map(lc)]);
   const byKey = new Map(notes.map((n) => [lc(n.title), n]));
@@ -47,11 +54,49 @@ export function localGraph(note: VaultNote, notes: VaultNote[], w: number, h: nu
       else ties.set(k, { title: n.title, out: false, back: true });
     }
   }
-  const tie = (t: { out: boolean; back: boolean }): Tie => (t.out && t.back ? "both" : t.out ? "out" : "back");
+  return [...ties.entries()].map(([key, t]) => ({ key, title: t.title, tie: tieOf(t), exists: byKey.has(key) }));
+}
+
+/** The desktop's way: the ties Relate found, merged by title. */
+export function tiesFromGraph(note: VaultNote, g: NoteTies): TieEntry[] {
+  const self = lc(note.title);
+  const ties = new Map<string, { title: string; out: boolean; back: boolean; exists: boolean }>();
+  const add = (r: { title: string; path: string | null }, side: "out" | "back") => {
+    const k = lc(r.title);
+    if (!k || k === self) return;
+    const t = ties.get(k) ?? { title: r.title.trim(), out: false, back: false, exists: false };
+    t[side] = true;
+    t.exists ||= r.path !== null;
+    ties.set(k, t);
+  };
+  g.out.forEach((r) => add(r, "out"));
+  g.back.forEach((r) => add(r, "back"));
+  return [...ties.entries()].map(([key, t]) => ({ key, title: t.title, tie: tieOf(t), exists: t.exists }));
+}
+
+const tieOf = (t: { out: boolean; back: boolean }): Tie => (t.out && t.back ? "both" : t.out ? "out" : "back");
+
+/**
+ * Lay out the neighbourhood of `note` in a box of `w` x `h`, centred.
+ * Backlinks sit on the left, links out on the right, and notes tied both ways
+ * at the top, so the direction of a tie can be read from where it sits.
+ * `ties` defaults to matching link text (the preview); the desktop passes the
+ * ties Relate found.
+ */
+export function localGraph(
+  note: VaultNote,
+  notes: VaultNote[],
+  w: number,
+  h: number,
+  alsoKnownAs: string[] = [],
+  ties?: TieEntry[]
+): LocalGraph {
+  const self = lc(note.title);
+  const selfNames = new Set([self, ...alsoKnownAs.map(lc)]);
+  const byKey = new Map(notes.map((n) => [lc(n.title), n]));
+  const entries = ties ?? tiesFromLinks(note, notes, alsoKnownAs);
   const order: Record<Tie, number> = { both: 0, out: 1, back: 2 };
-  const list = [...ties.entries()]
-    .map(([key, t]) => ({ key, title: t.title, tie: tie(t) }))
-    .sort((a, b) => order[a.tie] - order[b.tie] || a.title.localeCompare(b.title));
+  const list = [...entries].sort((a, b) => order[a.tie] - order[b.tie] || a.title.localeCompare(b.title));
 
   const cx = w / 2;
   const cy = h / 2;
@@ -72,7 +117,7 @@ export function localGraph(note: VaultNote, notes: VaultNote[], w: number, h: nu
     const g = groups[used[0]];
     g.forEach((n, i) => {
       const a = -Math.PI / 2 + (i / g.length) * Math.PI * 2;
-      nodes.push({ ...n, exists: byKey.has(n.key), x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+      nodes.push({ ...n, x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
     });
   } else {
     for (const k of used) {
@@ -80,7 +125,7 @@ export function localGraph(note: VaultNote, notes: VaultNote[], w: number, h: nu
       const [a0, a1] = arcs[k];
       g.forEach((n, i) => {
         const a = g.length === 1 ? (a0 + a1) / 2 : a0 + ((i + 0.5) / g.length) * (a1 - a0);
-        nodes.push({ ...n, exists: byKey.has(n.key), x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+        nodes.push({ ...n, x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
       });
     }
   }

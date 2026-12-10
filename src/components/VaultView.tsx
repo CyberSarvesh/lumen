@@ -5,12 +5,13 @@
 // proposes edits, which you review line by line before anything changes.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, FilePlus2, Link2, MapPin, Pencil, Search, Sparkles, Undo2, X, BookOpen, Wand2, MessageSquareQuote, RotateCcw, Eye, Sun } from "lucide-react";
-import type { ConceptNode, ExplainOutcome, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
+import type { ConceptNode, ExplainOutcome, NoteTies, VaultNote, VaultRequest, VaultSuggestion } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
 import { masteryColor, masteryWord } from "../lib/light";
 import { fadingFirst, lineDiff, splitFrontMatter, withBody, withField } from "../lib/vault";
 import { SUBJECTS, unmappedLinks } from "../lib/growMap";
-import { localGraph } from "../lib/noteGraph";
+import { localGraph, tiesFromGraph, type TieEntry } from "../lib/noteGraph";
+import { api, isTauriRuntime } from "../lib/tauri";
 
 const OPEN_KEY = "lumen.vaultOpen";
 
@@ -139,14 +140,41 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
     [shown, query, conceptOf]
   );
 
-  // Backlinks: notes whose [[links]] point at this note's title or its concept's name.
+  // On the desktop, a note's ties come from the vault's mirror in Relate (Note
+  // nodes with LINKS_TO, MENTIONS and ABOUT), asked again whenever the notes or
+  // the map change. The preview matches [[link]] text instead.
+  const [graphTies, setGraphTies] = useState<{ path: string; ties: NoteTies } | null>(null);
+  const notePath = note?.path ?? null;
+  useEffect(() => {
+    if (!notePath || !isTauriRuntime()) return;
+    let live = true;
+    api
+      .noteTies(notePath)
+      .then((ties) => live && setGraphTies({ path: notePath, ties }))
+      .catch((e) => {
+        console.warn("Relate could not answer this note's ties; matching links instead:", e);
+        if (live) setGraphTies(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [notePath, notes, concepts]);
+  const ties = graphTies && graphTies.path === notePath ? graphTies.ties : null;
+  const tieEntries: TieEntry[] | undefined = useMemo(
+    () => (note && ties ? tiesFromGraph(note, ties) : undefined),
+    [note, ties]
+  );
+
+  // Backlinks: notes that link to this one, or to its concept's name (from
+  // Relate on the desktop, from link text in the preview).
   const backlinks = useMemo(() => {
     if (!note) return [];
     const names = new Set([lc(note.title)]);
     const c = note.concept ? conceptById.get(note.concept) : undefined;
     if (c) names.add(lc(c.name));
+    const back = ties ? new Set(ties.back.map((b) => b.path)) : null;
     return notes
-      .filter((n) => n.path !== note.path && n.links.some((l) => names.has(lc(l))))
+      .filter((n) => n.path !== note.path && (back ? back.has(n.path) : n.links.some((l) => names.has(lc(l)))))
       .map((n) => {
         const line =
           n.body.split(/\r?\n/).find((l) => [...names].some((nm) => l.toLowerCase().includes(`[[${nm}`))) ?? "";
@@ -449,6 +477,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
           <LocalGraph
             note={note}
             notes={notes}
+            ties={tieEntries}
             concept={concept ?? null}
             conceptByName={conceptByName}
             onFollow={follow}
@@ -1344,13 +1373,15 @@ const short = (t: string) => (t.length > 18 ? `${t.slice(0, 16).trimEnd()}…` :
 const LocalGraph: React.FC<{
   note: VaultNote;
   notes: VaultNote[];
+  /** Ties from Relate (desktop); without them, ties come from link text. */
+  ties?: TieEntry[];
   concept: ConceptNode | null;
   conceptByName: Map<string, ConceptNode>;
   onFollow: (title: string) => void;
-}> = ({ note, notes, concept, conceptByName, onFollow }) => {
+}> = ({ note, notes, ties, concept, conceptByName, onFollow }) => {
   const g = useMemo(
-    () => localGraph(note, notes, LG_W, LG_H, concept ? [concept.name] : []),
-    [note, notes, concept]
+    () => localGraph(note, notes, LG_W, LG_H, concept ? [concept.name] : [], ties),
+    [note, notes, concept, ties]
   );
   const [hover, setHover] = useState<string | null>(null);
   if (g.nodes.length < 2) return null;

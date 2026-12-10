@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localGraph } from "../noteGraph";
+import { localGraph, tiesFromGraph } from "../noteGraph";
 import type { VaultNote } from "../../types/lumen";
 
 const n = (title: string, links: string[]): VaultNote => ({
@@ -47,5 +47,30 @@ describe("local note graph", () => {
     const note = n("GD notes", []);
     const g = localGraph(note, [note, n("Backprop", ["Gradient Descent"])], 200, 160, ["Gradient Descent"]);
     expect(g.nodes.map((x) => x.title)).toContain("Backprop");
+  });
+});
+
+describe("ties from the graph", () => {
+  it("merges Relate's out and back ties by title, and lays them out like the rest", () => {
+    const me = n("Derivatives, my way", []);
+    const ties = tiesFromGraph(me, {
+      out: [
+        { title: "Slope", path: "slope.md" },
+        { title: "Tangent Line", path: null },
+      ],
+      back: [
+        { title: "slope", path: "slope.md" },
+        { title: "Gradient Descent", path: "gd.md" },
+        { title: "Derivatives, my way", path: "deriv.md" },
+      ],
+    });
+    expect(ties.map((t) => [t.title, t.tie, t.exists])).toEqual([
+      ["Slope", "both", true],
+      ["Tangent Line", "out", false],
+      ["Gradient Descent", "back", true],
+    ]);
+    const g = localGraph(me, [me], 200, 160, [], ties);
+    expect(g.nodes.map((x) => x.tie)).toEqual(["self", "both", "out", "back"]);
+    expect(g.nodes.find((x) => x.title === "Tangent Line")?.exists).toBe(false);
   });
 });
