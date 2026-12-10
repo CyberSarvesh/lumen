@@ -7183,3 +7183,16 @@ mark.find {
 .instrument-embed { margin: 1.1rem 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .instrument-loading { padding: 1rem; color: var(--text-faint); font-style: italic; }
 .code-block { margin: 0.9rem 0; padding: 0.7rem 0.9rem; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 0.82rem; }
+
+/* Drawings: diagram nodes and edges, vector tips, in-graph notes */
+.lumen-visual svg text.lv-note { fill: var(--text-soft); font-size: 11px; margin: 0; }
+.lumen-visual .lv-handle { fill: var(--text); stroke: var(--canvas-bg); stroke-width: 2; }
+.lumen-visual .lv-handle:hover { fill: var(--accent); }
+.lumen-visual .lv-node rect { fill: var(--surface-raised); stroke: var(--line-strong); stroke-width: 1; }
+.lumen-visual .lv-node text { fill: var(--text); font-size: 12px; font-family: inherit; }
+.lumen-visual .lv-node.is-hover rect { stroke: var(--accent); }
+.lumen-visual .lv-node.is-dim { opacity: 0.35; }
+.lumen-visual .lv-node { transition: opacity 0.15s; }
+.lumen-visual svg path[marker-end] { fill: none; stroke: var(--text-faint); stroke-width: 1.4; }
+.lumen-visual .lv-arrowhead { fill: var(--text-faint); }
+.lumen-visual .lv-readout { font-size: 0.8rem; margin-top: 0.3rem; color: var(--text-soft); }

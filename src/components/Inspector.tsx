@@ -238,6 +238,9 @@ export const Inspector: React.FC<InspectorProps> = ({
             </div>
           )}
 
+          <TryIt conceptId={c.id} />
+
+
           <div className="inspector-actions">
             <button type="button" className="btn btn-primary" disabled={!canTeach} onClick={() => onTeach(c.id, c.name)}>
               Teach me {c.name}
