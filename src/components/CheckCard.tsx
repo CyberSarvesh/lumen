@@ -99,8 +99,8 @@ export const CheckCard: React.FC<CheckCardProps> = ({
       if (!hasOptions) return;
       const k = e.key.toLowerCase();
       let idx = -1;
+      // Only the numbers the card shows: letters picked answers while you typed elsewhere.
       if (/^[1-9]$/.test(k)) idx = Number(k) - 1;
-      else if (/^[a-h]$/.test(k)) idx = k.charCodeAt(0) - 97;
       if (k === "0" || k === "?") {
         e.preventDefault();
         setChoice(UNSURE);

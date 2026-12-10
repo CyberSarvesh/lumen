@@ -87,13 +87,13 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
           {provider === "gemini" ? (
             <>
               Use your free <strong>Google AI Studio</strong> Gemini API key (default model{" "}
-              <code className="mono">gemini-2.5-flash</code>). Stored securely in your OS keychain
+              <code className="mono">gemini-3.5-flash</code>). Stored securely in your OS keychain
               or read from <code className="mono">GEMINI_API_KEY</code>.
             </>
           ) : (
             <>
               Use your <strong>Anthropic</strong> API key (default model{" "}
-              <code className="mono">claude-sonnet-4-20250514</code>). Stored securely in your OS
+              <code className="mono">claude-sonnet-5-5</code>). Stored securely in your OS
               keychain or read from <code className="mono">ANTHROPIC_API_KEY</code>.
             </>
           )}

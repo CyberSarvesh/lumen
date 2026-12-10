@@ -163,9 +163,9 @@ pub fn active_model_name(provider: LlmProvider) -> String {
     }
     match provider {
         LlmProvider::Gemini => {
-            env_non_empty("LUMEN_GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".to_string())
+            env_non_empty("LUMEN_GEMINI_MODEL").unwrap_or_else(|| "gemini-3.5-flash".to_string())
         }
         LlmProvider::Anthropic => env_non_empty("LUMEN_ANTHROPIC_MODEL")
-            .unwrap_or_else(|| "claude-sonnet-4-20250514".to_string()),
+            .unwrap_or_else(|| "claude-sonnet-5-5".to_string()),
     }
 }

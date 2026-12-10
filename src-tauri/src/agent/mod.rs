@@ -578,10 +578,7 @@ pub async fn run_agent_turn(
 
     let model = keychain::active_model_name(provider);
 
-    if messages.len() > 20 {
-        let keep_from = messages.len() - 16;
-        messages = messages.split_off(keep_from);
-    }
+    messages = trim_history(messages, 20, 16);
 
     let system_prompt = build_system_prompt(
         &store,
@@ -690,6 +687,39 @@ fn to_gemini_contents(messages: &[ChatMessage]) -> Vec<JsonValue> {
 }
 
 /// Google AI Studio (Gemini API) streaming + function-calling loop.
+/// Something the learner said (not a tool result riding in a "user" message).
+fn is_learner_text(m: &ChatMessage) -> bool {
+    if m.role != "user" {
+        return false;
+    }
+    match &m.content {
+        JsonValue::String(s) => !s.trim().is_empty(),
+        JsonValue::Array(blocks) => {
+            blocks.iter().any(|b| b.get("type").and_then(|v| v.as_str()) == Some("text"))
+                && !blocks.iter().any(|b| b.get("type").and_then(|v| v.as_str()) == Some("tool_result"))
+        }
+        _ => false,
+    }
+}
+
+/// Past `max` messages, keep about the last `keep`, but always start at
+/// something the learner said: cutting between a tool call and its result
+/// makes Gemini and Anthropic refuse the whole conversation.
+fn trim_history(mut messages: Vec<ChatMessage>, max: usize, keep: usize) -> Vec<ChatMessage> {
+    if messages.len() <= max {
+        return messages;
+    }
+    let from = messages.len().saturating_sub(keep);
+    let start = (from..messages.len())
+        .find(|&i| is_learner_text(&messages[i]))
+        .or_else(|| (0..from).rev().find(|&i| is_learner_text(&messages[i])))
+        .unwrap_or(0);
+    messages.split_off(start)
+}
+
+/// Tried in order when the chosen Gemini model is gone (404).
+const GEMINI_FALLBACKS: &[&str] = &["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+
 async fn run_gemini_turn(
     app: AppHandle,
     store: GraphStore,
@@ -703,13 +733,27 @@ async fn run_gemini_turn(
 ) -> Result<Vec<ChatMessage>> {
     let client = reqwest::Client::new();
     let fn_decls = build_gemini_function_declarations(&tools);
-    let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse&key={}",
-        model, api_key
-    );
+    // Google retires models for new keys with a 404; fall back rather than
+    // leave the tutor dead until someone edits the default.
+    let mut models: Vec<String> = vec![model];
+    for m in GEMINI_FALLBACKS {
+        if !models.iter().any(|x| x == m) {
+            models.push(m.to_string());
+        }
+    }
+    let mut model_i = 0;
+    let url_for = |m: &str| {
+        format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse&key={}",
+            m, api_key
+        )
+    };
 
     const MAX_TOOL_ROUNDS: usize = 8;
-    for _round in 0..MAX_TOOL_ROUNDS {
+    let mut round = 0;
+    while round < MAX_TOOL_ROUNDS {
+        round += 1;
+        let url = url_for(&models[model_i]);
         let body = json!({
             "systemInstruction": {
                 "parts": [{ "text": system_prompt }]
@@ -717,7 +761,9 @@ async fn run_gemini_turn(
             "contents": to_gemini_contents(&messages),
             "tools": [{ "functionDeclarations": fn_decls }],
             "generationConfig": {
-                "maxOutputTokens": 2048,
+                // Thinking models spend part of this on reasoning before
+                // any text: 2048 left gemini-3.5-flash with nothing to say.
+                "maxOutputTokens": 8192,
                 "temperature": 0.4
             }
         });
@@ -733,6 +779,12 @@ async fn run_gemini_turn(
         if !resp.status().is_success() {
             let status = resp.status();
             let err_text = resp.text().await.unwrap_or_default();
+            if status == reqwest::StatusCode::NOT_FOUND && model_i + 1 < models.len() {
+                eprintln!("[lumen] Gemini model {} unavailable; trying {}", models[model_i], models[model_i + 1]);
+                model_i += 1;
+                round -= 1;
+                continue;
+            }
             return Err(anyhow!("Google AI Studio error ({}): {}", status, err_text));
         }
 
@@ -740,6 +792,7 @@ async fn run_gemini_turn(
         let mut sse_buf = String::new();
         let mut full_text = String::new();
         let mut tool_calls: Vec<(String, String, JsonValue, Option<String>)> = Vec::new();
+        let mut finish = String::new();
 
         while let Some(chunk_res) = stream.next().await {
             let chunk = chunk_res.map_err(|e| anyhow!("Gemini stream read error: {}", e))?;
@@ -765,12 +818,22 @@ async fn run_gemini_turn(
                 let Ok(ev) = serde_json::from_str::<JsonValue>(&data_str) else {
                     continue;
                 };
+                if let Some(f) = ev.pointer("/candidates/0/finishReason").and_then(|v| v.as_str()) {
+                    finish = f.to_string();
+                }
+                if let Some(f) = ev.pointer("/promptFeedback/blockReason").and_then(|v| v.as_str()) {
+                    finish = format!("blocked: {f}");
+                }
 
                 if let Some(parts) = ev
                     .pointer("/candidates/0/content/parts")
                     .and_then(|v| v.as_array())
                 {
                     for part in parts {
+                        // The model's private reasoning, if it shares any, isn't the reply.
+                        if part.get("thought").and_then(|v| v.as_bool()) == Some(true) {
+                            continue;
+                        }
                         if let Some(t) = part.get("text").and_then(|v| v.as_str()) {
                             if !t.is_empty() {
                                 full_text.push_str(t);
@@ -790,6 +853,16 @@ async fn run_gemini_turn(
                     }
                 }
             }
+        }
+
+        if full_text.trim().is_empty() && tool_calls.is_empty() {
+            let why = match finish.as_str() {
+                "MAX_TOKENS" => "it ran out of room while thinking".to_string(),
+                "SAFETY" | "RECITATION" | "PROHIBITED_CONTENT" => format!("Google filtered it ({finish})"),
+                "" => "no reason given".to_string(),
+                f => f.to_lowercase(),
+            };
+            return Err(anyhow!("{} sent an empty reply ({}). Ask again, perhaps more simply.", models[model_i], why));
         }
 
         let mut content_blocks = Vec::new();
@@ -1128,4 +1201,26 @@ async fn run_anthropic_turn(
     }
 
     Ok(messages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trimming_never_starts_inside_a_tool_exchange() {
+        let msg = |role: &str, content: JsonValue| ChatMessage { role: role.into(), content };
+        let mut h = Vec::new();
+        for i in 0..8 {
+            h.push(msg("user", json!(format!("question {i}"))));
+            h.push(msg("assistant", json!([{ "type": "tool_use", "id": format!("c{i}"), "name": "t", "input": {} }])));
+            h.push(msg("user", json!([{ "type": "tool_result", "tool_use_id": format!("c{i}"), "content": "{}" }])));
+            h.push(msg("assistant", json!([{ "type": "text", "text": "answer" }])));
+        }
+        h.push(msg("user", json!("last question")));
+        let t = trim_history(h, 20, 16);
+        assert!(t.len() <= 17 && t.len() >= 13, "kept {}", t.len());
+        assert!(is_learner_text(&t[0]));
+        assert_eq!(t.last().unwrap().content, json!("last question"));
+    }
 }
