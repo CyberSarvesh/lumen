@@ -5,14 +5,15 @@
 // Spec (JSON, "type": "circuit"):
 //   nodes  { name: [x, y] }                      where each junction sits (optional)
 //   parts  [{kind, id?, a, b, ...}]              battery (v), resistor (r), bulb (r, watts),
-//                                                 switch (closed), capacitor (c, v0)
+//                                                 switch (closed), capacitor (c, v0), wire
+//                                                 (every loop must be closed with parts or wires)
 //   ground "d"                                   the 0 volt node (default: a battery's - side)
 //   params [{name, min, max, value}]             sliders; any number can be an expression of them
 // A battery's + terminal is its "a" end.
 
 import { parseExprWith } from "./expr";
 
-export type PartKind = "battery" | "resistor" | "bulb" | "switch" | "capacitor";
+export type PartKind = "battery" | "resistor" | "bulb" | "switch" | "capacitor" | "wire";
 type Fn = (env: Record<string, number>) => number;
 
 export interface Part {
@@ -42,8 +43,8 @@ const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v)
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 
 export const CIRCUIT_LIMITS = { parts: 24, nodes: 20, params: 5 };
-const KIND: Record<string, PartKind> = { battery: "battery", cell: "battery", source: "battery", supply: "battery", resistor: "resistor", r: "resistor", bulb: "bulb", lamp: "bulb", light: "bulb", switch: "switch", capacitor: "capacitor", cap: "capacitor" };
-const UNIT: Record<PartKind, string> = { battery: "V", resistor: "Ω", bulb: "Ω", switch: "", capacitor: "F" };
+const KIND: Record<string, PartKind> = { battery: "battery", cell: "battery", source: "battery", supply: "battery", resistor: "resistor", r: "resistor", bulb: "bulb", lamp: "bulb", light: "bulb", switch: "switch", capacitor: "capacitor", cap: "capacitor", wire: "wire", link: "wire" };
+const UNIT: Record<PartKind, string> = { battery: "V", resistor: "Ω", bulb: "Ω", switch: "", capacitor: "F", wire: "" };
 export const unitOf = (k: PartKind) => UNIT[k];
 
 export function normalizeCircuit(raw: Loose, title?: string): CircuitSpec {
@@ -93,7 +94,7 @@ export function normalizeCircuit(raw: Loose, title?: string): CircuitSpec {
   const used = new Set<string>();
   const parts: Part[] = partsIn.slice(0, CIRCUIT_LIMITS.parts).filter(isObj).map((p, i) => {
     const kind = KIND[str(p.kind ?? p.type).toLowerCase()];
-    if (!kind) throw new Error(`Unknown part "${str(p.kind ?? p.type)}". Use battery, resistor, bulb, switch or capacitor.`);
+    if (!kind) throw new Error(`Unknown part "${str(p.kind ?? p.type)}". Use battery, resistor, bulb, switch, capacitor or wire.`);
     const a = str(p.a ?? p.from);
     const b = str(p.b ?? p.to);
     if (!a || !b) throw new Error(`Part ${i + 1} (${kind}) needs two ends, "a" and "b"`);
@@ -101,12 +102,12 @@ export function normalizeCircuit(raw: Loose, title?: string): CircuitSpec {
     addNode(a);
     addNode(b);
     let id = str(p.id ?? p.name ?? p.label);
-    if (!id) id = `${kind === "battery" ? "B" : kind === "resistor" ? "R" : kind === "bulb" ? "L" : kind === "switch" ? "S" : "C"}${partsIn.filter((q, j) => j < i && isObj(q) && KIND[str(q.kind ?? q.type).toLowerCase()] === kind).length + 1}`;
+    if (!id) id = `${kind === "battery" ? "B" : kind === "resistor" ? "R" : kind === "bulb" ? "L" : kind === "switch" ? "S" : kind === "wire" ? "W" : "C"}${partsIn.filter((q, j) => j < i && isObj(q) && KIND[str(q.kind ?? q.type).toLowerCase()] === kind).length + 1}`;
     if (used.has(id)) throw new Error(`Two parts are both called "${id}"`);
     used.add(id);
     const valueKey = kind === "battery" ? p.v ?? p.volts ?? p.value : kind === "capacitor" ? p.c ?? p.farads ?? p.value : p.r ?? p.ohms ?? p.value;
     const value = compile(valueKey, `the ${kind} value`);
-    if (kind !== "switch" && value === null) throw new Error(`The ${kind} ${id} needs a value (${kind === "battery" ? '"v"' : kind === "capacitor" ? '"c"' : '"r"'})`);
+    if (kind !== "switch" && kind !== "wire" && value === null) throw new Error(`The ${kind} ${id} needs a value (${kind === "battery" ? '"v"' : kind === "capacitor" ? '"c"' : '"r"'})`);
     return { kind, id, a, b, value, extra: compile(kind === "bulb" ? p.watts ?? p.rated : p.v0 ?? p.start, "a part setting"), closed: p.closed !== false && p.open !== true };
   });
   const ground = str(raw.ground, "");
@@ -199,6 +200,8 @@ export class Circuit {
         stampG(p.a, p.b, 1 / r);
       } else if (p.kind === "switch") {
         stampG(p.a, p.b, this.closed[p.id] ? SWITCH_ON : GMIN);
+      } else if (p.kind === "wire") {
+        stampG(p.a, p.b, SWITCH_ON);
       } else if (p.kind === "capacitor" && dt > 0) {
         const c = this.val(p);
         if (!(c > 0)) throw new Error(`${p.id} needs a capacitance above 0 (it is ${c})`);
@@ -220,6 +223,7 @@ export class Circuit {
       let i = 0;
       if (p.kind === "resistor" || p.kind === "bulb") i = v / this.val(p);
       else if (p.kind === "switch") i = v * (this.closed[p.id] ? SWITCH_ON : GMIN);
+      else if (p.kind === "wire") i = v * SWITCH_ON;
       else if (p.kind === "capacitor") i = dt > 0 ? (this.val(p) / dt) * (v - this.capV[p.id]) : 0;
       else {
         // the unknown is the current through the battery from its + end to its - end inside it; flip so it reads as "supplying"

@@ -56,8 +56,8 @@ export const StepsVisual: React.FC<{ spec: StepsSpec }> = ({ spec }) => {
   const pos = useMemo(() => {
     if (!g) return {} as Record<string, [number, number]>;
     const n = g.nodes.length;
-    const R = Math.min(W * 0.32, 125);
-    return Object.fromEntries(g.nodes.map((id, k) => [id, [W / 2 + R * 1.3 * Math.cos((2 * Math.PI * k) / n - Math.PI / 2), 150 + R * Math.sin((2 * Math.PI * k) / n - Math.PI / 2)] as [number, number]]));
+    const R = Math.min(W * 0.32, 105);
+    return Object.fromEntries(g.nodes.map((id, k) => [id, [W / 2 + R * 1.4 * Math.cos((2 * Math.PI * k) / n - Math.PI / 2), 145 + R * Math.sin((2 * Math.PI * k) / n - Math.PI / 2)] as [number, number]]));
   }, [g]);
 
   const go = (v: number) => {

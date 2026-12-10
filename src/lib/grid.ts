@@ -41,8 +41,8 @@ export const RULES: Record<GridRule, { params: Record<string, ParamDef>; rate: n
   },
   epidemic: {
     params: {
-      infect: { min: 0, max: 1, value: 0.35, label: "spread chance" },
-      recover: { min: 0, max: 0.5, value: 0.08, label: "recovery chance" },
+      infect: { min: 0, max: 1, value: 0.5, label: "spread chance" },
+      recover: { min: 0, max: 0.5, value: 0.1, label: "recovery chance" },
     },
     rate: 15,
     title: "Epidemic",
@@ -95,7 +95,7 @@ export function normalizeGrid(raw: Loose, title?: string): GridSpec {
     cols,
     rows,
     init: str(raw.init, "").toLowerCase(),
-    density: Math.min(1, Math.max(0, num(raw.density) ?? (rule === "life" ? 0.3 : rule === "fire" ? 0.55 : 0.7))),
+    density: Math.min(1, Math.max(0, num(raw.density) ?? (rule === "life" ? 0.3 : rule === "fire" ? 0.55 : 0.85))),
     sliders,
     source: !!raw.source,
     seed: Math.round(num(raw.seed) ?? 11),

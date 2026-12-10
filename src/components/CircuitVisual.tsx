@@ -56,7 +56,7 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
     const H = Math.max(190, Math.round(h * s + 2 * 54));
     const out: Record<string, [number, number]> = {};
     for (const [id, p] of Object.entries(raw)) out[id] = [W / 2 + (p[0] - (x0 + x1) / 2) * s, H / 2 - (p[1] - (y0 + y1) / 2) * s];
-    return { pos: out, H };
+    return { pos: out, H, cx: W / 2, cy: H / 2 };
   }, [spec]);
 
   const maxI = sol ? Math.max(1e-12, ...Object.values(sol.parts).map((p) => Math.abs(p.i))) : 1;
@@ -137,10 +137,20 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
             const ay = A[1] + dy * (sign > 0 ? 0.3 : 0.7);
             dots.push(<path key="arrow" className="lv-charge-arrow" d={`M${ax - ux * 5 * sign - uy * 4},${ay - uy * 5 * sign + ux * 4} L${ax + ux * 5 * sign},${ay + uy * 5 * sign} L${ax - ux * 5 * sign + uy * 4},${ay - uy * 5 * sign - ux * 4}`} />);
           }
-          const nx = -uy;
-          const ny = ux;
-          const lx = mx + nx * 30 * (ny > 0 || (ny === 0 && nx > 0) ? 1 : -1);
-          const ly = my + ny * 30 * (ny > 0 || (ny === 0 && nx > 0) ? 1 : -1);
+          if (p.kind === "wire")
+            return (
+              <g key={p.id}>
+                <line className="lv-wire" x1={A[0]} y1={A[1]} x2={B[0]} y2={B[1]} />
+                {dots}
+              </g>
+            );
+          let nx = -uy;
+          let ny = ux;
+          if ((mx - layout.cx) * nx + (my - layout.cy) * ny < 0) (nx = -nx), (ny = -ny);
+          const side = Math.abs(nx) > 0.5;
+          const lx = mx + nx * (side ? 30 : 28);
+          const ly = my + ny * (side ? 6 : 28);
+          const anchor = side ? (nx > 0 ? "start" : "end") : "middle";
           const value = p.value?.(c.params);
           return (
             <g key={p.id}>
@@ -194,13 +204,13 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
                   </g>
                 )}
               </g>
-              <text className="lv-part-label" x={lx} y={ly - 2} textAnchor="middle">
+              <text className="lv-part-label" x={lx} y={ly - 1} textAnchor={anchor}>
                 {p.id}
                 {value !== undefined && value !== null && p.kind !== "switch" ? ` ${si(value, unitOf(p.kind))}` : ""}
                 {p.kind === "switch" ? (c.closed[p.id] ? " closed" : " open") : ""}
               </text>
               {r && p.kind !== "switch" && (
-                <text className="lv-part-label is-faint" x={lx} y={ly + 11} textAnchor="middle">
+                <text className="lv-part-label is-faint" x={lx} y={ly + 12} textAnchor={anchor}>
                   {si(Math.abs(r.i), "A")}
                 </text>
               )}
@@ -225,7 +235,7 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
         <svg className="lv-svg lv-sim-plot" viewBox={`0 0 ${W} 110`} role="img" aria-label={`Voltage on ${cap.id} over time`}>
           <line className="lv-axis" x1={44} x2={W - 14} y1={92} y2={92} />
           <path className="lv-curve" style={{ stroke: COLORS[2] }} d={hist.current.map((v, i) => `${i ? "L" : "M"}${(44 + (i / Math.max(1, hist.current.length - 1)) * (W - 58)).toFixed(1)},${(92 - (Math.abs(v) / maxBattery) * 78).toFixed(1)}`).join("")} />
-          <text className="lv-axis-label" x={48} y={16}>
+          <text className="lv-axis-label" x={W - 14} y={38} textAnchor="end">
             voltage on {cap.id}
           </text>
           <text className="lv-tick" x={W - 14} y={106} textAnchor="end">
@@ -245,7 +255,7 @@ export const CircuitVisual: React.FC<{ spec: CircuitSpec }> = ({ spec }) => {
             </tr>
           </thead>
           <tbody>
-            {spec.parts.map((p) => (
+            {spec.parts.filter((p) => p.kind !== "wire").map((p) => (
               <tr key={p.id}>
                 <td>{p.id}</td>
                 <td>{fmt(Math.abs(sol.parts[p.id].v))}</td>

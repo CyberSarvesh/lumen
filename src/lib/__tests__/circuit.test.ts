@@ -86,6 +86,18 @@ describe("circuits", () => {
     expect(c.solve().parts.R1.i).toBeCloseTo(0.02, 8);
   });
 
+  it("a wire closes a loop and has no voltage across it", () => {
+    const s = make({
+      parts: [
+        { kind: "battery", id: "B", a: "t", b: "g", v: 6 },
+        { kind: "resistor", id: "R", a: "t", b: "m", r: 60 },
+        { kind: "wire", a: "m", b: "g" },
+      ],
+    }).solve();
+    expect(s.parts.R.i).toBeCloseTo(0.1, 3);
+    expect(Math.abs(s.parts.W1.v)).toBeLessThan(1e-3);
+  });
+
   it("reads mistakes plainly", () => {
     expect(() => normalizeCircuit({})).toThrow(/parts/);
     expect(() => normalizeCircuit({ parts: [{ kind: "flux", a: "x", b: "y" }] })).toThrow(/Unknown part/);
