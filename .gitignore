@@ -19,3 +19,6 @@ Thumbs.db
 
 # Vault: pending AI suggestions are per-machine state
 vault/.suggestions/
+
+# Notes deleted in Lumen (recoverable by hand)
+vault/.trash/
