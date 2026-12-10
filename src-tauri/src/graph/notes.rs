@@ -59,6 +59,15 @@ fn params(pairs: &[(&str, Value)]) -> BTreeMap<String, Value> {
 }
 
 impl GraphStore {
+    /// Read the vault folder and mirror it. Best effort: the files are the
+    /// source of truth, so a failed mirror is logged and never fails a write.
+    pub fn mirror_vault(&self, dir: &std::path::Path) {
+        match crate::storage::vault::list_notes(dir).and_then(|notes| self.sync_notes(&notes)) {
+            Ok(_) => {}
+            Err(e) => eprintln!("[lumen] could not mirror the vault into Relate: {e}"),
+        }
+    }
+
     /// Mirror the vault into the graph: replace every `Note` and its ties in one
     /// transaction. Skipped when nothing that shapes the mirror changed (the
     /// notes' paths, titles, ideas, links and times, and the map's idea names),

@@ -426,6 +426,7 @@ pub fn execute_tool(
             let mastery = input.get("mastery").and_then(|v| v.as_f64()).unwrap_or(0.1);
             let imp = input.get("importance").and_then(|v| v.as_f64()).unwrap_or(0.6);
             store.add_concept(id, cname, subj, desc, mastery, imp).map(|r| {
+                store.mirror_vault(&vault::vault_dir());
                 let _ = app.emit(
                     "graph:updated",
                     json!({ "reason": "concept_added", "concept_id": r.id }),
@@ -498,6 +499,7 @@ pub fn execute_tool(
             let concept = input.get("concept_id").and_then(|v| v.as_str());
             let body = input.get("markdown").and_then(|v| v.as_str()).unwrap_or("");
             vault::create_note(&vault::vault_dir(), title, concept, body).map(|n| {
+                store.mirror_vault(&vault::vault_dir());
                 let _ = app.emit("vault:updated", json!({ "reason": "created", "path": n.path }));
                 json!({ "status": "created", "path": n.path, "title": n.title })
             })

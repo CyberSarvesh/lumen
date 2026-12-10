@@ -252,6 +252,8 @@ fn add_concept_from_note(
         .store
         .add_learner_concept(&name, &subject, description.as_deref().unwrap_or(""), &rests_on)
         .map_err(|e| e.to_string())?;
+    // A [[link]] that named nothing may name this idea now.
+    state.store.mirror_vault(&vault::vault_dir());
     let _ = app.emit("graph:updated", json!({ "reason": "concept_added", "concept_id": concept.id }));
     state.store.get_full_graph(None).map_err(|e| e.to_string())
 }
@@ -265,6 +267,7 @@ fn remove_learner_concept(
     concept_id: String,
 ) -> Result<FullGraphResponse, String> {
     let name = state.store.remove_learner_concept(&concept_id).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
     let _ = app.emit(
         "graph:updated",
         json!({ "reason": "concept_removed", "concept_id": concept_id, "name": name }),
@@ -278,19 +281,34 @@ fn list_notes() -> Result<Vec<NotebookPage>, String> {
 }
 
 #[tauri::command]
-fn list_vault_notes() -> Result<Vec<VaultNote>, String> {
-    vault::list_notes(&vault::vault_dir()).map_err(|e| e.to_string())
+fn list_vault_notes(state: State<AppState>) -> Result<Vec<VaultNote>, String> {
+    let notes = vault::list_notes(&vault::vault_dir()).map_err(|e| e.to_string())?;
+    // Reading the vault also refreshes its mirror in Relate (a no-op when
+    // nothing changed), so edits made outside Lumen are picked up too.
+    if let Err(e) = state.store.sync_notes(&notes) {
+        eprintln!("[lumen] could not mirror the vault into Relate: {e}");
+    }
+    Ok(notes)
 }
 
 #[tauri::command]
-fn save_vault_note(path: String, content: String) -> Result<VaultNote, String> {
-    vault::write_note(&vault::vault_dir(), &path, &content).map_err(|e| e.to_string())
+fn save_vault_note(state: State<AppState>, path: String, content: String) -> Result<VaultNote, String> {
+    let note = vault::write_note(&vault::vault_dir(), &path, &content).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    Ok(note)
 }
 
 #[tauri::command]
-fn create_vault_note(title: String, concept: Option<String>, body: Option<String>) -> Result<VaultNote, String> {
-    vault::create_note(&vault::vault_dir(), &title, concept.as_deref(), body.as_deref().unwrap_or(""))
-        .map_err(|e| e.to_string())
+fn create_vault_note(
+    state: State<AppState>,
+    title: String,
+    concept: Option<String>,
+    body: Option<String>,
+) -> Result<VaultNote, String> {
+    let note = vault::create_note(&vault::vault_dir(), &title, concept.as_deref(), body.as_deref().unwrap_or(""))
+        .map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    Ok(note)
 }
 
 #[tauri::command]
@@ -299,8 +317,12 @@ fn list_vault_suggestions() -> Result<Vec<VaultSuggestion>, String> {
 }
 
 #[tauri::command]
-fn resolve_vault_suggestion(id: String, accept: bool) -> Result<Option<VaultNote>, String> {
-    vault::resolve_suggestion(&vault::vault_dir(), &id, accept).map_err(|e| e.to_string())
+fn resolve_vault_suggestion(state: State<AppState>, id: String, accept: bool) -> Result<Option<VaultNote>, String> {
+    let note = vault::resolve_suggestion(&vault::vault_dir(), &id, accept).map_err(|e| e.to_string())?;
+    if note.is_some() {
+        state.store.mirror_vault(&vault::vault_dir());
+    }
+    Ok(note)
 }
 
 #[tauri::command]
