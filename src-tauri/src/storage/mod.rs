@@ -1,6 +1,5 @@
 pub mod vault;
 
-use crate::graph::GraphStore;
 use anyhow::Result;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -24,11 +23,11 @@ pub struct NotebookPage {
 }
 
 pub fn notebooks_dir() -> PathBuf {
-    GraphStore::find_repo_root().join("notebooks")
+    crate::paths::data_root().join("notebooks")
 }
 
 pub fn sessions_dir() -> PathBuf {
-    GraphStore::find_repo_root().join("sessions")
+    crate::paths::data_root().join("sessions")
 }
 
 /// The lesson in progress, so closing Lumen doesn't lose it: its session id,

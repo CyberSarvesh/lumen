@@ -23,6 +23,7 @@ path = "src/bin/lumen_cli.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+dirs = "6"
 relate = "=1.2.0"
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }

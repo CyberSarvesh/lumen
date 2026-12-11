@@ -261,8 +261,7 @@ mod tests {
 
     fn store() -> GraphStore {
         let store = GraphStore::open_memory().unwrap();
-        let cypher = std::fs::read_to_string(GraphStore::resolve_seed_cypher_path()).unwrap();
-        store.execute_cypher_script(&cypher).unwrap();
+                store.execute_cypher_script(crate::graph::SEED_CYPHER).unwrap();
         store
     }
 

@@ -6,7 +6,7 @@ fn main() -> Result<()> {
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
 
     let store_path = GraphStore::resolve_store_path();
-    let seed_path = GraphStore::resolve_seed_cypher_path();
+    let seed_path = lumen_lib::paths::data_root().join("data").join("seed.cypher");
 
     match cmd {
         "seed" | "reset" => {
@@ -42,8 +42,8 @@ fn main() -> Result<()> {
                 .cloned()
                 .unwrap_or_else(|| "public/demo/lumen-demo.json".to_string());
             let store = GraphStore::open_memory()?;
-            store.execute_cypher_script(&std::fs::read_to_string(&seed_path)?)?;
-            store.apply_subject_packs_from(&GraphStore::resolve_packs_dir())?;
+            store.execute_cypher_script(lumen_lib::graph::SEED_CYPHER)?;
+            store.add_missing_subjects()?;
             let graph = store.get_full_graph(None)?;
             let details: serde_json::Map<String, serde_json::Value> = graph
                 .concepts

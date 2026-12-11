@@ -1,0 +1,94 @@
+//! Where Lumen keeps a learner's data, and what a new copy starts with.
+//!
+//! Everything (the Relate store, notes, session pages, logs) lives under one
+//! data root:
+//! 1. `LUMEN_HOME`, if set;
+//! 2. in a debug build, this repository, so development keeps using it;
+//! 3. otherwise the user's app-data folder (`%APPDATA%\\ai.lumen.learninglab`
+//!    on Windows), wherever the app was started from.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// Must match `identifier` in `tauri.conf.json`.
+const APP_ID: &str = "ai.lumen.learninglab";
+
+/// The pages a new copy starts with: (folder, file, content), built into the app.
+const STARTER: &[(&str, &str, &str)] = &[
+    ("vault", "chain-rule.md", include_str!("../starter/vault/chain-rule.md")),
+    ("vault", "derivative.md", include_str!("../starter/vault/derivative.md")),
+    ("vault", "gradient-descent.md", include_str!("../starter/vault/gradient-descent.md")),
+    ("vault", "slope.md", include_str!("../starter/vault/slope.md")),
+    ("notebooks", "sess-001-energy-landscapes.md", include_str!("../starter/notebooks/sess-001-energy-landscapes.md")),
+    ("notebooks", "sess-003-derivatives-intro.md", include_str!("../starter/notebooks/sess-003-derivatives-intro.md")),
+];
+
+pub fn data_root() -> PathBuf {
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        resolve(
+            std::env::var("LUMEN_HOME").ok(),
+            cfg!(debug_assertions),
+            dirs::data_dir(),
+        )
+    })
+    .clone()
+}
+
+fn resolve(home: Option<String>, dev: bool, app_data: Option<PathBuf>) -> PathBuf {
+    if let Some(h) = home.filter(|h| !h.trim().is_empty()) {
+        return PathBuf::from(h.trim());
+    }
+    if !dev {
+        if let Some(d) = app_data {
+            return d.join(APP_ID);
+        }
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf()
+}
+
+/// On a first run, write the starter pages. A folder that already exists is
+/// left alone, so a page the learner deleted stays deleted.
+pub fn install_starter_pages(root: &Path) -> std::io::Result<()> {
+    for folder in ["vault", "notebooks"] {
+        let dir = root.join(folder);
+        if dir.exists() {
+            continue;
+        }
+        std::fs::create_dir_all(&dir)?;
+        for (_, name, content) in STARTER.iter().filter(|(f, ..)| *f == folder) {
+            std::fs::write(dir.join(name), content)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_installed_copy_keeps_its_data_in_app_data() {
+        let app = Some(PathBuf::from("appdata"));
+        assert_eq!(resolve(None, false, app.clone()), PathBuf::from("appdata").join(APP_ID));
+        assert_eq!(resolve(Some("elsewhere".into()), false, app.clone()), PathBuf::from("elsewhere"));
+        // Development stays in the repository, from any working directory.
+        assert!(resolve(None, true, app).join("data").join("seed.cypher").exists());
+    }
+
+    #[test]
+    fn starter_pages_are_written_once_and_deletions_stick() {
+        let root = std::env::temp_dir().join(format!("lumen-starter-{}", uuid::Uuid::new_v4()));
+        install_starter_pages(&root).unwrap();
+        let note = root.join("vault").join("slope.md");
+        assert!(note.exists());
+        assert_eq!(std::fs::read_dir(root.join("notebooks")).unwrap().count(), 2);
+        std::fs::remove_file(&note).unwrap();
+        install_starter_pages(&root).unwrap();
+        assert!(!note.exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}

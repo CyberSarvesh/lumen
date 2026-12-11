@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod graph;
+pub mod paths;
 pub mod storage;
 
 use crate::agent::assessor::{assess_explanation, assess_submission, AssessorOutcome, CheckSubmission, ExplainOutcome};
@@ -474,16 +475,13 @@ fn set_active_provider(provider: String) -> Result<(), String> {
 
 #[tauri::command]
 fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraphResponse, String> {
-    let seed_path = GraphStore::resolve_seed_cypher_path();
-    let cypher = std::fs::read_to_string(&seed_path)
-        .map_err(|e| format!("Failed to read seed.cypher: {}", e))?;
     // Clear existing graph and re-seed cleanly inside the active connection
     state
         .store
         .query("MATCH (n) DETACH DELETE n")
         .map_err(|e| e.to_string())?;
     // Re-apply nodes & edges (skipping CREATE CONSTRAINT if already present)
-    let filtered: String = cypher
+    let filtered: String = graph::SEED_CYPHER
         .lines()
         .filter(|l| !l.trim().starts_with("CREATE CONSTRAINT"))
         .collect::<Vec<_>>()
@@ -492,10 +490,7 @@ fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraph
         .store
         .execute_cypher_script(&filtered)
         .map_err(|e| e.to_string())?;
-    state
-        .store
-        .apply_subject_packs_from(&GraphStore::resolve_packs_dir())
-        .map_err(|e| e.to_string())?;
+    state.store.add_missing_subjects().map_err(|e| e.to_string())?;
     let full = state.store.get_full_graph(None).map_err(|e| e.to_string())?;
     let _ = app.emit("graph:updated", json!({ "reason": "store_reset" }));
     Ok(full)
@@ -503,6 +498,9 @@ fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraph
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if let Err(e) = paths::install_starter_pages(&paths::data_root()) {
+        eprintln!("[lumen] could not write the starter notes: {e}");
+    }
     let store_path = GraphStore::resolve_store_path();
     let store = GraphStore::open_or_seed(&store_path)
         .expect("Failed to open or seed Relate knowledge graph store");

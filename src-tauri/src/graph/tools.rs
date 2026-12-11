@@ -1279,10 +1279,7 @@ mod tests {
 
     fn seeded_memory_store() -> GraphStore {
         let store = GraphStore::open_memory().expect("open :memory:");
-        let seed_path = GraphStore::resolve_seed_cypher_path();
-        let cypher = std::fs::read_to_string(&seed_path)
-            .expect("read data/seed.cypher");
-        let count = store.execute_cypher_script(&cypher).expect("seed script");
+        let count = store.execute_cypher_script(crate::graph::SEED_CYPHER).expect("seed script");
         assert!(count > 100);
         store
     }

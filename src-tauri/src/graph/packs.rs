@@ -6,49 +6,34 @@
 //! learner's map gains a new subject without losing anything they've done.
 
 use crate::graph::{split_cypher, v_str, val_i64, GraphStore};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 use chrono::{Duration, Utc};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 
 /// Every subject Lumen teaches, in the order the app lists them.
 /// Keep in step with `src/lib/subjects.ts`.
 pub const SUBJECTS: &[&str] = &["maths", "physics", "chemistry", "ai"];
 
-impl GraphStore {
-    pub fn resolve_packs_dir() -> PathBuf {
-        Self::find_repo_root().join("data").join("packs")
-    }
+/// The packs built into the app. A new file in `data/packs` needs a line here.
+const PACKS: &[(&str, &str)] = &[("chemistry", include_str!("../../../data/packs/chemistry.cypher"))];
 
-    /// Apply every pack in `dir` whose subject has no idea in the graph yet.
+impl GraphStore {
+    /// Apply every built-in pack whose subject has no idea in the graph yet.
     /// Each pack goes in one transaction, so it lands whole or not at all.
     /// Returns the subjects added.
-    pub fn apply_subject_packs_from(&self, dir: &Path) -> Result<Vec<String>> {
-        let mut files: Vec<PathBuf> = match std::fs::read_dir(dir) {
-            Ok(entries) => entries
-                .filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| p.extension().is_some_and(|x| x == "cypher"))
-                .collect(),
-            Err(_) => return Ok(Vec::new()),
-        };
-        files.sort();
+    pub fn add_missing_subjects(&self) -> Result<Vec<String>> {
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let next = (Utc::now() + Duration::days(14)).format("%Y-%m-%d").to_string();
         let mut added = Vec::new();
-        for file in files {
-            let Some(subject) = file.file_stem().map(|s| s.to_string_lossy().to_string()) else {
-                continue;
-            };
+        for (subject, pack) in PACKS {
+            let subject = subject.to_string();
             let mut p = BTreeMap::new();
             p.insert("s".to_string(), v_str(&subject));
             let have = self.query_params("MATCH (c:Concept {subject: $s}) RETURN count(c)", p)?;
             if have.rows.first().map(|r| val_i64(&r[0])).unwrap_or(0) > 0 {
                 continue;
             }
-            let script = std::fs::read_to_string(&file)
-                .with_context(|| format!("Reading subject pack {}", file.display()))?
-                .replace("{TODAY}", &today)
-                .replace("{NEXT}", &next);
+            let script = pack.replace("{TODAY}", &today).replace("{NEXT}", &next);
             let statements = split_cypher(&script);
             self.with_transaction(|conn| {
                 for stmt in &statements {
@@ -62,10 +47,10 @@ impl GraphStore {
         Ok(added)
     }
 
-    /// Apply the packs in `data/packs`. Best effort at startup: a pack that
+    /// Apply the packs. Best effort at startup: a pack that
     /// fails is logged and the app opens with the subjects it has.
     pub fn apply_subject_packs(&self) -> Vec<String> {
-        match self.apply_subject_packs_from(&Self::resolve_packs_dir()) {
+        match self.add_missing_subjects() {
             Ok(added) => {
                 if !added.is_empty() {
                     eprintln!("[lumen] added subject packs: {}", added.join(", "));
@@ -86,8 +71,7 @@ mod tests {
 
     fn seeded() -> GraphStore {
         let store = GraphStore::open_memory().unwrap();
-        let cypher = std::fs::read_to_string(GraphStore::resolve_seed_cypher_path()).unwrap();
-        store.execute_cypher_script(&cypher).unwrap();
+        store.execute_cypher_script(crate::graph::SEED_CYPHER).unwrap();
         store
     }
 
@@ -95,7 +79,7 @@ mod tests {
     fn chemistry_arrives_once_tied_into_maths_and_physics() {
         let s = seeded();
         let before = s.get_full_graph(None).unwrap().concepts.len();
-        assert_eq!(s.apply_subject_packs_from(&GraphStore::resolve_packs_dir()).unwrap(), vec!["chemistry"]);
+        assert_eq!(s.add_missing_subjects().unwrap(), vec!["chemistry"]);
         let g = s.get_full_graph(None).unwrap();
         let chem: Vec<_> = g.concepts.iter().filter(|c| c.subject == "chemistry").collect();
         assert_eq!(chem.len(), 15);
@@ -115,14 +99,14 @@ mod tests {
         assert!(rests("acids-and-bases").contains(&"logarithm".to_string()));
         assert!(rests("enthalpy").contains(&"conservation-of-energy".to_string()));
         // A second pass adds nothing.
-        assert!(s.apply_subject_packs_from(&GraphStore::resolve_packs_dir()).unwrap().is_empty());
+        assert!(s.add_missing_subjects().unwrap().is_empty());
         assert_eq!(s.get_full_graph(None).unwrap().concepts.len(), before + 15);
     }
 
     #[test]
     fn every_seeded_and_packed_subject_is_known() {
         let s = seeded();
-        s.apply_subject_packs_from(&GraphStore::resolve_packs_dir()).unwrap();
+        s.add_missing_subjects().unwrap();
         for c in s.get_full_graph(None).unwrap().concepts {
             assert!(SUBJECTS.contains(&c.subject.as_str()), "{} has unknown subject {}", c.id, c.subject);
         }

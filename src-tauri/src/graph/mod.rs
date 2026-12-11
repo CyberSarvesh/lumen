@@ -12,6 +12,9 @@ use std::sync::Arc;
 /// Embedded Relate graph database wrapper.
 /// Holds an `Arc<Database>` so multiple agents (Tutor & Assessor) can open
 /// independent connections and run concurrent Relate transactions.
+/// The graph a new learner starts with, built into the app.
+pub const SEED_CYPHER: &str = include_str!("../../../data/seed.cypher");
+
 #[derive(Clone)]
 pub struct GraphStore {
     db: Arc<Database>,
@@ -21,32 +24,14 @@ pub struct GraphStore {
 impl GraphStore {
     /// Resolve the Relate store path:
     /// 1. `LUMEN_STORE` env var if set
-    /// 2. `<repo_root>/data/learner.rl`
+    /// 2. `<data root>/data/learner.rl` (see [`crate::paths`])
     pub fn resolve_store_path() -> PathBuf {
         if let Ok(env_path) = std::env::var("LUMEN_STORE") {
             if !env_path.trim().is_empty() {
                 return PathBuf::from(env_path);
             }
         }
-        Self::find_repo_root().join("data").join("learner.rl")
-    }
-
-    pub fn resolve_seed_cypher_path() -> PathBuf {
-        Self::find_repo_root().join("data").join("seed.cypher")
-    }
-
-    pub fn find_repo_root() -> PathBuf {
-        if let Ok(cwd) = std::env::current_dir() {
-            for candidate in cwd.ancestors() {
-                if candidate.join("data").join("seed.cypher").exists()
-                    || candidate.join("data").join("learner.rl").exists()
-                {
-                    return candidate.to_path_buf();
-                }
-            }
-            return cwd;
-        }
-        PathBuf::from(".")
+        crate::paths::data_root().join("data").join("learner.rl")
     }
 
     /// Open an existing Relate `.rl` single-file store, or seed it if missing.
@@ -66,12 +51,7 @@ impl GraphStore {
             path,
         };
         if needs_seed {
-            let seed_path = Self::resolve_seed_cypher_path();
-            if seed_path.exists() {
-                let cypher = std::fs::read_to_string(&seed_path)
-                    .with_context(|| format!("Reading seed script {}", seed_path.display()))?;
-                store.execute_cypher_script(&cypher)?;
-            }
+            store.execute_cypher_script(SEED_CYPHER)?;
         }
         // New subjects reach existing stores too, without touching what's there.
         store.apply_subject_packs();
@@ -110,7 +90,7 @@ impl GraphStore {
             path: store_path.to_path_buf(),
         };
         store.execute_cypher_script(&cypher)?;
-        store.apply_subject_packs_from(&Self::resolve_packs_dir())?;
+        store.add_missing_subjects()?;
         Ok(store)
     }
 

@@ -6,7 +6,6 @@
 //! the learner accepts or rejects. A suggestion only applies if the note hasn't
 //! changed since it was made, so nothing the learner wrote is ever lost.
 
-use crate::graph::GraphStore;
 use anyhow::{anyhow, bail, Result};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -44,7 +43,7 @@ pub struct VaultSuggestion {
 }
 
 pub fn vault_dir() -> PathBuf {
-    GraphStore::find_repo_root().join("vault")
+    crate::paths::data_root().join("vault")
 }
 
 fn suggestions_dir(dir: &Path) -> PathBuf {
