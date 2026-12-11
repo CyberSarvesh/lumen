@@ -17,6 +17,7 @@
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "demo:export": "cargo run --manifest-path src-tauri/Cargo.toml --bin lumen-cli -- export-demo public/demo/lumen-demo.json",
     "demo:ml-starter": "node scripts/make-ml-starter.mjs",
+    "inspect": "node scripts/inspect-graph.mjs",
     "test": "vitest run"
   },
   "dependencies": {

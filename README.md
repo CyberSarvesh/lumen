@@ -20,6 +20,16 @@ teaches it with live instruments, and lights your map up as you learn.
 
 </div>
 
+> [!TIP]
+> **For judges: see Relate running in about 30 seconds, with no build and no API key.**
+>
+> | | |
+> |---|---|
+> | **Mode** | single file, embedded in the app as a Rust library (`relate = "=1.2.0"`) |
+> | **The store** | [`data/learner.rl`](data/learner.rl), committed to this repo |
+> | **Look inside it** | `npm run inspect` runs four openCypher queries on a copy of the store with the [`relate` CLI](https://relatedb.ai/docs/get-started/install) ([what it prints](#the-queries-that-matter)) |
+> | **Use the app** | [Quick start](#-quick-start): a browser preview with no Rust or key, or the desktop app with your own key |
+
 ---
 
 <details>
@@ -150,7 +160,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:1420`. This is the **browser preview**: the sample learner's map and notes from a snapshot, with a scripted demo tutor. It uses no database and calls no model. The **Preview** button at the bottom left holds its options.
+Open `http://localhost:1420`. This is the **browser preview**: the sample learner's map and notes from a snapshot, with a scripted demo tutor. **It does not run Relate** and calls no model, so it shows the look and feel only. To see Relate itself, run `npm run inspect` (needs the [`relate` CLI](https://relatedb.ai/docs/get-started/install)) or the desktop app below. The **Preview** button at the bottom left holds the preview's options.
 
 ### Run the real app
 
@@ -188,6 +198,11 @@ In the desktop app, with the sample learner and a key set:
 A model writes the lessons, so wording and steps differ from run to run.
 
 ## 🕸️ How Lumen uses Relate
+
+**Mode:** single file (embedded in the app as a Rust library)<br>
+**Why this mode:** a learner's model is personal and should work with zero setup; see below<br>
+**What the graph models:** concepts, the misconceptions about them, checks, mastery over time, lessons, instruments and notes; see [the graph model](#the-graph-model)<br>
+**Where the data lives:** [`data/learner.rl`](data/learner.rl); see [where your data lives](#️-where-your-data-lives)
 
 ### Mode: embedded, single file
 
@@ -234,7 +249,7 @@ erDiagram
 
 ### The queries that matter
 
-These run on the sample learner after its first launch, and the results shown are what they return.
+`npm run inspect` runs all of these (and a count by subject) on the committed store. The tables below are from the sample learner **after the app's first launch**, which adds the chemistry pack: 63 ideas and 13 in the shadow. On the committed file as it is, before chemistry is added, you will see 48 ideas (maths 18, physics 14, AI 16) and 10 in the shadow, with the same shape of results.
 
 **What is each mix-up holding back?**
 
@@ -281,11 +296,19 @@ ORDER BY steps_away DESC, mastery
 | Derivative | maths | 0.32 | 1 |
 | Optimization | ai | 0.58 | 1 |
 
-<details>
-<summary><b>🔍 Run these yourself with the Relate CLI</b></summary>
-<br>
+### Run them yourself
 
-Run the desktop app once and pick the sample, so that every subject is in the store. Close it, then query a **copy** so your learner stays as it is.
+Install the [`relate` CLI](https://relatedb.ai/docs/get-started/install), then:
+
+```bash
+npm run inspect
+```
+
+It copies the store to a temporary file first, so nothing of yours is touched and the app can stay open. Or query a copy by hand:
+
+<details>
+<summary><b>🔍 By hand with the Relate CLI</b></summary>
+<br>
 
 macOS and Linux:
 
@@ -371,6 +394,7 @@ The committed [`data/learner.rl`](data/learner.rl) is the starting sample for ma
 npm test             # front-end tests (Vitest)
 npm run test:rust    # Rust tests: graph tools, assessor, transactions
 npm run build        # type-check and build the front end
+npm run inspect      # query a copy of the Relate store with the relate CLI
 npm run seed         # rebuild data/learner.rl from the seed and packs
 npm run tauri:build  # build the installer
 ```
