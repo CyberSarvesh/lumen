@@ -19,7 +19,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { FullGraphResponse, LearningPathResponse, StartupRecall } from "../types/lumen";
+import type { FullGraphResponse, LearningPathResponse, SimilarIdea, StartupRecall } from "../types/lumen";
+import { api } from "../lib/tauri";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { masteryWord } from "../lib/light";
 import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
@@ -99,6 +100,23 @@ export const MapView: React.FC<MapViewProps> = ({
   const [routeFrom, setRouteFrom] = useState<string | null>(null);
   const [routeMiss, setRouteMiss] = useState<string | null>(null);
   const [sim, setSim] = useState<Simulation | null>(null);
+  // Ideas close in meaning (Relate vector search) that the map does not link to the selected idea.
+  const [similarAll, setSimilarAll] = useState<SimilarIdea[]>([]);
+  useEffect(() => {
+    let live = true;
+    setSimilarAll([]);
+    if (selected) {
+      api
+        .getSimilarIdeas(selected)
+        .then((r) => live && setSimilarAll(r))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [selected]);
+  const similarOpen = useMemo(() => similarAll.filter((s) => !s.linked), [similarAll]);
+  const similarIds = useMemo(() => similarOpen.map((s) => s.id), [similarOpen]);
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [help, setHelp] = useState(false);
   const [compact, setCompact] = useState(() => window.innerWidth < 1240);
@@ -341,6 +359,7 @@ export const MapView: React.FC<MapViewProps> = ({
         trace={trace}
         matches={matches}
         sim={sim}
+        similar={similarIds}
       />
 
       <header className="map-head">
@@ -764,6 +783,7 @@ export const MapView: React.FC<MapViewProps> = ({
           simulating={sim?.id === selected}
           canTeach={canTeach}
           onRemove={onRemoveIdea}
+          similar={similarOpen}
         />
       )}
     </section>

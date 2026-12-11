@@ -340,6 +340,24 @@ button.chip:active {
   transform: scale(0.97);
 }
 
+.chip-similar {
+  border-style: dashed;
+}
+
+.chip-note {
+  margin-left: 7px;
+  font-size: 11px;
+  color: var(--text-soft, var(--text-faint));
+  text-transform: capitalize;
+}
+
+.inspector-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-soft, var(--text-faint));
+}
+
 input[type="text"],
 input:not([type]),
 input[type="password"],

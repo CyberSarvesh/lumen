@@ -165,6 +165,20 @@ fn get_concept_detail(state: State<AppState>, concept_id: String) -> Result<Conc
         .map_err(|e| e.to_string())
 }
 
+/// Ideas close in meaning to this one in other subjects (a Relate vector search),
+/// with how far apart they already are on the map. Empty when no embeddings exist.
+#[tauri::command]
+fn get_similar_ideas(
+    state: State<AppState>,
+    concept_id: String,
+    limit: Option<usize>,
+) -> Result<Vec<graph::vector::SimilarIdea>, String> {
+    Ok(state
+        .store
+        .similar_ideas(&concept_id, limit.unwrap_or(5).clamp(1, 10), true)
+        .unwrap_or_default())
+}
+
 #[tauri::command]
 fn get_mastery_history(
     state: State<AppState>,
@@ -589,6 +603,7 @@ pub fn run() {
             save_lesson,
             get_full_graph,
             get_concept_detail,
+            get_similar_ideas,
             get_mastery_history,
             get_learning_path,
             get_startup_recall,

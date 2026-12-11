@@ -258,3 +258,15 @@ export type VaultRequest = { kind: "open"; path: string; n: number } | { kind: "
 
 /** How the learner began; "pending" means a new copy that hasn't been asked. */
 export type StartState = "pending" | "blank" | "sample";
+
+/// An idea close in meaning to another, from Relate's vector search.
+export interface SimilarIdea {
+  id: string;
+  name: string;
+  subject: string;
+  score: number;
+  /** Already joined by a direct link on the map. */
+  linked: boolean;
+  /** Links between the two ideas on the map; null when not joined within four. */
+  hops: number | null;
+}

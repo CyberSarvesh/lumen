@@ -8,6 +8,7 @@ import type {
   StartState,
   AssessorOutcome,
   ConceptDetail,
+  SimilarIdea,
   FullGraphResponse,
   LearningPathResponse,
   MasteryPoint,
@@ -52,6 +53,11 @@ export const api = {
     isTauriRuntime()
       ? invoke<ConceptDetail>("get_concept_detail", { conceptId })
       : demo.detail(conceptId),
+
+  getSimilarIdeas: (conceptId: string) =>
+    isTauriRuntime()
+      ? invoke<SimilarIdea[]>("get_similar_ideas", { conceptId, limit: 5 }).catch(() => [] as SimilarIdea[])
+      : Promise.resolve([] as SimilarIdea[]),
 
   getMasteryHistory: (conceptId?: string | null) =>
     isTauriRuntime()

@@ -58,6 +58,8 @@ interface SkyCanvasProps {
   trace: boolean;
   matches: Set<string> | null;
   sim: Simulation | null;
+  /** Ideas close in meaning to the selected one that the map does not link yet. */
+  similar?: string[];
 }
 
 interface Pt {
@@ -1011,6 +1013,28 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           strokeCubic(ctx, c);
         }
         ctx.restore();
+      }
+      // Close in meaning, not yet linked: a moving dashed line from the selected idea.
+      if (p.selectedId && p.similar && p.similar.length) {
+        const from = bodies.current.get(p.selectedId);
+        if (from) {
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.setLineDash([3, 7]);
+          ctx.lineDashOffset = reduce ? 0 : -secs * 14;
+          ctx.lineWidth = 1.6 * Math.min(zs, 1.4);
+          ctx.strokeStyle = rgba(temperature(pl, 0.9), night ? 0.8 : 0.9);
+          if (night) {
+            ctx.shadowColor = rgba(temperature(pl, 0.8), 0.7);
+            ctx.shadowBlur = 8;
+          }
+          for (const id of p.similar) {
+            const to = bodies.current.get(id);
+            if (!to) continue;
+            strokeCubic(ctx, edgeCurve(from, to, false));
+          }
+          ctx.restore();
+        }
       }
       if (photons.length) {
         ctx.save();

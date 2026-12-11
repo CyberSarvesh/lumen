@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, FlaskConical, Route, Waypoints, X } from "lucide-react";
-import type { ConceptDetail, MasteryPoint } from "../types/lumen";
+import type { ConceptDetail, MasteryPoint, SimilarIdea } from "../types/lumen";
 import { api, isTauriRuntime } from "../lib/tauri";
 import { masteryColor, masteryWord } from "../lib/light";
 import { MathText } from "../lib/mathText";
@@ -20,6 +20,8 @@ interface InspectorProps {
   onRouteFrom: (id: string) => void;
   simulating: boolean;
   canTeach: boolean;
+  /** Ideas close in meaning (other subjects) the map does not yet link, from Relate's vector search. */
+  similar?: SimilarIdea[];
   /** Take an idea you added back off the map; rejects with the reason it stays. */
   onRemove?: (id: string) => Promise<void>;
 }
@@ -37,6 +39,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   simulating,
   canTeach,
   onRemove,
+  similar = [],
 }) => {
   const [detail, setDetail] = useState<ConceptDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +201,27 @@ export const Inspector: React.FC<InspectorProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {similar.length > 0 && (
+            <div className="inspector-group">
+              <h3>Close in meaning, not linked yet</h3>
+              <div className="chips">
+                {similar.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="chip chip-similar"
+                    onClick={() => onSelect(s.id)}
+                    title={s.hops === null ? "Not connected on your map" : `${s.hops} links away on your map`}
+                  >
+                    {s.name}
+                    <span className="chip-note">{s.subject}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="inspector-hint">Found by meaning with Relate's vector search; your map has no direct link between them.</p>
             </div>
           )}
 
