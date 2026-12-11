@@ -46,7 +46,7 @@ const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ def
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
-import { lessonTitle } from "./lib/lessonTitle";
+import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
 
@@ -366,7 +366,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!desktop || !lessonId || isStreaming || turns.length === 0) return;
     api
-      .saveLesson(lessonId, lessonTitle(turns), { sessionId: lessonId, turns, anchors, focusId, path })
+      .saveLesson(lessonId, lessonName(turns, focus?.name ?? path?.target_name, graph?.concepts ?? []), { sessionId: lessonId, turns, anchors, focusId, path })
       .then(() => api.listLessons())
       .then(setLessons)
       .catch((err) => console.error("Could not save the lesson:", err));
@@ -480,7 +480,13 @@ export const App: React.FC = () => {
     subs.push(
       onTauriEvent<{ id: string; name: string; input: Record<string, unknown>; category: "graph" | "component" | "workspace" | "assessor" }>(
         "agent:tool_start",
-        (ev) => patchLast((t) => ({ ...t, tools: [...t.tools, { id: ev.id, name: ev.name, category: ev.category, input: ev.input, done: false }] }))
+        (ev) =>
+          patchLast((t) => ({
+            ...t,
+            // What it writes after a step is a new paragraph, not the end of the last sentence.
+            text: t.text && !t.text.endsWith("\n\n") ? `${t.text}\n\n` : t.text,
+            tools: [...t.tools, { id: ev.id, name: ev.name, category: ev.category, input: ev.input, done: false }],
+          }))
       )
     );
     subs.push(

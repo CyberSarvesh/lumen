@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lessonTitle } from "../lessonTitle";
+import { lessonName, lessonTitle } from "../lessonTitle";
 import type { TutorTurn } from "../../types/lumen";
 
 const asked = (text: string) => [{ id: "u", role: "user", text, tools: [], timestamp: "" } as TutorTurn];
@@ -9,5 +9,15 @@ describe("lessonTitle", () => {
     expect(lessonTitle(asked("Teach me Derivative (`derivative`)."))).toBe("Derivative");
     expect(lessonTitle(asked("x".repeat(80)))).toHaveLength(48);
     expect(lessonTitle([])).toBe("New lesson");
+  });
+});
+
+describe("lessonName", () => {
+  it("prefers the goal, then the idea quizzed, then the question", () => {
+    const concepts = [{ id: "function", name: "Function" }];
+    const quiz = [...asked("Quiz me"), { checkCard: { concept_id: "function" } } as unknown as TutorTurn];
+    expect(lessonName(quiz, "Derivative", concepts)).toBe("Derivative");
+    expect(lessonName(quiz, undefined, concepts)).toBe("Function");
+    expect(lessonName(asked("Quiz me"), undefined, concepts)).toBe("Quiz me");
   });
 });

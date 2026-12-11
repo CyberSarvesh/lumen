@@ -12,3 +12,13 @@ export function lessonTitle(turns: TutorTurn[]): string {
   if (!said) return "New lesson";
   return said.length > 48 ? `${said.slice(0, 47).trimEnd()}…` : said;
 }
+
+/**
+ * The name of a lesson: the idea it is working towards, else the one it quizzed
+ * on, else what was asked. The heading and the list both use this.
+ */
+export function lessonName(turns: TutorTurn[], goal: string | undefined, concepts: { id: string; name: string }[]): string {
+  if (goal) return goal;
+  const quizzed = turns.find((t) => t.checkCard)?.checkCard?.concept_id;
+  return concepts.find((c) => c.id === quizzed)?.name ?? lessonTitle(turns);
+}

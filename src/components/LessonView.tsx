@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState, useCallback } fr
 import type { LessonSummary } from "../lib/tauri";
 import { createPortal } from "react-dom";
 import { describeAction } from "../lib/shown";
+import { lessonName } from "../lib/lessonTitle";
 import { componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import type {
@@ -95,7 +96,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     lastLen.current = len;
   }, [turns]);
 
-  const title = focus?.name ?? path?.target_name ?? "Your lesson";
+  const title = turns.length > 0 || focus || path ? lessonName(turns, focus?.name ?? path?.target_name, props.concepts) : "Your lesson";
   const analysis = useMemo(
     () => analyse(props.graph?.concepts ?? props.concepts, props.graph?.edges ?? []),
     [props.graph, props.concepts]
