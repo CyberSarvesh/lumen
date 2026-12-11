@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { Keyboard, Sparkles, Split } from "lucide-react";
 import type { AssessorOutcome, CheckCardData } from "../types/lumen";
 import { RichMarkdown } from "../lib/markdown";
-import { speakable } from "../lib/text";
+import { speakable, withMath } from "../lib/text";
 import { masteryColor } from "../lib/light";
 import { recordCalibration } from "../lib/calibration";
 
@@ -171,7 +171,7 @@ export const CheckCard: React.FC<CheckCardProps> = ({
                   onChange={() => setChoice(opt)}
                 />
                 <span className="check-option-text" aria-hidden="true">
-                  <RichMarkdown content={opt} />
+                  <RichMarkdown content={withMath(opt)} />
                 </span>
               </label>
             );
@@ -274,7 +274,7 @@ export const CheckCard: React.FC<CheckCardProps> = ({
               {card.expected_answer && (
                 <div className="check-reveal-row">
                   <span className="check-reveal-k">The answer</span>
-                  <RichMarkdown content={card.expected_answer} />
+                  <RichMarkdown content={withMath(card.expected_answer)} />
                 </div>
               )}
               {card.misconception_hint && (

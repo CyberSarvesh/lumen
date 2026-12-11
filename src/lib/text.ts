@@ -1,6 +1,18 @@
 // Small text transforms shared by the UI. Pure, so they are unit-tested.
 
 /**
+ * The tutor sometimes writes a bare formula with no `$...$` around it, which then
+ * shows as raw `\frac{dx}{dt}`. If a string holds LaTeX commands, has no math
+ * delimiters and reads as a formula (not a sentence), wrap it so it renders.
+ */
+export function withMath(s: string): string {
+  if (s.includes("$") || !/\\[a-zA-Z]{2,}/.test(s)) return s;
+  const bare = s.replace(/\\[a-zA-Z]+/g, " ").replace(/\{[^}]*\}/g, " ");
+  if (/[A-Za-z]{3,}\s+[A-Za-z]{3,}/.test(bare)) return s; // prose: leave it alone
+  return `$${s.trim()}$`;
+}
+
+/**
  * KaTeX's accessibility tree reads "f′(3)=9 and f(3)=9" as a jumble of
  * characters. Give each option a spoken label instead.
  */
