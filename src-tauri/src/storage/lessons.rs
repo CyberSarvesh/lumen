@@ -2,8 +2,9 @@
 //! conversation and the screen's copy of it, and a note of which one is open.
 
 use anyhow::{anyhow, Result};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SavedLesson {
@@ -57,6 +58,16 @@ impl Lessons {
         Ok(())
     }
 
+    /// Change one lesson, starting from `new` if it has no file yet. Locked,
+    /// because the screen and the reply both write when a reply ends.
+    pub fn update(&self, new: SavedLesson, change: impl FnOnce(&mut SavedLesson)) -> Result<()> {
+        static WRITING: Mutex<()> = Mutex::new(());
+        let _held = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        let mut lesson = self.load(&new.session_id).unwrap_or(new);
+        change(&mut lesson);
+        self.save(&lesson)
+    }
+
     /// Newest first.
     pub fn list(&self) -> Vec<LessonSummary> {
         let mut out: Vec<LessonSummary> = std::fs::read_dir(self.dir.join("lessons"))
@@ -66,7 +77,9 @@ impl Lessons {
             .filter_map(|e| {
                 let name = e.file_name().to_string_lossy().to_string();
                 let l = self.load(name.strip_suffix(".json")?)?;
-                Some(LessonSummary { session_id: l.session_id, title: l.title, started_at: l.started_at })
+                // Not yet named by the screen: go by what was first asked.
+                let title = if l.title.is_empty() { first_asked(&l.conversation) } else { l.title };
+                Some(LessonSummary { session_id: l.session_id, title, started_at: l.started_at })
             })
             .collect();
         out.sort_by(|a, b| b.started_at.cmp(&a.started_at));
@@ -101,6 +114,48 @@ impl Lessons {
     }
 }
 
+fn first_asked(conversation: &[crate::agent::ChatMessage]) -> String {
+    let said = conversation
+        .iter()
+        .filter(|m| m.role == "user")
+        .find_map(|m| m.content.as_str())
+        .unwrap_or("New lesson");
+    said.chars().take(48).collect()
+}
+
+/// A plain page made from the conversation, for a lesson whose screen copy
+/// was never saved: what was asked and what the tutor answered.
+pub fn page_from(conversation: &[crate::agent::ChatMessage]) -> Value {
+    let mut turns: Vec<(&str, String)> = Vec::new();
+    for m in conversation {
+        let text = match &m.content {
+            Value::String(s) => s.clone(),
+            Value::Array(blocks) => blocks
+                .iter()
+                .filter(|b| b["type"] == "text")
+                .filter_map(|b| b["text"].as_str())
+                .collect(),
+            _ => String::new(),
+        };
+        if text.is_empty() {
+            continue;
+        }
+        match turns.last_mut() {
+            Some((role, so_far)) if *role == "assistant" && m.role == "assistant" => {
+                so_far.push_str("\n\n");
+                so_far.push_str(&text);
+            }
+            _ => turns.push((if m.role == "user" { "user" } else { "assistant" }, text)),
+        }
+    }
+    let turns: Vec<Value> = turns
+        .into_iter()
+        .enumerate()
+        .map(|(i, (role, text))| json!({ "id": format!("r-{i}"), "role": role, "text": text, "tools": [], "timestamp": "" }))
+        .collect();
+    json!({ "turns": turns, "anchors": {} })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +176,14 @@ mod tests {
             .unwrap();
         let ids: Vec<_> = lessons.list().into_iter().map(|l| l.session_id).collect();
         assert_eq!(ids, ["sess-new", "sess-old"]);
+        let said = |role: &str, content: Value| crate::agent::ChatMessage { role: role.into(), content };
+        let talk = [
+            said("user", json!("Why is the sky blue?")),
+            said("assistant", json!([{ "type": "tool_use" }])),
+            said("assistant", json!([{ "type": "text", "text": "Scattering." }])),
+        ];
+        assert_eq!(first_asked(&talk), "Why is the sky blue?");
+        assert_eq!(page_from(&talk)["turns"][1]["text"], "Scattering.");
         lessons.delete("sess-old").unwrap();
         assert_eq!(lessons.list().len(), 1);
         assert!(lessons.delete("../x").is_err());

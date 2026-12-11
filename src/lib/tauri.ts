@@ -28,6 +28,8 @@ export interface LessonInfo {
   messages: number;
   /** The lesson page as it was saved, if it was. */
   screen?: unknown;
+  /** The page rebuilt from the tutor's conversation, if no screen copy exists. */
+  rebuilt?: unknown;
 }
 
 export interface LessonSummary {

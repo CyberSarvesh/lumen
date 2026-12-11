@@ -41,7 +41,7 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onC
         <h3 id="start-title">{again ? "Start over" : "How would you like to begin?"}</h3>
         {again && (
           <p className="start-warn">
-            This erases your map: ideas, progress, mix-ups and past answers. Your notes stay.
+            This erases your map: ideas, progress, mix-ups and past answers. Your notes and saved lessons stay.
           </p>
         )}
         {CHOICES.map((c) => (

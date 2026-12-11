@@ -354,6 +354,18 @@ fn build_gemini_function_declarations(tools: &[JsonValue]) -> Vec<JsonValue> {
         .collect()
 }
 
+/// Asking about an idea that was never added is ordinary on a growing map, so
+/// the tutor is told what to do rather than shown a failure.
+fn off_map(found: anyhow::Result<serde_json::Value>) -> anyhow::Result<serde_json::Value> {
+    found.or_else(|e| {
+        if e.to_string().contains("not found") {
+            Ok(json!({ "on_map": false, "hint": "Not on the map yet. Add it with add_concept first." }))
+        } else {
+            Err(e)
+        }
+    })
+}
+
 /// Dispatch a single tool call against Relate or the frontend workspace.
 pub fn execute_tool(
     app: &AppHandle,
@@ -367,18 +379,18 @@ pub fn execute_tool(
         "get_subgraph" => {
             let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
             let depth = input.get("depth").and_then(|v| v.as_u64()).unwrap_or(2) as usize;
-            store.get_subgraph(cid, depth).map(|r| json!(r))
+            off_map(store.get_subgraph(cid, depth).map(|r| json!(r)))
         }
         "learning_path" => {
             let tid = input.get("target_id").and_then(|v| v.as_str()).unwrap_or("");
-            store.learning_path(tid).map(|r| {
+            off_map(store.learning_path(tid).map(|r| {
                 let _ = app.emit("graph:learning_path", &r);
                 json!(r)
-            })
+            }))
         }
         "find_bridges" => {
             let tid = input.get("target_id").and_then(|v| v.as_str()).unwrap_or("");
-            store.find_bridges(tid).map(|r| json!(r))
+            off_map(store.find_bridges(tid).map(|r| json!(r)))
         }
         "blocking_misconceptions" => {
             let tid = input.get("target_id").and_then(|v| v.as_str());

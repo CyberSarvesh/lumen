@@ -75,8 +75,9 @@ fn new_session_ids() -> (String, String) {
 /// What the frontend needs to show the open lesson.
 fn lesson_info(state: &AppState) -> JsonValue {
     let n = state.conversation.lock().map(|c| c.len()).unwrap_or(0);
-    let screen = storage::lessons().load(&state.sid()).map(|l| l.screen).unwrap_or_default();
-    json!({ "session_id": state.sid(), "started_at": state.started_at(), "messages": n, "screen": screen })
+    let saved = storage::lessons().load(&state.sid()).unwrap_or_default();
+    let rebuilt = storage::lessons::page_from(&saved.conversation);
+    json!({ "session_id": state.sid(), "started_at": state.started_at(), "messages": n, "screen": saved.screen, "rebuilt": rebuilt })
 }
 
 /// Make this the lesson the tutor holds. What instruments showed belonged to
@@ -134,15 +135,18 @@ fn save_lesson(state: State<AppState>, id: String, title: String, screen: JsonVa
     if id != state.sid() {
         return Ok(());
     }
-    let mut l = storage::lessons().load(&id).unwrap_or_else(|| storage::lessons::SavedLesson {
-        session_id: id.clone(),
+    let new = storage::lessons::SavedLesson {
+        session_id: id,
         started_at: state.started_at(),
         conversation: state.conversation.lock().map(|c| c.clone()).unwrap_or_default(),
         ..Default::default()
-    });
-    l.title = title;
-    l.screen = screen;
-    storage::lessons().save(&l).map_err(|e| e.to_string())
+    };
+    storage::lessons()
+        .update(new, |l| {
+            l.title = title;
+            l.screen = screen;
+        })
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -303,13 +307,12 @@ async fn send_tutor_message(
 
     match updated {
         Ok(new_history) => {
-            let mut l = storage::lessons().load(&asked_in).unwrap_or_else(|| storage::lessons::SavedLesson {
+            let new = storage::lessons::SavedLesson {
                 session_id: asked_in.clone(),
                 started_at: asked_at,
                 ..Default::default()
-            });
-            l.conversation = new_history.clone();
-            let _ = storage::lessons().save(&l);
+            };
+            let _ = storage::lessons().update(new, |l| l.conversation = new_history.clone());
             if state.sid() == asked_in {
                 if let Ok(mut conv) = state.conversation.lock() {
                     *conv = new_history;

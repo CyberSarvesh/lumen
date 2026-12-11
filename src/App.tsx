@@ -352,7 +352,7 @@ export const App: React.FC = () => {
         const kept = readSavedLesson();
         // A copy kept by the screen alone, from before lessons were saved to disk.
         const old = kept && kept.sessionId === lesson.session_id && lesson.messages > 0 ? kept : null;
-        const saved = (lesson.screen ?? old) as ReturnType<typeof readSavedLesson>;
+        const saved = (lesson.screen ?? old ?? lesson.rebuilt) as ReturnType<typeof readSavedLesson>;
         if (saved?.turns) showLesson(saved);
         setLessonId(lesson.session_id);
         setLessons(await api.listLessons());
@@ -399,7 +399,7 @@ export const App: React.FC = () => {
       setView("lesson");
       if (streamingRef.current || id === lessonIdRef.current) return;
       const l = await api.openLesson(id);
-      const saved = l.screen as ReturnType<typeof readSavedLesson>;
+      const saved = (l.screen ?? l.rebuilt) as ReturnType<typeof readSavedLesson>;
       clearLesson();
       setFocusId(null);
       if (saved?.turns) showLesson(saved);
@@ -1003,6 +1003,7 @@ export const App: React.FC = () => {
               onClearPath={() => setMapPath(false)}
               onTeach={teach}
               onSend={(text: string) => send(text, { fresh: true })}
+              busy={isStreaming}
               flashId={flashId}
               theme={theme}
               canTeach={canTeach}

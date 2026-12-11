@@ -36,6 +36,8 @@ interface MapViewProps {
   onClearPath: () => void;
   onTeach: (conceptId: string, name: string) => void;
   onSend: (text: string) => void;
+  /** A reply is being written; the box keeps what you type until it's done. */
+  busy?: boolean;
   flashId: string | null;
   theme: string;
   canTeach: boolean;
@@ -75,6 +77,7 @@ export const MapView: React.FC<MapViewProps> = ({
   onClearPath,
   onTeach,
   onSend,
+  busy,
   flashId,
   theme,
   canTeach,
@@ -695,6 +698,7 @@ export const MapView: React.FC<MapViewProps> = ({
         <Composer
           placeholder="What do you want to understand?"
           onSend={onSend}
+          busy={busy}
           disabled={!canTeach}
           disabledHint="The tutor runs in the desktop app. Start it with npm run tauri:dev."
           large
