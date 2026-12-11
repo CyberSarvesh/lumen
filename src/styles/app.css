@@ -4838,29 +4838,6 @@ input[type="range"]:disabled {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 60px -14px var(--accent-glow);
 }
 
-.instrument-driven {
-  position: absolute;
-  top: -13px;
-  right: 18px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 11px 4px 9px;
-  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
-  border-radius: var(--r-pill);
-  background: var(--glass-strong);
-  backdrop-filter: blur(14px);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 560;
-  animation: fade-up 240ms var(--ease) both;
-}
-
-.instrument-driven .trace-dot {
-  animation: breathe 0.9s ease-in-out infinite;
-}
-
 /* ------------------------------------------------------------- review */
 
 .review {
@@ -7702,4 +7679,19 @@ mark.find {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
+}
+
+/* What the tutor just showed on an instrument, said above it. */
+.instrument-shown {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.instrument-shown strong {
+  color: var(--text);
+  font-weight: 560;
 }

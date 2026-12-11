@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { allManifests } from "@components/index";
+import { allManifests, componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import { api, isTauriRuntime, onTauriEvent } from "./lib/tauri";
 import type {
@@ -128,7 +128,10 @@ export const App: React.FC = () => {
   const [anchors, setAnchors] = useState<Record<string, string>>({});
   // The lesson's id on the desktop; the screen's copy of the lesson is kept under it.
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState<PendingComponentAction | null>(null);
+  // A queue: the tutor sends several actions in a row, sometimes before the
+  // instrument has loaded, and each one has to reach it.
+  const [actions, setActions] = useState<PendingComponentAction[]>([]);
+  const actionHandled = useCallback((id: string) => setActions((q) => q.filter((a) => a.id !== id)), []);
   const [turns, setTurns] = useState<TutorTurn[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [apiKeyStatus, setApiKeyStatus] = useState<ApiKeyStatus>({
@@ -288,7 +291,7 @@ export const App: React.FC = () => {
       setMapSelect(null);
       setTurns([]);
       setAnchors({});
-      setPendingAction(null);
+      setActions([]);
       setIsStreaming(false);
       setNotes([]);
       setVault([]);
@@ -364,7 +367,7 @@ export const App: React.FC = () => {
     }
     setTurns([]);
     setAnchors({});
-    setPendingAction(null);
+    setActions([]);
     setIsStreaming(false);
     setPath(null);
     setMapPath(false);
@@ -389,10 +392,18 @@ export const App: React.FC = () => {
     [newLesson, refreshGraph, refreshVault, refreshNotes, setView]
   );
 
-  /** Put an instrument into the lesson at the latest tutor turn (or a new block). */
-  const anchorInstrument = useCallback((componentId: string) => {
+  /**
+   * Put an instrument into the lesson at the latest tutor turn (or a new block).
+   * When the tutor is using it, it comes down to the reply being written; when
+   * the learner asks for it, the page goes to wherever it already is.
+   */
+  const anchorInstrument = useCallback((componentId: string, byTutor = false) => {
     setAnchors((prev) => {
+      const latest = [...turnsRef.current].reverse().find((t) => t.role === "assistant");
       if (prev[componentId]) {
+        if (byTutor && latest) {
+          return prev[componentId] === latest.id ? prev : { ...prev, [componentId]: latest.id };
+        }
         requestAnimationFrame(() =>
           document
             .getElementById(`instrument-${componentId}`)
@@ -400,8 +411,7 @@ export const App: React.FC = () => {
         );
         return prev;
       }
-      const last = [...turnsRef.current].reverse().find((t) => t.role === "assistant");
-      if (last) return { ...prev, [componentId]: last.id };
+      if (latest) return { ...prev, [componentId]: latest.id };
       const id = `bench-${componentId}-${Date.now()}`;
       setTurns((ts) => [
         ...ts,
@@ -439,23 +449,26 @@ export const App: React.FC = () => {
     );
     subs.push(
       onTauriEvent<{ component_id: string; action: string; args: Record<string, unknown> }>("agent:component_action", (ev) => {
-        anchorInstrument(ev.component_id);
+        if (!componentById[ev.component_id]) return;
+        anchorInstrument(ev.component_id, true);
         setView("lesson");
-        setPendingAction({
+        const next = {
           id: `${Date.now()}-${Math.random()}`,
           componentId: ev.component_id,
           action: ev.action,
           args: ev.args,
           timestamp: Date.now(),
-        });
+        };
+        setActions((q) => [...q, next]);
       })
     );
     subs.push(
       onTauriEvent<{ action: string; component_id?: string; layout?: string }>("agent:workspace_action", (ev) => {
         if (ev.action === "open" && ev.component_id) {
-          anchorInstrument(ev.component_id);
+          anchorInstrument(ev.component_id, true);
           setView("lesson");
         } else if (ev.action === "close" && ev.component_id) {
+          setActions((q) => q.filter((a) => a.componentId !== ev.component_id));
           setAnchors((prev) => {
             const { [ev.component_id!]: _, ...rest } = prev;
             return rest;
@@ -967,11 +980,11 @@ export const App: React.FC = () => {
             graph={graph}
             onOpenConcept={openOnMap}
             instrumentAnchors={anchors}
-            pendingAction={pendingAction}
-            onActionHandled={() => setPendingAction(null)}
+            pendingAction={actions[0] ?? null}
+            onActionHandled={actionHandled}
             onStateChange={(id, s) => desktop && api.reportComponentState(id, s).catch(() => {})}
             onEmitEvent={(id, ev, payload) => desktop && api.reportInteractionEvent(id, ev, payload).catch(() => {})}
-            onOpenInstrument={anchorInstrument}
+            onOpenInstrument={(id) => anchorInstrument(id)}
             onSend={send}
             onSubmitCheck={submitCheck}
             vault={vault}

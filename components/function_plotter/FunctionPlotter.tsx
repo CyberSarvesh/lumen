@@ -105,6 +105,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
   useEffect(() => {
     slopeTraceRef.current.clear();
     trailRef.current = [];
+    setAnnotation(null);
   }, [expr]);
 
   // Report live state back to harness
@@ -168,6 +169,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
         showCursor(`Tutor plotted f(x) = ${args.expr}`);
       }
     } else if (action === "set_point" && typeof args.x0 === "number") {
+      setAnnotation(null); // it described where the point was
       animateX0To(args.x0);
       showCursor(`Tutor moved x₀ → ${args.x0.toFixed(2)}`);
     } else if (action === "show_tangent" && typeof args.visible === "boolean") {
@@ -418,6 +420,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
     const rect = canvas.getBoundingClientRect();
     const relX = (e.clientX - rect.left) / rect.width;
     const newX = Math.max(-3.8, Math.min(3.8, -4.2 + relX * 8.4));
+    setAnnotation(null);
     setX0(newX);
   };
 
@@ -511,6 +514,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
             style={rangeFill(x0, X_MIN, X_MAX)}
             onChange={(e) => {
               cancelAnimation();
+              setAnnotation(null);
               setX0(parseFloat(e.target.value));
             }}
             onMouseUp={() =>

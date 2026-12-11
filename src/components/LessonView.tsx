@@ -1,4 +1,6 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { describeAction } from "../lib/shown";
 import { componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import type {
@@ -26,9 +28,11 @@ import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
 
 interface Driven {
   id: string;
-  action: string;
   n: number;
 }
+
+/** What the tutor last showed on each instrument, and in which reply. */
+type Shown = Record<string, { turn: string; steps: string[] }>;
 
 const CHIPS = [
   { label: "Explain it differently", text: "Explain that another way, from a different angle." },
@@ -128,20 +132,46 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     };
   }, []);
 
-  // When the tutor drives an instrument, light it up for a moment and bring it into view.
+  // When the tutor drives an instrument, light it up for a moment, bring it into
+  // view and keep a line saying what was shown.
   const [driven, setDriven] = useState<Driven | null>(null);
+  const [shown, setShown] = useState<Shown>({});
   useEffect(() => {
     const a = props.pendingAction;
     if (!a) return;
-    setDriven({ id: a.componentId, action: a.action, n: a.timestamp });
-    const el = document.getElementById(`instrument-${a.componentId}`);
-    if (el) {
+    setDriven({ id: a.componentId, n: a.timestamp });
+    const turn = props.instrumentAnchors[a.componentId];
+    const step = describeAction(a.action, a.args);
+    setShown((all) => {
+      const was = all[a.componentId];
+      const steps = was?.turn === turn ? was.steps : [];
+      return { ...all, [a.componentId]: { turn, steps: steps.includes(step) ? steps : [...steps, step] } };
+    });
+    const frame = requestAnimationFrame(() => {
+      const el = document.getElementById(`instrument-${a.componentId}`);
+      if (!el) return;
       const r = el.getBoundingClientRect();
       if (r.top < 110 || r.top > window.innerHeight - 160) el.scrollIntoView({ block: "center", behavior: "smooth" });
-    }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [props.pendingAction]);
+  useEffect(() => {
+    if (!driven) return;
     const t = window.setTimeout(() => setDriven(null), 2600);
     return () => window.clearTimeout(t);
-  }, [props.pendingAction]);
+  }, [driven]);
+
+  // Each instrument is drawn once into a box of its own, and the box moves from
+  // reply to reply, so what is plotted in it survives the move.
+  const boxes = useRef(new Map<string, HTMLDivElement>());
+  const boxFor = (id: string) => {
+    let box = boxes.current.get(id);
+    if (!box) {
+      box = document.createElement("div");
+      boxes.current.set(id, box);
+    }
+    return box;
+  };
 
   // Only the newest check listens to the keyboard.
   const activeCheckTurn = useMemo(() => {
@@ -192,7 +222,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               activeCheck={turn.id === activeCheckTurn}
               analysis={analysis}
               matcher={matcher}
-              driven={driven}
+              boxFor={boxFor}
               {...props}
             />
           ))}
@@ -233,6 +263,36 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         canAsk={canTeach}
       />
 
+      {Object.keys(props.instrumentAnchors).map((id) => {
+        const entry = componentById[id];
+        if (!entry) return null;
+        const Comp = entry.Component;
+        const said = shown[id]?.turn === props.instrumentAnchors[id] ? shown[id] : null;
+        return createPortal(
+          <figure className={`instrument ${driven?.id === id ? "is-driven" : ""}`} id={`instrument-${id}`}>
+            {said && (
+              <figcaption className="instrument-shown" aria-live="polite">
+                <span className="trace-dot" aria-hidden="true" />
+                <span>
+                  <strong>Lumen is showing you:</strong> {said.steps.join(" · ")}
+                </span>
+              </figcaption>
+            )}
+            <Suspense fallback={<div className="instrument-loading">Opening the {entry.manifest.title}…</div>}>
+              <Comp
+                manifest={entry.manifest}
+                pendingAction={props.pendingAction}
+                onActionHandled={props.onActionHandled}
+                onStateChange={props.onStateChange}
+                onEmitEvent={props.onEmitEvent}
+              />
+            </Suspense>
+          </figure>,
+          boxFor(id),
+          id
+        );
+      })}
+
       <PathRail
         path={path}
         focusId={focus?.id ?? null}
@@ -246,13 +306,23 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   );
 };
 
-const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; driven: Driven | null }> = ({
+/** Where a turn holds an instrument's box. */
+const InstrumentSlot: React.FC<{ box: HTMLDivElement }> = ({ box }) => {
+  const hold = useCallback(
+    (slot: HTMLDivElement | null) => {
+      slot?.appendChild(box);
+    },
+    [box]
+  );
+  return <div ref={hold} />;
+};
+
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; boxFor: (id: string) => HTMLDivElement }> = ({
   turn,
   live,
   activeCheck,
   analysis,
   matcher,
-  driven,
   canTeach,
   concepts,
   ...p
@@ -299,33 +369,9 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
         )
       )}
 
-      {instruments.map((id) => {
-        const entry = componentById[id];
-        if (!entry) return null;
-        const Comp = entry.Component;
-        return (
-          <figure
-            key={id}
-            className={`instrument ${driven?.id === id ? "is-driven" : ""}`}
-            id={`instrument-${id}`}
-          >
-            {driven?.id === id && (
-              <figcaption key={driven.n} className="instrument-driven">
-                <span className="trace-dot" aria-hidden="true" /> Lumen is {driven.action.replace(/_/g, " ")}
-              </figcaption>
-            )}
-            <Suspense fallback={<div className="instrument-loading">Opening the {entry.manifest.title}…</div>}>
-              <Comp
-                manifest={entry.manifest}
-                pendingAction={p.pendingAction}
-                onActionHandled={p.onActionHandled}
-                onStateChange={p.onStateChange}
-                onEmitEvent={p.onEmitEvent}
-              />
-            </Suspense>
-          </figure>
-        );
-      })}
+      {instruments.map((id) => (
+        <InstrumentSlot key={id} box={p.boxFor(id)} />
+      ))}
 
       {turn.checkCard && (
         <CheckCard
