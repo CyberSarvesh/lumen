@@ -4,7 +4,7 @@
 //! nearest ideas by meaning one call away, and the graph says which of those
 //! the learner's map already links: the ones it does not are hidden bridges.
 
-use crate::graph::{val_bool, val_f64, val_str, GraphStore};
+use crate::graph::{val_f64, val_str, GraphStore};
 use anyhow::{anyhow, Result};
 use relate::Value;
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,8 @@ pub struct SimilarIdea {
     pub score: f64,
     /// Whether the map already ties the two ideas together directly.
     pub linked: bool,
+    /// Links between the two ideas on the map, or none if not joined within four.
+    pub hops: Option<i64>,
 }
 
 fn vec_value(v: &[f32]) -> Value {
@@ -97,8 +99,11 @@ impl GraphStore {
         Ok(set)
     }
 
-    /// The `k` ideas closest in meaning to `concept_id`, and whether each is already linked to it.
-    pub fn similar_ideas(&self, concept_id: &str, k: usize) -> Result<Vec<SimilarIdea>> {
+    /// The `k` ideas closest in meaning to `concept_id`. With `other_subjects_only`, ideas from the
+    /// same subject are left out, which is where the surprising connections are. Each hit says how
+    /// many links away it is on the map (`hops`, none if not joined within four), so ideas the map
+    /// does not already tie together stand out.
+    pub fn similar_ideas(&self, concept_id: &str, k: usize, other_subjects_only: bool) -> Result<Vec<SimilarIdea>> {
         let mut p = BTreeMap::new();
         p.insert("id".to_string(), Value::String(concept_id.into()));
         let me = self.query_params("MATCH (c:Concept {id: $id}) RETURN c.embedding", p.clone())?;
@@ -108,15 +113,19 @@ impl GraphStore {
         if !matches!(row[0], Value::List(_)) {
             return Err(anyhow!("Concept '{}' has no embedding yet", concept_id));
         }
-        p.insert("k".to_string(), Value::Int(k as i64 + 1));
+        // Ask the index for a wide pool, then filter: the pool is small and the search is exact.
+        p.insert("pool".to_string(), Value::Int(40));
         p.insert("q".to_string(), row[0].clone());
+        p.insert("same".to_string(), Value::Bool(!other_subjects_only));
+        p.insert("k".to_string(), Value::Int(k as i64));
         let res = self.query_params(
             &format!(
                 "MATCH (c:Concept {{id: $id}}) \
-                 CALL db.index.vector.queryNodes('{VECTOR_INDEX}', $k, $q) YIELD node, score \
-                 WHERE node.id <> $id \
-                 OPTIONAL MATCH (c)-[r]-(node) \
-                 RETURN node.id, node.name, node.subject, score, count(r) > 0 AS linked \
+                 CALL db.index.vector.queryNodes('{VECTOR_INDEX}', $pool, $q) YIELD node, score \
+                 WHERE node.id <> $id AND ($same OR node.subject <> c.subject) \
+                 WITH c, node, score ORDER BY score DESC LIMIT $k \
+                 OPTIONAL MATCH p = shortestPath((c)-[*..4]-(node)) \
+                 RETURN node.id, node.name, node.subject, score, length(p) AS hops \
                  ORDER BY score DESC"
             ),
             p,
@@ -124,13 +133,19 @@ impl GraphStore {
         Ok(res
             .rows
             .iter()
-            .take(k)
-            .map(|r| SimilarIdea {
-                id: val_str(&r[0]),
-                name: val_str(&r[1]),
-                subject: val_str(&r[2]),
-                score: val_f64(&r[3]),
-                linked: val_bool(&r[4]),
+            .map(|r| {
+                let hops = match &r[4] {
+                    Value::Int(n) => Some(*n),
+                    _ => None,
+                };
+                SimilarIdea {
+                    id: val_str(&r[0]),
+                    name: val_str(&r[1]),
+                    subject: val_str(&r[2]),
+                    score: val_f64(&r[3]),
+                    linked: hops == Some(1),
+                    hops,
+                }
             })
             .collect())
     }
@@ -164,7 +179,7 @@ mod tests {
         assert!(!s.set_embedding("no-such-idea", &[1.0, 0.0, 0.0]).unwrap());
         assert_eq!(s.embedded_count().unwrap(), 5);
 
-        let near = s.similar_ideas("derivative", 2).unwrap();
+        let near = s.similar_ideas("derivative", 2, false).unwrap();
         let ids: Vec<&str> = near.iter().map(|n| n.id.as_str()).collect();
         assert_eq!(ids, ["tangent-line", "velocity"], "{near:?}");
         assert!(near[0].score >= near[1].score && near[0].score > 0.99);
@@ -174,7 +189,12 @@ mod tests {
             .unwrap();
         assert_eq!(near[0].linked, crate::graph::val_i64(&linked_in_graph.rows[0][0]) > 0);
 
-        assert!(s.similar_ideas("derivative", 2).unwrap().iter().all(|n| n.id != "derivative"));
-        assert!(s.similar_ideas("limit", 2).is_err(), "no embedding yet is an error, not an empty answer");
+        assert!(s.similar_ideas("derivative", 2, false).unwrap().iter().all(|n| n.id != "derivative"));
+        // Other subjects only: Velocity (physics) stays, Tangent Line (maths) goes.
+        let other = s.similar_ideas("derivative", 5, true).unwrap();
+        assert!(other.iter().all(|n| n.subject != "maths"), "{other:?}");
+        assert_eq!(other[0].id, "velocity");
+        assert!(other[0].hops.is_some());
+        assert!(s.similar_ideas("limit", 2, false).is_err(), "no embedding yet is an error, not an empty answer");
     }
 }

@@ -85,12 +85,13 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
         }),
         json!({
             "name": "find_similar_ideas",
-            "description": "Vector search in Relate: the ideas closest in meaning to concept_id (cosine over stored embeddings, via a vector index), across all subjects. Each result says whether the learner's map already links it to concept_id; `linked: false` is a connection the map is missing and a good cross-subject bridge to explain.",
+            "description": "Vector search in Relate: the ideas closest in meaning to concept_id (cosine over stored embeddings, via a vector index), across all subjects. By default only ideas from OTHER subjects are returned. Each result has `hops`, the number of links between it and concept_id on the learner's map (null = not connected within 4): 1 means already linked; 2 or more, or null, is a connection the map does not yet make and a good bridge to explain. Scores sit in a narrow band, so judge by meaning and hops, not by small score differences.",
             "input_schema": {
                 "type": "object",
                 "properties": {
                     "concept_id": { "type": "string", "description": "e.g. 'derivative'" },
-                    "limit": { "type": "integer", "description": "How many to return (default 5, max 10)" }
+                    "limit": { "type": "integer", "description": "How many to return (default 5, max 10)" },
+                    "other_subjects_only": { "type": "boolean", "description": "Leave out ideas from the same subject (default true)" }
                 },
                 "required": ["concept_id"]
             }
@@ -408,7 +409,8 @@ pub fn execute_tool(
         "find_similar_ideas" => {
             let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
             let k = input.get("limit").and_then(|v| v.as_u64()).unwrap_or(5).clamp(1, 10) as usize;
-            off_map(store.similar_ideas(cid, k).map(|r| json!(r)))
+            let other = input.get("other_subjects_only").and_then(|v| v.as_bool()).unwrap_or(true);
+            off_map(store.similar_ideas(cid, k, other).map(|r| json!(r)))
         }
         "blocking_misconceptions" => {
             let tid = input.get("target_id").and_then(|v| v.as_str());
