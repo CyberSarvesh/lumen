@@ -649,7 +649,7 @@ pub async fn run_agent_turn(
 
 /// Convert internal `ChatMessage` history into Gemini `contents`.
 fn to_gemini_contents(messages: &[ChatMessage]) -> Vec<JsonValue> {
-    let mut contents = Vec::new();
+    let mut contents: Vec<JsonValue> = Vec::new();
     for m in messages {
         let role = if m.role == "assistant" { "model" } else { "user" };
         let mut parts = Vec::new();
@@ -705,11 +705,44 @@ fn to_gemini_contents(messages: &[ChatMessage]) -> Vec<JsonValue> {
             _ => {}
         }
 
-        if !parts.is_empty() {
-            contents.push(json!({ "role": role, "parts": parts }));
+        if parts.is_empty() {
+            continue;
         }
+        // A turn that ended quietly after a tool call leaves the history ending
+        // in a "user" message (the tool results), and the learner's next message
+        // is another. Fold them into one turn rather than sending two in a row.
+        if let Some(last) = contents.last_mut() {
+            if last["role"] == role {
+                if let Some(prev) = last["parts"].as_array_mut() {
+                    prev.extend(parts);
+                    continue;
+                }
+            }
+        }
+        contents.push(json!({ "role": role, "parts": parts }));
     }
     contents
+}
+
+/// What to do when a model finishes a round with no text and no tool call.
+#[derive(Debug, PartialEq)]
+enum EmptyReply {
+    /// Ask again once: it is usually a one-off.
+    Retry,
+    /// The lesson and any check card are already on screen, so end the turn quietly.
+    EndQuietly,
+    /// Nothing has been said yet: tell the learner.
+    Fail,
+}
+
+fn on_empty_reply(already_retried: bool, tools_ran_this_turn: bool) -> EmptyReply {
+    if !already_retried {
+        EmptyReply::Retry
+    } else if tools_ran_this_turn {
+        EmptyReply::EndQuietly
+    } else {
+        EmptyReply::Fail
+    }
 }
 
 /// Google AI Studio (Gemini API) streaming + function-calling loop.
@@ -777,6 +810,7 @@ async fn run_gemini_turn(
 
     const MAX_TOOL_ROUNDS: usize = 8;
     let mut round = 0;
+    let mut empty_retried = false;
     while round < MAX_TOOL_ROUNDS {
         round += 1;
         let url = url_for(&models[model_i]);
@@ -882,14 +916,30 @@ async fn run_gemini_turn(
         }
 
         if full_text.trim().is_empty() && tool_calls.is_empty() {
-            let why = match finish.as_str() {
-                "MAX_TOKENS" => "it ran out of room while thinking".to_string(),
-                "SAFETY" | "RECITATION" | "PROHIBITED_CONTENT" => format!("Google filtered it ({finish})"),
-                "" => "no reason given".to_string(),
-                f => f.to_lowercase(),
-            };
-            return Err(anyhow!("{} sent an empty reply ({}). Ask again, perhaps more simply.", models[model_i], why));
+            match on_empty_reply(empty_retried, round > 1) {
+                EmptyReply::Retry => {
+                    eprintln!("[lumen] {} sent an empty reply ({}); asking once more", models[model_i], finish);
+                    empty_retried = true;
+                    round -= 1;
+                    continue;
+                }
+                EmptyReply::EndQuietly => {
+                    eprintln!("[lumen] {} had nothing to add after its tools ({}); ending the turn", models[model_i], finish);
+                    let _ = app.emit("agent:done", json!({ "stop_reason": "end_turn", "provider": "gemini" }));
+                    break;
+                }
+                EmptyReply::Fail => {
+                    let why = match finish.as_str() {
+                        "MAX_TOKENS" => "it ran out of room while thinking".to_string(),
+                        "SAFETY" | "RECITATION" | "PROHIBITED_CONTENT" => format!("Google filtered it ({finish})"),
+                        "" => "no reason given".to_string(),
+                        f => f.to_lowercase(),
+                    };
+                    return Err(anyhow!("{} sent an empty reply ({}). Ask again, perhaps more simply.", models[model_i], why));
+                }
+            }
         }
+        empty_retried = false;
 
         let mut content_blocks = Vec::new();
         if !full_text.is_empty() {
@@ -1495,6 +1545,34 @@ mod tests {
         assert!(t.len() <= 17 && t.len() >= 13, "kept {}", t.len());
         assert!(is_learner_text(&t[0]));
         assert_eq!(t.last().unwrap().content, json!("last question"));
+    }
+
+    #[test]
+    fn an_empty_reply_is_retried_once_then_ends_quietly_after_tools() {
+        assert_eq!(on_empty_reply(false, true), EmptyReply::Retry);
+        assert_eq!(on_empty_reply(false, false), EmptyReply::Retry);
+        // The check card is already on screen: no error banner.
+        assert_eq!(on_empty_reply(true, true), EmptyReply::EndQuietly);
+        // Nothing said at all: the learner is told.
+        assert_eq!(on_empty_reply(true, false), EmptyReply::Fail);
+    }
+
+    #[test]
+    fn gemini_history_never_sends_two_turns_from_the_same_side_in_a_row() {
+        let msg = |role: &str, content: JsonValue| ChatMessage { role: role.into(), content };
+        let h = vec![
+            msg("user", json!("teach me derivatives")),
+            msg("assistant", json!([{ "type": "tool_use", "id": "c1", "name": "ask_check_question", "input": {} }])),
+            msg("user", json!([{ "type": "tool_result", "tool_use_id": "c1", "name": "ask_check_question", "content": "{\"ok\":true}" }])),
+            // the turn ended quietly here, then the learner spoke again
+            msg("user", json!("what next?")),
+        ];
+        let c = to_gemini_contents(&h);
+        let roles: Vec<&str> = c.iter().map(|x| x["role"].as_str().unwrap()).collect();
+        assert_eq!(roles, ["user", "model", "user"]);
+        let last = c[2]["parts"].as_array().unwrap();
+        assert!(last[0].get("functionResponse").is_some());
+        assert_eq!(last[1]["text"], "what next?");
     }
 
     #[test]

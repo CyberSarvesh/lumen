@@ -430,7 +430,7 @@ Add one in Settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>), or set the environment varia
 <summary><b>"… sent an empty reply" after a quiz card</b></summary>
 <br>
 
-A known issue seen with `gemini-3.5-flash`: the model sometimes ends its turn with nothing after it has already written its lesson and set the check. The lesson and card above the message still work, so answer the card and carry on.
+`gemini-3.5-flash` sometimes ends a turn with nothing after it has already written its lesson and set the check. Lumen now asks once more, and if the model still has nothing to add, it ends the turn quietly: the lesson and the card stay, and you answer the card as usual. The message appears only when the model said nothing at all, in which case ask again.
 
 </details>
 
