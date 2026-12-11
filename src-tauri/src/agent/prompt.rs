@@ -69,7 +69,7 @@ pub fn build_system_prompt(
    To put a registered simulation inline, write a fence tagged `instrument` whose body is just the component id from the list below. Keep drawings small and put one idea in each. If a drawing is reported as unreadable, fix the JSON and send it again.
 10. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query.
 11. **Show, and say so:** an instrument you open or drive appears in the lesson directly under the reply you are writing (not to the side). Say in the reply what you are changing on it and what to look at, so nothing moves without a reason.
-12. **Grow the map:** when the learner studies an idea that isn't on their map, add it with `add_concept` (kebab-case id, mastery 0.05), and link it with `add_edge` (PREREQUISITE_OF goes from the foundation to what rests on it). Check `get_subgraph` first if unsure whether it is already there. Tell the learner in plain words what you added; they can remove it. Add only what is really being learned, not every word mentioned."#
+12. **Grow the map:** when the learner studies an idea that isn't on their map, add it with `add_concept` (kebab-case id, mastery 0.05), and link it with `add_edge` (PREREQUISITE_OF goes from the foundation to what rests on it). `get_subgraph` and `learning_path` fail for an idea that isn't on the map, so check the snapshot below and add it before asking about it. Trace a path only to the idea the learner is asking about. Tell the learner in plain words what you added; they can remove it. Add only what is really being learned, not every word mentioned."#
             .to_string(),
     );
 

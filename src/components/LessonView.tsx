@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import type { LessonSummary } from "../lib/tauri";
 import { createPortal } from "react-dom";
 import { describeAction } from "../lib/shown";
 import { componentById } from "@components/index";
@@ -14,7 +15,7 @@ import type {
   VaultNote,
 } from "../types/lumen";
 import { keepOffer, keepRequest } from "../lib/keep";
-import { BookmarkPlus, Check as CheckIcon, FileText, RotateCcw } from "lucide-react";
+import { BookmarkPlus, Check as CheckIcon, FileText, Plus } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
 import { masteryColor, masteryWord } from "../lib/light";
@@ -73,6 +74,10 @@ interface LessonViewProps {
   onOpenNote: (path: string) => void;
   /** Start over with a fresh lesson (the tutor forgets this conversation). */
   onNewLesson: () => void;
+  lessons?: LessonSummary[];
+  lessonId?: string | null;
+  onOpenLesson?: (id: string) => void;
+  onDeleteLesson?: (id: string) => void;
 }
 
 export const LessonView: React.FC<LessonViewProps> = (props) => {
@@ -136,9 +141,10 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   // view and keep a line saying what was shown.
   const [driven, setDriven] = useState<Driven | null>(null);
   const [shown, setShown] = useState<Shown>({});
+  useEffect(() => setShown({}), [props.lessonId]);
   useEffect(() => {
     const a = props.pendingAction;
-    if (!a) return;
+    if (!a || a.replay) return;
     setDriven({ id: a.componentId, n: a.timestamp });
     const turn = props.instrumentAnchors[a.componentId];
     const step = describeAction(a.action, a.args);
@@ -289,7 +295,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
             </Suspense>
           </figure>,
           boxFor(id),
-          id
+          `${props.lessonId}-${id}`
         );
       })}
 
@@ -301,6 +307,12 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         onTeach={(name) => onSend(`Teach me ${name}.`)}
         canTeach={canTeach}
         liveMastery={(id) => analysis.byId.get(id)?.mastery}
+        lessons={props.lessons}
+        lessonId={props.lessonId}
+        busy={isStreaming}
+        onOpenLesson={props.onOpenLesson}
+        onDeleteLesson={props.onDeleteLesson}
+        onNewLesson={props.onNewLesson}
       />
     </div>
   );
@@ -618,30 +630,14 @@ const KeepCard: React.FC<{
 };
 
 /** Start over, asked once in place: the conversation is forgotten, the map and notes stay. */
-const NewLessonButton: React.FC<{ busy: boolean; count: number; onNew: () => void }> = ({ busy, count, onNew }) => {
-  const [asking, setAsking] = useState(false);
-  if (!asking)
-    return (
-      <button
-        type="button"
-        className="btn btn-sm lesson-new"
-        disabled={busy}
-        onClick={() => setAsking(true)}
-        title={`${count} messages so far. Each reply re-reads all of them, so a long lesson gets slower; a new one starts clean. Your map and notes stay.`}
-      >
-        <RotateCcw size={13} /> New lesson
-        <span className="lesson-new-n">{count}</span>
-      </button>
-    );
-  return (
-    <span className="lesson-new lesson-new-ask" role="alertdialog" aria-label="Start a new lesson?">
-      Clear this lesson?
-      <button type="button" className="btn btn-sm btn-primary" autoFocus onClick={() => (setAsking(false), onNew())}>
-        New lesson
-      </button>
-      <button type="button" className="btn btn-sm" onClick={() => setAsking(false)}>
-        Keep going
-      </button>
-    </span>
-  );
-};
+const NewLessonButton: React.FC<{ busy: boolean; count: number; onNew: () => void }> = ({ busy, count, onNew }) => (
+  <button
+    type="button"
+    className="btn btn-sm lesson-new"
+    disabled={busy}
+    onClick={onNew}
+    title={`${count} messages so far. Each reply re-reads all of them, so a long lesson gets slower; a new one starts clean. This one is kept in the list.`}
+  >
+    <Plus size={13} /> New lesson
+  </button>
+);

@@ -46,6 +46,9 @@ const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ def
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
+import { lessonTitle } from "./lib/lessonTitle";
+import { replayActions } from "./lib/replay";
+import type { LessonSummary } from "./lib/tauri";
 
 type Theme = "night" | "day";
 const THEME_KEY = "lumen.theme";
@@ -128,6 +131,7 @@ export const App: React.FC = () => {
   const [anchors, setAnchors] = useState<Record<string, string>>({});
   // The lesson's id on the desktop; the screen's copy of the lesson is kept under it.
   const [lessonId, setLessonId] = useState<string | null>(null);
+  const [lessons, setLessons] = useState<LessonSummary[]>([]);
   // A queue: the tutor sends several actions in a row, sometimes before the
   // instrument has loaded, and each one has to reach it.
   const [actions, setActions] = useState<PendingComponentAction[]>([]);
@@ -207,6 +211,19 @@ export const App: React.FC = () => {
   }, [setView]);
   const turnsRef = useRef<TutorTurn[]>([]);
   turnsRef.current = turns;
+  const streamingRef = useRef(false);
+  streamingRef.current = isStreaming;
+  const lessonIdRef = useRef<string | null>(null);
+  lessonIdRef.current = lessonId;
+
+  /** Put a saved lesson page back on screen. */
+  const showLesson = useCallback((saved: NonNullable<ReturnType<typeof readSavedLesson>>) => {
+    setTurns(saved.turns.map((t) => ({ ...t, streaming: false } as TutorTurn)));
+    setAnchors(saved.anchors ?? {});
+    if (saved.focusId) setFocusId(saved.focusId);
+    if (saved.path) setPath(saved.path);
+    setActions(replayActions(saved.turns, saved.anchors ?? {}));
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -330,41 +347,33 @@ export const App: React.FC = () => {
         setNotes(pages);
         setApiKeyStatus(keyStat);
         if (!keyStat.configured) setShowSettings(true);
-        // Pick the lesson up where it was left, if the tutor still holds it.
+        // Pick the lesson up where it was left.
         const lesson = await api.getLesson();
-        const saved = readSavedLesson();
-        if (saved && saved.sessionId === lesson.session_id && lesson.messages > 0) {
-          setTurns(saved.turns.map((t) => ({ ...t, streaming: false } as TutorTurn)));
-          setAnchors(saved.anchors);
-          if (saved.focusId) setFocusId(saved.focusId);
-          if (saved.path) setPath(saved.path);
-        }
+        const kept = readSavedLesson();
+        // A copy kept by the screen alone, from before lessons were saved to disk.
+        const old = kept && kept.sessionId === lesson.session_id && lesson.messages > 0 ? kept : null;
+        const saved = (lesson.screen ?? old) as ReturnType<typeof readSavedLesson>;
+        if (saved?.turns) showLesson(saved);
         setLessonId(lesson.session_id);
+        setLessons(await api.listLessons());
       } catch (err) {
         console.error("Startup failed:", err);
       }
     })();
   }, [desktop, refreshGraph, refreshNotes, refreshVault, startPreview]);
 
-  // Keep the screen's copy of the lesson beside the tutor's (desktop only).
+  // Save the lesson on screen beside the tutor's conversation (desktop only).
   useEffect(() => {
-    if (!desktop || !lessonId || isStreaming) return;
-    if (turns.length === 0) localStorage.removeItem(LESSON_KEY);
-    else
-      try {
-        localStorage.setItem(LESSON_KEY, JSON.stringify({ sessionId: lessonId, turns, anchors, focusId, path }));
-      } catch {
-        // Full storage: the lesson still lives on in the tutor; only the screen copy is lost.
-      }
+    if (!desktop || !lessonId || isStreaming || turns.length === 0) return;
+    api
+      .saveLesson(lessonId, lessonTitle(turns), { sessionId: lessonId, turns, anchors, focusId, path })
+      .then(() => api.listLessons())
+      .then(setLessons)
+      .catch((err) => console.error("Could not save the lesson:", err));
   }, [desktop, lessonId, turns, anchors, focusId, path, isStreaming]);
 
-  /** Start over: a fresh lesson, a tutor that forgets the old conversation. */
-  const newLesson = useCallback(async () => {
-    stopDemo.current?.();
-    if (desktop) {
-      const l = await api.newLesson();
-      setLessonId(l.session_id);
-    }
+  /** An empty lesson page. */
+  const clearLesson = useCallback(() => {
     setTurns([]);
     setAnchors({});
     setActions([]);
@@ -372,7 +381,42 @@ export const App: React.FC = () => {
     setPath(null);
     setMapPath(false);
     localStorage.removeItem(LESSON_KEY);
-  }, [desktop]);
+  }, []);
+
+  /** A fresh lesson, with a tutor that starts clean. The old one stays in the list. */
+  const newLesson = useCallback(async () => {
+    stopDemo.current?.();
+    if (desktop) {
+      const l = await api.newLesson();
+      setLessonId(l.session_id);
+    }
+    clearLesson();
+    setFocusId(null);
+  }, [desktop, clearLesson]);
+
+  const openLesson = useCallback(
+    async (id: string) => {
+      setView("lesson");
+      if (streamingRef.current || id === lessonIdRef.current) return;
+      const l = await api.openLesson(id);
+      const saved = l.screen as ReturnType<typeof readSavedLesson>;
+      clearLesson();
+      setFocusId(null);
+      if (saved?.turns) showLesson(saved);
+      setLessonId(l.session_id);
+    },
+    [setView, clearLesson, showLesson]
+  );
+
+  const deleteLesson = useCallback(
+    async (id: string) => {
+      if (streamingRef.current) return;
+      await api.deleteLesson(id);
+      if (id === lessonIdRef.current) await newLesson();
+      setLessons(await api.listLessons());
+    },
+    [newLesson]
+  );
 
   /** Begin (or begin again) as a blank or sample learner: nothing of the old map lingers. */
   const begin = useCallback(
@@ -538,9 +582,10 @@ export const App: React.FC = () => {
   }, []);
 
   const send = useCallback(
-    /** `stay`: keep the current room (e.g. asking about a vault note from the vault).
+    /** `fresh`: asked from outside the lesson (the map, a review), so it gets a lesson of its own.
+     *  `stay`: keep the current room (e.g. asking about a vault note from the vault).
      *  `shown`: what your bubble says, when the tutor needs more than you typed. */
-    async (text: string, opts?: { stay?: boolean; shown?: string }) => {
+    async (text: string, opts?: { stay?: boolean; shown?: string; fresh?: boolean }) => {
       const said = opts?.shown ?? text;
       if (!desktop) {
         if (!demoTutor) return;
@@ -552,6 +597,10 @@ export const App: React.FC = () => {
       if (!apiKeyStatus.configured) {
         setShowSettings(true);
         return;
+      }
+      if (opts?.fresh && turnsRef.current.length > 0) {
+        if (streamingRef.current) return setView("lesson");
+        await newLesson();
       }
       const now = new Date().toISOString();
       if (!opts?.stay) setView("lesson");
@@ -568,16 +617,24 @@ export const App: React.FC = () => {
         console.error(err);
       }
     },
-    [desktop, apiKeyStatus.configured, demoTutor, playDemo]
+    [desktop, apiKeyStatus.configured, demoTutor, playDemo, newLesson]
   );
 
+  /** Teach an idea picked off the map: back to its lesson if it has one, else a new one. */
   const teach = useCallback(
-    (conceptId: string, name: string) => {
+    async (conceptId: string, name: string) => {
+      const asked = `Teach me ${name} (\`${conceptId}\`).`;
+      const had = lessons.find((l) => l.title === lessonTitle([{ id: "", role: "user", text: asked, tools: [], timestamp: "" }]));
+      if (had) return openLesson(had.session_id);
+      if (turnsRef.current.length > 0) {
+        if (streamingRef.current) return setView("lesson");
+        await newLesson();
+      }
       setFocusId(conceptId);
       api.getLearningPath(conceptId).then(setPath).catch(() => {});
-      send(`Teach me ${name} (\`${conceptId}\`).`);
+      send(asked);
     },
-    [send]
+    [send, lessons, openLesson, newLesson, setView]
   );
 
   const gradeCheck = useCallback(
@@ -873,6 +930,7 @@ export const App: React.FC = () => {
         label: theme === "night" ? "Switch to daylight" : "Switch to night",
         run: () => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 3 }),
       },
+      ...lessons.map((l) => ({ id: `lesson-${l.session_id}`, label: `Lesson: ${l.title}`, run: () => void openLesson(l.session_id) })),
       { id: "review", label: "Review what's fading", run: () => setShowReview(true) },
       {
         id: "tour",
@@ -884,7 +942,7 @@ export const App: React.FC = () => {
       },
       { id: "settings", label: desktop ? "Settings: model, API key, data" : "Settings", run: () => setShowSettings(true) },
     ],
-    [theme, desktop, setView, toggleTheme]
+    [theme, desktop, setView, toggleTheme, lessons, openLesson]
   );
 
   const windowTitle =
@@ -944,7 +1002,7 @@ export const App: React.FC = () => {
               }
               onClearPath={() => setMapPath(false)}
               onTeach={teach}
-              onSend={send}
+              onSend={(text: string) => send(text, { fresh: true })}
               flashId={flashId}
               theme={theme}
               canTeach={canTeach}
@@ -991,6 +1049,10 @@ export const App: React.FC = () => {
             canKeep={desktop && canTeach}
             onOpenNote={openNote}
             onNewLesson={newLesson}
+            lessons={desktop ? lessons : undefined}
+            lessonId={lessonId}
+            onOpenLesson={openLesson}
+            onDeleteLesson={deleteLesson}
           />
         )}
 
@@ -1074,7 +1136,7 @@ export const App: React.FC = () => {
           onQuiz={(names) => {
             setShowReview(false);
             setView("lesson");
-            send(`Quiz me on what felt shaky in my review: ${names.join(", ")}.`);
+            send(`Quiz me on what felt shaky in my review: ${names.join(", ")}.`, { fresh: true });
           }}
           canAsk={canTeach}
           cues={reviewCues}

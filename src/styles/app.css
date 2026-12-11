@@ -7695,3 +7695,72 @@ mark.find {
   color: var(--text);
   font-weight: 560;
 }
+
+/* Saved lessons, at the head of the lesson's side rail. */
+.lessons-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lesson-list {
+  max-height: 240px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.lesson-list li {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+}
+.lesson-list li:hover,
+.lesson-list li.is-open {
+  background: var(--surface-raised);
+}
+.lesson-item {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  text-align: left;
+}
+.lesson-list li.is-open .lesson-item {
+  color: var(--text);
+  font-weight: 560;
+}
+.lesson-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lesson-item time {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.lesson-bin {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font-size: 12px;
+  opacity: 0;
+}
+.lesson-list li:hover .lesson-bin,
+.lesson-bin:focus-visible,
+.lesson-bin.is-asking {
+  opacity: 1;
+}
+.lesson-bin.is-asking {
+  color: var(--accent-danger);
+}

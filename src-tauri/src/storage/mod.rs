@@ -1,3 +1,5 @@
+pub mod lessons;
+
 pub mod vault;
 
 use anyhow::Result;
@@ -30,36 +32,8 @@ pub fn sessions_dir() -> PathBuf {
     crate::paths::data_root().join("sessions")
 }
 
-/// The lesson in progress, so closing Lumen doesn't lose it: its session id,
-/// when it started, and the tutor's conversation so far.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct CurrentLesson {
-    pub session_id: String,
-    pub started_at: String,
-    #[serde(default)]
-    pub conversation: Vec<crate::agent::ChatMessage>,
-}
-
-fn current_lesson_path() -> PathBuf {
-    sessions_dir().join("current-lesson.json")
-}
-
-pub fn load_current_lesson() -> Option<CurrentLesson> {
-    let raw = std::fs::read_to_string(current_lesson_path()).ok()?;
-    serde_json::from_str(&raw).ok()
-}
-
-pub fn save_current_lesson(lesson: &CurrentLesson) -> Result<()> {
-    let dir = sessions_dir();
-    std::fs::create_dir_all(&dir)?;
-    let tmp = dir.join("current-lesson.json.tmp");
-    std::fs::write(&tmp, serde_json::to_string(lesson)?)?;
-    std::fs::rename(&tmp, current_lesson_path())?;
-    Ok(())
-}
-
-pub fn clear_current_lesson() {
-    let _ = std::fs::remove_file(current_lesson_path());
+pub fn lessons() -> lessons::Lessons {
+    lessons::Lessons::at(sessions_dir())
 }
 
 /// Append an agent action log entry to `sessions/<session_id>.json`.

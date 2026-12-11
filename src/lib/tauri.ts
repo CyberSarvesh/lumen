@@ -26,6 +26,14 @@ export interface LessonInfo {
   session_id: string;
   started_at: string;
   messages: number;
+  /** The lesson page as it was saved, if it was. */
+  screen?: unknown;
+}
+
+export interface LessonSummary {
+  session_id: string;
+  title: string;
+  started_at: string;
 }
 
 export function isTauriRuntime(): boolean {
@@ -156,6 +164,10 @@ export const api = {
   getLesson: () => invoke<LessonInfo>("get_lesson"),
   /** Desktop: forget the conversation and start a new lesson. */
   newLesson: () => invoke<LessonInfo>("new_lesson"),
+  listLessons: () => invoke<LessonSummary[]>("list_lessons"),
+  openLesson: (id: string) => invoke<LessonInfo>("open_lesson", { id }),
+  deleteLesson: (id: string) => invoke<void>("delete_lesson", { id }),
+  saveLesson: (id: string, title: string, screen: unknown) => invoke<void>("save_lesson", { id, title, screen }),
 
   listNotes: () => (isTauriRuntime() ? invoke<NotebookPage[]>("list_notes") : demo.notes()),
 

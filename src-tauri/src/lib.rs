@@ -72,28 +72,77 @@ fn new_session_ids() -> (String, String) {
     (format!("sess-{}", &Uuid::new_v4().to_string()[..8]), Utc::now().to_rfc3339())
 }
 
-/// The lesson in progress: its id (the screen keeps its own copy of the
-/// lesson under it) and how many messages the tutor holds.
+/// What the frontend needs to show the open lesson.
+fn lesson_info(state: &AppState) -> JsonValue {
+    let n = state.conversation.lock().map(|c| c.len()).unwrap_or(0);
+    let screen = storage::lessons().load(&state.sid()).map(|l| l.screen).unwrap_or_default();
+    json!({ "session_id": state.sid(), "started_at": state.started_at(), "messages": n, "screen": screen })
+}
+
+/// Make this the lesson the tutor holds. What instruments showed belonged to
+/// the lesson being left.
+fn switch_lesson(state: &AppState, session: (String, String), conversation: Vec<ChatMessage>) {
+    storage::lessons().set_open(&session.0);
+    if let Ok(mut c) = state.conversation.lock() {
+        *c = conversation;
+    }
+    if let Ok(mut s) = state.session.lock() {
+        *s = session;
+    }
+    if let Ok(mut c) = state.active_components.lock() {
+        c.clear();
+    }
+    if let Ok(mut e) = state.recent_events.lock() {
+        e.clear();
+    }
+}
+
 #[tauri::command]
 fn get_lesson(state: State<AppState>) -> JsonValue {
-    let n = state.conversation.lock().map(|c| c.len()).unwrap_or(0);
-    json!({ "session_id": state.sid(), "started_at": state.started_at(), "messages": n })
+    lesson_info(&state)
 }
 
 /// Start a fresh lesson: the tutor forgets the conversation (each reply sends
-/// the whole of it, so a long lesson grows slower and dearer), and a new
-/// session id begins. Saved session notes and the map are untouched.
+/// the whole of it, so a long lesson grows slower and dearer). The lesson left
+/// behind stays in the list.
 #[tauri::command]
-fn new_lesson(state: State<AppState>) -> Result<JsonValue, String> {
-    if let Ok(mut c) = state.conversation.lock() {
-        c.clear();
+fn new_lesson(state: State<AppState>) -> JsonValue {
+    switch_lesson(&state, new_session_ids(), Vec::new());
+    lesson_info(&state)
+}
+
+#[tauri::command]
+fn list_lessons() -> Vec<storage::lessons::LessonSummary> {
+    storage::lessons().list()
+}
+
+#[tauri::command]
+fn open_lesson(state: State<AppState>, id: String) -> Result<JsonValue, String> {
+    let l = storage::lessons().load(&id).ok_or("That lesson is no longer there.")?;
+    switch_lesson(&state, (l.session_id, l.started_at), l.conversation);
+    Ok(lesson_info(&state))
+}
+
+#[tauri::command]
+fn delete_lesson(id: String) -> Result<(), String> {
+    storage::lessons().delete(&id).map_err(|e| e.to_string())
+}
+
+/// Keep the screen's copy of the open lesson.
+#[tauri::command]
+fn save_lesson(state: State<AppState>, id: String, title: String, screen: JsonValue) -> Result<(), String> {
+    if id != state.sid() {
+        return Ok(());
     }
-    let ids = new_session_ids();
-    if let Ok(mut s) = state.session.lock() {
-        *s = ids.clone();
-    }
-    storage::clear_current_lesson();
-    Ok(json!({ "session_id": ids.0, "started_at": ids.1, "messages": 0 }))
+    let mut l = storage::lessons().load(&id).unwrap_or_else(|| storage::lessons::SavedLesson {
+        session_id: id.clone(),
+        started_at: state.started_at(),
+        conversation: state.conversation.lock().map(|c| c.clone()).unwrap_or_default(),
+        ..Default::default()
+    });
+    l.title = title;
+    l.screen = screen;
+    storage::lessons().save(&l).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -225,6 +274,8 @@ async fn send_tutor_message(
         conv.clone()
     };
 
+    let (asked_in, asked_at) = (state.sid(), state.started_at());
+
     let manifests = state.manifests.lock().map(|g| g.clone()).unwrap_or_default();
     let active_components = state
         .active_components
@@ -252,13 +303,17 @@ async fn send_tutor_message(
 
     match updated {
         Ok(new_history) => {
-            let _ = storage::save_current_lesson(&storage::CurrentLesson {
-                session_id: state.sid(),
-                started_at: state.started_at(),
-                conversation: new_history.clone(),
+            let mut l = storage::lessons().load(&asked_in).unwrap_or_else(|| storage::lessons::SavedLesson {
+                session_id: asked_in.clone(),
+                started_at: asked_at,
+                ..Default::default()
             });
-            if let Ok(mut conv) = state.conversation.lock() {
-                *conv = new_history;
+            l.conversation = new_history.clone();
+            let _ = storage::lessons().save(&l);
+            if state.sid() == asked_in {
+                if let Ok(mut conv) = state.conversation.lock() {
+                    *conv = new_history;
+                }
             }
             Ok(())
         }
@@ -499,9 +554,12 @@ pub fn run() {
         .expect("Failed to open the Relate knowledge graph store");
 
     // Carry on the lesson that was open when Lumen last closed, if any.
-    let (session, conversation) = match storage::load_current_lesson() {
-        Some(l) if !l.session_id.is_empty() => ((l.session_id, l.started_at), l.conversation),
-        _ => (new_session_ids(), Vec::new()),
+    let (session, conversation) = match storage::lessons().open_id() {
+        Some(id) => match storage::lessons().load(&id) {
+            Some(l) => ((l.session_id, l.started_at), l.conversation),
+            None => ((id, Utc::now().to_rfc3339()), Vec::new()),
+        },
+        None => (new_session_ids(), Vec::new()),
     };
 
     let app_state = AppState {
@@ -522,6 +580,10 @@ pub fn run() {
             rename_vault_note,
             get_lesson,
             new_lesson,
+            list_lessons,
+            open_lesson,
+            delete_lesson,
+            save_lesson,
             get_full_graph,
             get_concept_detail,
             get_mastery_history,

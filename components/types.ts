@@ -22,6 +22,8 @@ export interface PendingComponentAction {
   action: string;
   args: Record<string, unknown>;
   timestamp: number;
+  /** Putting a reopened lesson back as it was, not showing something new. */
+  replay?: boolean;
 }
 
 export interface ComponentProps {

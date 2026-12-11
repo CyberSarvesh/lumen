@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import type { LessonSummary } from "../lib/tauri";
 import { registeredComponents } from "@components/index";
 import type { LearningPathResponse } from "../types/lumen";
 import { masteryColor } from "../lib/light";
@@ -12,6 +14,13 @@ interface PathRailProps {
   canTeach: boolean;
   /** Live mastery from the map; the path itself is a snapshot from when it was fetched. */
   liveMastery?: (id: string) => number | undefined;
+  /** Saved lessons, newest first (desktop only). */
+  lessons?: LessonSummary[];
+  lessonId?: string | null;
+  busy?: boolean;
+  onOpenLesson?: (id: string) => void;
+  onDeleteLesson?: (id: string) => void;
+  onNewLesson?: () => void;
 }
 
 const READY = 0.6; // the same threshold the graph uses for "unmastered"
@@ -28,7 +37,15 @@ export const PathRail: React.FC<PathRailProps> = ({
   onTeach,
   canTeach,
   liveMastery,
+  lessons,
+  lessonId,
+  busy,
+  onOpenLesson,
+  onDeleteLesson,
+  onNewLesson,
 }) => {
+  // Deleting takes a second press on the same lesson.
+  const [doomed, setDoomed] = useState<string | null>(null);
   const steps = path
     ? [...path.steps]
         .map((s) => ({ ...s, mastery: liveMastery?.(s.id) ?? s.mastery }))
@@ -38,7 +55,50 @@ export const PathRail: React.FC<PathRailProps> = ({
   const next = steps.find((s) => s.mastery < READY);
 
   return (
-    <aside className="rail-right" aria-label="Path and instruments">
+    <aside className="rail-right" aria-label="Lessons, path and instruments">
+      {lessons && (
+        <section>
+          <div className="lessons-head">
+            <h2 className="rail-title">Lessons</h2>
+            <button type="button" className="btn btn-sm" onClick={onNewLesson} disabled={busy}>
+              <Plus size={13} /> New
+            </button>
+          </div>
+          {lessons.length === 0 && <p className="rail-note">Each topic you ask about gets its own lesson, kept here.</p>}
+          <ul className="lesson-list">
+            {lessons.map((l) => (
+              <li key={l.session_id} className={l.session_id === lessonId ? "is-open" : ""}>
+                <button
+                  type="button"
+                  className="lesson-item"
+                  aria-current={l.session_id === lessonId}
+                  disabled={busy && l.session_id !== lessonId}
+                  onClick={() => onOpenLesson?.(l.session_id)}
+                >
+                  <span>{l.title}</span>
+                  <time dateTime={l.started_at}>
+                    {new Date(l.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                  </time>
+                </button>
+                <button
+                  type="button"
+                  className={`lesson-bin ${doomed === l.session_id ? "is-asking" : ""}`}
+                  disabled={busy}
+                  onClick={() => {
+                    if (doomed !== l.session_id) return setDoomed(l.session_id);
+                    setDoomed(null);
+                    onDeleteLesson?.(l.session_id);
+                  }}
+                  onBlur={() => setDoomed(null)}
+                  aria-label={doomed === l.session_id ? `Confirm deleting ${l.title}` : `Delete ${l.title}`}
+                >
+                  {doomed === l.session_id ? "Delete?" : <Trash2 size={13} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section>
         <h2 className="rail-title">
           {path ? <>The way to {path.target_name}</> : "No path yet"}
