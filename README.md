@@ -193,8 +193,9 @@ In the desktop app, with the sample learner and a key set:
 3. **Open the trace.** Click the quiet line above the tutor's reply ("… Cypher queries") to read the openCypher it ran against Relate.
 4. **Answer the check.** Say how sure you are and why, then watch Derivative brighten.
 5. **Cross subjects.** Ask: *"Where does the derivative show up in chemistry?"*
-6. **Read the notes.** Open **Notes**, then **Derivative**, and follow a `[[link]]`.
-7. **Start from nothing.** In Settings choose **Start over**, then **Start from scratch**, and ask about anything. This erases the map and keeps your notes.
+6. **Find a link you have not made.** On the map select **Chain Rule**. The panel lists ideas from other subjects that are close in meaning but not linked to it.
+7. **Read the notes.** Open **Notes**, then **Derivative**, and follow a `[[link]]`.
+8. **Start from nothing.** In Settings choose **Start over**, then **Start from scratch**, and ask about anything. This erases the map and keeps your notes.
 
 A model writes the lessons, so wording and steps differ from run to run.
 
@@ -303,6 +304,33 @@ In the desktop app, every reply from the tutor carries a quiet line above it, su
 
 <p align="center"><img src="docs/media/cypher.jpg" alt="The lesson's trace opened to show the openCypher the tutor ran: learning_path, blocking_misconceptions and find_bridges, with parameters, row counts and timings" width="80%"></p>
 
+### Vector search: ideas close in meaning that your map does not link
+
+Every idea in the sample carries an embedding, and Relate holds a vector index over them (`CREATE VECTOR INDEX concept_embeddings`, cosine). Select an idea on the map and the side panel lists **"Close in meaning, not linked yet"**: the nearest ideas from other subjects that your map has no direct link to, with dashed lines to them on the sky. The tutor has the same search as a tool, `find_similar_ideas`, and uses it to name a bridge your map is missing.
+
+<p align="center"><img src="docs/media/similar.jpg" alt="Chain Rule selected on the map; the panel lists Acceleration, Velocity, Newton's Second Law and Local Minima as close in meaning but not yet linked" width="90%"></p>
+
+The statement is one call plus one graph question, so the meaning and the structure answer together:
+
+```cypher
+MATCH (c:Concept {id: $id})
+CALL db.index.vector.queryNodes('concept_embeddings', $pool, $q) YIELD node, score
+WHERE node.id <> $id AND node.subject <> c.subject
+WITH c, node, score ORDER BY score DESC LIMIT $k
+OPTIONAL MATCH p = shortestPath((c)-[*..4]-(node))
+RETURN node.id, node.name, node.subject, score, length(p) AS hops
+```
+
+`hops` is how many links already separate the two ideas on your map (empty if none within four), so a close-in-meaning idea that is two or more links away is a connection you have not made yet. For Chain Rule it returns Backpropagation (already linked) and then Acceleration, Velocity, Newton's Second Law and Local Minima, which are not.
+
+How it works, and what it is not:
+
+- The embeddings (Gemini `gemini-embedding-001`, 256 numbers each) were made once with `cargo run --manifest-path src-tauri/Cargo.toml --bin lumen-cli -- embed` and are committed as [`data/embeddings.json`](data/embeddings.json). **The app needs no key for this.** When it opens a store it gives any idea without an embedding its vector and creates the index.
+- Relate's vector index is an exact scan, not an approximate one, which is plenty for a few hundred ideas.
+- Scores sit in a narrow band (about 0.90 to 0.95), so the list is ordered by meaning and shown with hops, not by small score gaps.
+- Ideas you add yourself have no embedding yet, so they do not appear in this search.
+- The committed `data/learner.rl` gets its embeddings the first time the app opens it, so run the app once before querying `concept_embeddings` with the CLI.
+
 ### Run them yourself
 
 Install the [`relate` CLI](https://relatedb.ai/docs/get-started/install), then:
@@ -357,7 +385,7 @@ The tutor is told to look at the graph before teaching and to say why it chose i
 
 | Group | Tools |
 |---|---|
-| Read the map | `get_subgraph` · `learning_path` · `find_bridges` · `blocking_misconceptions` · `suggest_next` |
+| Read the map | `get_subgraph` · `learning_path` · `find_bridges` · `find_similar_ideas` (vector search) · `blocking_misconceptions` · `suggest_next` |
 | Change the map | `add_concept` · `add_edge` · `update_mastery` · `record_misconception` · `resolve_misconception` · `log_check` |
 | Teach | `ask_check_question` · `open_component` · `close_component` · `arrange_layout`, plus each instrument's own actions |
 | Notes | `vault_list` · `vault_read` · `vault_create_note` · `vault_suggest_edit` · `save_session_summary` |
@@ -403,6 +431,7 @@ npm run test:rust    # Rust tests: graph tools, assessor, transactions
 npm run build        # type-check and build the front end
 npm run inspect      # query a copy of the Relate store with the relate CLI
 npm run seed         # rebuild data/learner.rl from the seed and packs
+cargo run --manifest-path src-tauri/Cargo.toml --bin lumen-cli -- embed   # re-embed the sample ideas (needs a Gemini key)
 npm run tauri:build  # build the installer
 ```
 
