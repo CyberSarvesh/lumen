@@ -243,3 +243,6 @@ export interface ExplainOutcome {
 
 /** Asked of the vault from elsewhere: open a note, or start a new one. */
 export type VaultRequest = { kind: "open"; path: string; n: number } | { kind: "new"; n: number };
+
+/** How the learner began; "pending" means a new copy that hasn't been asked. */
+export type StartState = "pending" | "blank" | "sample";

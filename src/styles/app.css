@@ -7531,3 +7531,34 @@ mark.find {
   font-style: italic;
   opacity: 1;
 }
+
+/* First run and "Start over": the two ways to begin. */
+.start-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.start-choice:hover:not(:disabled),
+.start-choice:focus-visible {
+  border-color: var(--accent-warm);
+}
+.start-choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.start-choice span,
+.start-warn {
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.start-warn {
+  margin: 0;
+}

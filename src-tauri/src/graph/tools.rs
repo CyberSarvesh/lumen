@@ -517,16 +517,17 @@ impl GraphStore {
         p.insert("last_reviewed".to_string(), v_str(today.as_str()));
         p.insert("next_review".to_string(), v_str(next_rev.as_str()));
 
+        // An idea that is already there (by id or name) is returned untouched:
+        // writing over it would throw away what was learned.
+        let known = self.get_full_graph(None)?.concepts;
+        if let Some(c) = known.into_iter().find(|c| c.id == id || c.name.eq_ignore_ascii_case(name)) {
+            return Ok(c);
+        }
         self.query_params(
-            "MERGE (c:Concept {id: $id})
-             SET c.name = $name,
-                 c.subject = $subject,
-                 c.description = $description,
-                 c.mastery = $mastery,
-                 c.confidence = $confidence,
-                 c.importance = $importance,
-                 c.last_reviewed = $last_reviewed,
-                 c.next_review = $next_review",
+            "CREATE (c:Concept {id: $id, name: $name, subject: $subject,
+                 description: $description, mastery: $mastery, confidence: $confidence,
+                 importance: $importance, last_reviewed: $last_reviewed,
+                 next_review: $next_review, origin: 'learner'})",
             p,
         )?;
 
@@ -542,7 +543,7 @@ impl GraphStore {
             due_for_review: is_due(&next_rev),
             next_review: next_rev,
             unresolved_misconception_count: 0,
-            learner_added: false,
+            learner_added: true,
         })
     }
 
@@ -599,7 +600,7 @@ impl GraphStore {
         let mut p = BTreeMap::new();
         p.insert("id".to_string(), v_str(&id));
         // Marked as theirs, so it is theirs to take back off the map.
-        self.query_params("MATCH (c:Concept {id: $id}) SET c.confidence = 0.1, c.origin = 'learner'", p)?;
+        self.query_params("MATCH (c:Concept {id: $id}) SET c.confidence = 0.1", p)?;
         concept.confidence = 0.1;
         concept.learner_added = true;
         let mut edges = Vec::new();
@@ -617,7 +618,7 @@ impl GraphStore {
         self.with_transaction(|conn| {
             let c = tx_read_concept(conn, concept_id)?;
             if !c.learner_added {
-                return Err(anyhow!("Only ideas you added from your notes can be removed; {} came with your map", c.name));
+                return Err(anyhow!("Only ideas added as you learn can be removed; {} came with your map", c.name));
             }
             let mut p = BTreeMap::new();
             p.insert("id".to_string(), v_str(concept_id));

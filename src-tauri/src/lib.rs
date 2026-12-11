@@ -474,23 +474,19 @@ fn set_active_provider(provider: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraphResponse, String> {
-    // Clear existing graph and re-seed cleanly inside the active connection
-    state
-        .store
-        .query("MATCH (n) DETACH DELETE n")
-        .map_err(|e| e.to_string())?;
-    // Re-apply nodes & edges (skipping CREATE CONSTRAINT if already present)
-    let filtered: String = graph::SEED_CYPHER
-        .lines()
-        .filter(|l| !l.trim().starts_with("CREATE CONSTRAINT"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    state
-        .store
-        .execute_cypher_script(&filtered)
-        .map_err(|e| e.to_string())?;
-    state.store.add_missing_subjects().map_err(|e| e.to_string())?;
+fn get_start_state(state: State<AppState>) -> Result<String, String> {
+    state.store.start_state().map_err(|e| e.to_string())
+}
+
+/// Begin as a blank learner or the sample one, erasing the map there was.
+/// Notes are files of the learner's own and are never removed here.
+#[tauri::command]
+fn start_learner(app: AppHandle, state: State<AppState>, kind: String) -> Result<FullGraphResponse, String> {
+    state.store.start_learner(&kind).map_err(|e| e.to_string())?;
+    if kind == graph::start::SAMPLE {
+        paths::install_starter_pages(&paths::data_root()).map_err(|e| e.to_string())?;
+    }
+    state.store.mirror_vault(&vault::vault_dir());
     let full = state.store.get_full_graph(None).map_err(|e| e.to_string())?;
     let _ = app.emit("graph:updated", json!({ "reason": "store_reset" }));
     Ok(full)
@@ -498,12 +494,9 @@ fn reset_graph_store(app: AppHandle, state: State<AppState>) -> Result<FullGraph
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    if let Err(e) = paths::install_starter_pages(&paths::data_root()) {
-        eprintln!("[lumen] could not write the starter notes: {e}");
-    }
     let store_path = GraphStore::resolve_store_path();
-    let store = GraphStore::open_or_seed(&store_path)
-        .expect("Failed to open or seed Relate knowledge graph store");
+    let store = GraphStore::open_for_app(&store_path)
+        .expect("Failed to open the Relate knowledge graph store");
 
     // Carry on the lesson that was open when Lumen last closed, if any.
     let (session, conversation) = match storage::load_current_lesson() {
@@ -553,7 +546,8 @@ pub fn run() {
             save_api_key,
             delete_api_key,
             set_active_provider,
-            reset_graph_store,
+            get_start_state,
+            start_learner,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lumen Tauri application");

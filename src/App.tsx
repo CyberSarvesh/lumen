@@ -4,6 +4,7 @@ import { allManifests } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import { api, isTauriRuntime, onTauriEvent } from "./lib/tauri";
 import type {
+  StartState,
   ApiKeyStatus,
   AssessorOutcome,
   CheckCardData,
@@ -44,6 +45,7 @@ const NotesView = lazy(() => import("./components/NotesView").then((m) => ({ def
 const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ default: m.VaultView })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
+import { StartChooser } from "./components/StartChooser";
 
 type Theme = "night" | "day";
 const THEME_KEY = "lumen.theme";
@@ -140,6 +142,9 @@ export const App: React.FC = () => {
   });
   const [showSettings, setShowSettings] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  // Desktop: how the learner began (null until read), and the "Start over" dialog.
+  const [startState, setStartState] = useState<StartState | null>(desktop ? null : "sample");
+  const [startingOver, setStartingOver] = useState(false);
   const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
@@ -313,6 +318,7 @@ export const App: React.FC = () => {
       await refreshGraph();
       refreshVault();
       try {
+        setStartState(await api.getStartState());
         await api.registerComponents(allManifests);
         const [pages, keyStat] = await Promise.all([api.listNotes(), api.getApiKeyStatus()]);
         setNotes(pages);
@@ -361,6 +367,24 @@ export const App: React.FC = () => {
     setMapPath(false);
     localStorage.removeItem(LESSON_KEY);
   }, [desktop]);
+
+  /** Begin (or begin again) as a blank or sample learner: nothing of the old map lingers. */
+  const begin = useCallback(
+    async (kind: "blank" | "sample") => {
+      const g = await api.startLearner(kind);
+      await newLesson();
+      setFocusId(null);
+      setGraph(g);
+      setStartState(kind);
+      setStartingOver(false);
+      setView("map");
+      await api.registerComponents(allManifests);
+      refreshGraph();
+      refreshVault();
+      refreshNotes();
+    },
+    [newLesson, refreshGraph, refreshVault, refreshNotes, setView]
+  );
 
   /** Put an instrument into the lesson at the latest tutor turn (or a new block). */
   const anchorInstrument = useCallback((componentId: string) => {
@@ -881,15 +905,7 @@ export const App: React.FC = () => {
             />
           )}
         onOpenSettings={() => setShowSettings(true)}
-        onReset={
-          desktop
-            ? async () => {
-                setGraph(await api.resetGraphStore());
-                setPath(null);
-                refreshGraph();
-              }
-            : undefined
-        }
+        onReset={desktop ? () => setStartingOver(true) : undefined}
         keyConfigured={apiKeyStatus.configured || !desktop}
         lessonActive={isStreaming || turns.length > 0}
       />
@@ -926,6 +942,11 @@ export const App: React.FC = () => {
               <p>{loadError ? `Couldn't read your map: ${loadError}` : "Reading your map…"}</p>
             </div>
           ))}
+        {view === "map" && desktop && startState === "blank" && graph?.concepts.length === 0 && (
+          <p className="preview-blank-note">
+            Your map is empty. Ask the tutor about anything you want to learn, and the ideas will appear here.
+          </p>
+        )}
         {view === "map" && !desktop && graph?.concepts.length === 0 && (
           <p className="preview-blank-note">
             A blank map: nothing here yet. Pick a dataset from Preview, at the foot of the rail, to load one.
@@ -1021,7 +1042,13 @@ export const App: React.FC = () => {
         </Suspense>
       </main>
 
-      {showTour && view === "map" && graph && !showReview && !showSettings && <WelcomeTour onDone={() => setShowTour(false)} />}
+      {showTour && view === "map" && graph && startState && startState !== "pending" && !startingOver && !showReview && !showSettings && (
+        <WelcomeTour onDone={() => setShowTour(false)} />
+      )}
+
+      {(startState === "pending" || startingOver) && !showSettings && (
+        <StartChooser again={startingOver} onChoose={begin} onClose={() => setStartingOver(false)} />
+      )}
 
       {showReview && graph && (
         <Suspense fallback={null}>

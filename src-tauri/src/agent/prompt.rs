@@ -22,6 +22,9 @@ pub struct InteractionEvent {
     pub timestamp: String,
 }
 
+/// Below this many ideas, the tutor is told the map is only beginning.
+const NEW_MAP: usize = 8;
+
 /// Build the graph-first pedagogical system prompt with live Relate context.
 pub fn build_system_prompt(
     store: &GraphStore,
@@ -64,9 +67,17 @@ pub fn build_system_prompt(
      Step by step: {"type":"steps","algorithm":"quick","values":[7,3,9,1,5]} (bubble, insertion, selection, merge, quick, binary with "target"; bfs, dfs, dijkstra on "nodes"/"edges":[["A","B",4]] with "start" and "goal"). For any other process write your own frames: {"type":"steps","frames":[{"note":"what happens","values":[3,1,2],"marks":{"0":"compare"}}]}, or for a network add "nodes" and "edges" and use frames like {"note":"…","nodes":{"A":"current"},"labels":{"A":"0.7"}} (states: current, visited, frontier, path, goal). Write one short, plain note per step.
      Circuits that solve themselves: {"type":"circuit","nodes":{"a":[0,0],"b":[4,0],"c":[4,2.5],"d":[0,2.5]},"parts":[{"kind":"battery","a":"d","b":"a","v":9},{"kind":"resistor","a":"a","b":"b","r":"R"},{"kind":"bulb","a":"b","b":"c","r":40},{"kind":"switch","a":"c","b":"d","closed":true}],"ground":"a","params":[{"name":"R","min":1,"max":200,"value":20}]}. The battery plus side is its "a" end. Parts: battery (v), resistor (r), bulb (r), switch, capacitor (c, farads), wire. Every loop must be closed with parts or wires (use a "wire" part to join two junctions). Lay junctions out as a rectangle with "nodes" positions. For capacitors pick R and C so R times C is about 1 to 3 seconds.
    To put a registered simulation inline, write a fence tagged `instrument` whose body is just the component id from the list below. Keep drawings small and put one idea in each. If a drawing is reported as unreadable, fix the JSON and send it again.
-10. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query."#
+10. **Self-correction:** If any Relate tool returns an error, inspect the error message and fix your parameters or query.
+11. **Grow the map:** when the learner studies an idea that isn't on their map, add it with `add_concept` (kebab-case id, mastery 0.05), and link it with `add_edge` (PREREQUISITE_OF goes from the foundation to what rests on it). Check `get_subgraph` first if unsure whether it is already there. Tell the learner in plain words what you added; they can remove it. Add only what is really being learned, not every word mentioned."#
             .to_string(),
     );
+
+    let ideas = store.get_full_graph(None).map(|g| g.concepts.len()).unwrap_or(0);
+    if ideas < NEW_MAP {
+        sections.push(format!(
+            "## A new map ({ideas} ideas so far)\nThe learner is starting from scratch, so rule 1 has little to look at: don't dwell on an empty map. If you don't know what they want to learn, ask. Once they name a topic, add it and 2 to 4 foundations it rests on, link them, say what you added, then teach the first foundation. When something is worth keeping, offer a note with [[links]] to those ideas."
+        ));
+    }
 
     // Live Relate learner snapshot
     if let Ok(recall) = store.get_startup_recall() {

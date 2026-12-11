@@ -125,6 +125,10 @@ npm run build        # Type-check and build the frontend bundle
 
 ---
 
+## Starting out
+
+A new copy asks how to begin. **Start from scratch** gives an empty map that the tutor grows as you learn: it adds the ideas you study, links them to what they rest on, and writes notes with `[[links]]`. **Explore with a sample** loads a made-up learner with 63 ideas, some progress and a few notes. *Start over* in the left rail brings the choice back; it erases the map but keeps your notes.
+
 ## Where the data lives
 
 A development build (`npm run tauri:dev`) keeps everything in this repository. An installed copy keeps it in your app-data folder (`%APPDATA%\ai.lumen.learninglab` on Windows), and the starting map and notes are built into the app. Set `LUMEN_HOME=/some/folder` to use another folder in either case.

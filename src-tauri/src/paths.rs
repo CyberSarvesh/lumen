@@ -50,17 +50,16 @@ fn resolve(home: Option<String>, dev: bool, app_data: Option<PathBuf>) -> PathBu
         .to_path_buf()
 }
 
-/// On a first run, write the starter pages. A folder that already exists is
-/// left alone, so a page the learner deleted stays deleted.
+/// Write the sample learner's pages, when they're chosen. A page that is
+/// already there is the learner's now and is left as it is.
 pub fn install_starter_pages(root: &Path) -> std::io::Result<()> {
     for folder in ["vault", "notebooks"] {
         let dir = root.join(folder);
-        if dir.exists() {
-            continue;
-        }
         std::fs::create_dir_all(&dir)?;
         for (_, name, content) in STARTER.iter().filter(|(f, ..)| *f == folder) {
-            std::fs::write(dir.join(name), content)?;
+            if !dir.join(name).exists() {
+                std::fs::write(dir.join(name), content)?;
+            }
         }
     }
     Ok(())
@@ -80,15 +79,15 @@ mod tests {
     }
 
     #[test]
-    fn starter_pages_are_written_once_and_deletions_stick() {
+    fn starter_pages_never_overwrite_the_learners_own() {
         let root = std::env::temp_dir().join(format!("lumen-starter-{}", uuid::Uuid::new_v4()));
         install_starter_pages(&root).unwrap();
         let note = root.join("vault").join("slope.md");
         assert!(note.exists());
         assert_eq!(std::fs::read_dir(root.join("notebooks")).unwrap().count(), 2);
-        std::fs::remove_file(&note).unwrap();
+        std::fs::write(&note, "mine").unwrap();
         install_starter_pages(&root).unwrap();
-        assert!(!note.exists());
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "mine");
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

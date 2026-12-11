@@ -1,0 +1,62 @@
+import React, { useState } from "react";
+
+interface StartChooserProps {
+  /** Starting over: there is a map to lose, and the dialog can be closed. */
+  again: boolean;
+  onChoose: (kind: "blank" | "sample") => Promise<void>;
+  onClose: () => void;
+}
+
+const CHOICES = [
+  {
+    kind: "blank" as const,
+    title: "Start from scratch",
+    body: "An empty map. Tell the tutor what you want to learn, and it adds the ideas and their links as you go.",
+  },
+  {
+    kind: "sample" as const,
+    title: "Explore with a sample",
+    body: "A made-up learner: 63 ideas in maths, physics, chemistry and AI, with some progress, mix-ups and notes.",
+  },
+];
+
+export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose }) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const choose = async (kind: "blank" | "sample") => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onChoose(kind);
+    } catch (err) {
+      setError(String(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={again ? onClose : undefined}>
+      <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="start-title" onClick={(e) => e.stopPropagation()}>
+        <h3 id="start-title">{again ? "Start over" : "How would you like to begin?"}</h3>
+        {again && (
+          <p className="start-warn">
+            This erases your map: ideas, progress, mix-ups and past answers. Your notes stay.
+          </p>
+        )}
+        {CHOICES.map((c) => (
+          <button key={c.kind} type="button" className="start-choice" disabled={busy} onClick={() => choose(c.kind)}>
+            <strong>{c.title}</strong>
+            <span>{c.body}</span>
+          </button>
+        ))}
+        {error && <p className="start-warn">{error}</p>}
+        {again && (
+          <button type="button" className="btn-ghost-sm" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

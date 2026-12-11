@@ -82,8 +82,8 @@ export const Rail: React.FC<RailProps> = ({
             type="button"
             className="rail-icon"
             onClick={onReset}
-            title="Restore the seeded learner"
-            aria-label="Restore the seeded learner"
+            title="Start over"
+            aria-label="Start over"
           >
             <RotateCcw size={16} strokeWidth={1.6} />
           </button>

@@ -5,6 +5,7 @@ import type {
   VaultRenamed,
   ApiKeyStatus,
   LlmProvider,
+  StartState,
   AssessorOutcome,
   ConceptDetail,
   FullGraphResponse,
@@ -169,7 +170,8 @@ export const api = {
   setActiveProvider: (provider: LlmProvider) =>
     invoke("set_active_provider", { provider }),
 
-  resetGraphStore: () => invoke<FullGraphResponse>("reset_graph_store"),
+  getStartState: () => invoke<StartState>("get_start_state"),
+  startLearner: (kind: "blank" | "sample") => invoke<FullGraphResponse>("start_learner", { kind }),
 };
 
 export function onTauriEvent<T>(

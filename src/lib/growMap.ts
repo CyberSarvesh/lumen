@@ -78,7 +78,7 @@ export function restingOn(g: FullGraphResponse, id: string): string[] {
 export function whyItStays(g: FullGraphResponse, id: string): string | null {
   const c = g.concepts.find((x) => x.id === id);
   if (!c) return "It isn't on your map";
-  if (!c.learner_added) return `Only ideas you added from your notes can be removed; ${c.name} came with your map`;
+  if (!c.learner_added) return `Only ideas added as you learn can be removed; ${c.name} came with your map`;
   const held = restingOn(g, id);
   return held.length ? `${held.join(", ")} now rests on ${c.name}, so it stays` : null;
 }

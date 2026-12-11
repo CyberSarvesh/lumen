@@ -1,5 +1,6 @@
 pub mod notes;
 pub mod packs;
+pub mod start;
 pub mod tools;
 pub mod types;
 
@@ -34,15 +35,14 @@ impl GraphStore {
         crate::paths::data_root().join("data").join("learner.rl")
     }
 
-    /// Open an existing Relate `.rl` single-file store, or seed it if missing.
-    pub fn open_or_seed(path: impl AsRef<Path>) -> Result<Self> {
+    /// Open the `.rl` single-file store at `path`, creating its folder.
+    fn open_unseeded(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)?;
             }
         }
-        let needs_seed = !path.exists();
         let path_str = path.to_string_lossy().to_string();
         let db = Database::open(&path_str)
             .map_err(|e| anyhow!("Failed to open Relate store at {}: {}", path_str, e))?;
@@ -50,6 +50,13 @@ impl GraphStore {
             db: Arc::new(db),
             path,
         };
+        Ok(store)
+    }
+
+    /// Open an existing Relate `.rl` single-file store, or seed it if missing.
+    pub fn open_or_seed(path: impl AsRef<Path>) -> Result<Self> {
+        let needs_seed = !path.as_ref().exists();
+        let store = Self::open_unseeded(path)?;
         if needs_seed {
             store.execute_cypher_script(SEED_CYPHER)?;
         }
