@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, KeyRound, Moon, NotebookPen, Orbit, RotateCcw, Search, Sun } from "lucide-react";
+import { BookOpen, Moon, NotebookPen, Orbit, Search, Sun, Settings } from "lucide-react";
 
 export type View = "map" | "lesson" | "notes";
 
@@ -10,7 +10,6 @@ interface RailProps {
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onOpenPalette: () => void;
-  onReset?: () => void;
   keyConfigured: boolean;
   lessonActive: boolean;
   preview: boolean;
@@ -32,7 +31,6 @@ export const Rail: React.FC<RailProps> = ({
   onToggleTheme,
   onOpenSettings,
   onOpenPalette,
-  onReset,
   keyConfigured,
   lessonActive,
   preview,
@@ -77,17 +75,6 @@ export const Rail: React.FC<RailProps> = ({
         >
           <Search size={16} strokeWidth={1.6} />
         </button>
-        {onReset && (
-          <button
-            type="button"
-            className="rail-icon"
-            onClick={onReset}
-            title="Start over"
-            aria-label="Start over"
-          >
-            <RotateCcw size={16} strokeWidth={1.6} />
-          </button>
-        )}
         <button
           type="button"
           className="rail-icon theme-toggle"
@@ -98,17 +85,15 @@ export const Rail: React.FC<RailProps> = ({
           <Sun size={16} strokeWidth={1.6} className="tt-sun" />
           <Moon size={16} strokeWidth={1.6} className="tt-moon" />
         </button>
-        {!preview && (
-          <button
-            type="button"
-            className={`rail-icon ${keyConfigured ? "" : "needs-key"}`}
-            onClick={onOpenSettings}
-            title={keyConfigured ? "Model and API key" : "Add an API key to start teaching"}
-            aria-label="Model and API key"
-          >
-            <KeyRound size={16} strokeWidth={1.6} />
-          </button>
-        )}
+        <button
+          type="button"
+          className={`rail-icon ${keyConfigured ? "" : "needs-key"}`}
+          onClick={onOpenSettings}
+          title={keyConfigured ? "Settings  Ctrl+," : "Add an API key to start teaching"}
+          aria-label="Settings"
+        >
+          <Settings size={16} strokeWidth={1.6} />
+        </button>
         {preview && previewMenu}
       </div>
     </nav>

@@ -7562,3 +7562,144 @@ mark.find {
 .start-warn {
   margin: 0;
 }
+
+/* Settings: sections down the side, one of them open. */
+.settings {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 200px minmax(0, 1fr);
+  width: min(820px, 94vw);
+  height: min(560px, 86vh);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sheet);
+  background: var(--glass-strong);
+  backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: var(--elev-3);
+  animation: sheet-in 460ms var(--spring) both;
+}
+.set-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 14px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.set-head h3,
+.set-body h4 {
+  margin: 0;
+  font-family: var(--font-text);
+  font-weight: 450;
+}
+.set-head h3 {
+  font-size: 22px;
+}
+.set-body h4 {
+  font-size: 19px;
+}
+.set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 10px;
+  border-right: 1px solid var(--line);
+}
+.set-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.set-nav button:hover {
+  color: var(--text);
+}
+.set-nav button.is-on {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.set-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px 26px 26px;
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.set-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.set-row-text strong {
+  font-size: 14px;
+  font-weight: 560;
+}
+.set-row-text span,
+.set-note {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+/* Long folder paths wrap inside the window, never past it. */
+.set-path {
+  overflow-wrap: anywhere;
+}
+.set-row .btn,
+.set-row .nav-tabs {
+  flex-shrink: 0;
+}
+.set-form {
+  display: flex;
+  gap: 8px;
+}
+.set-form input {
+  flex: 1;
+  min-width: 0;
+}
+.set-danger {
+  color: var(--accent-danger);
+}
+.set-error {
+  color: var(--accent-danger);
+}
+.set-key {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.set-key kbd {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .settings {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .set-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

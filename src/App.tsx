@@ -21,7 +21,7 @@ import type {
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
 import { MapView } from "./components/MapView";
-import { ApiKeyModal } from "./components/ApiKeyModal";
+import { SettingsModal } from "./components/SettingsModal";
 import { normalizeCheckCard } from "./lib/checkCard";
 import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
@@ -182,7 +182,10 @@ export const App: React.FC = () => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "k") {
+      if (k === ",") {
+        e.preventDefault();
+        setShowSettings((s) => !s);
+      } else if (k === "k") {
         e.preventDefault();
         setShowPalette((s) => !s);
       } else if (k === "n" && !e.shiftKey) {
@@ -866,7 +869,7 @@ export const App: React.FC = () => {
           window.setTimeout(() => setShowTour(true), 450);
         },
       },
-      ...(desktop ? [{ id: "key", label: "Change model or API key", run: () => setShowSettings(true) }] : []),
+      { id: "settings", label: desktop ? "Settings: model, API key, data" : "Settings", run: () => setShowSettings(true) },
     ],
     [theme, desktop, setView, toggleTheme]
   );
@@ -905,7 +908,6 @@ export const App: React.FC = () => {
             />
           )}
         onOpenSettings={() => setShowSettings(true)}
-        onReset={desktop ? () => setStartingOver(true) : undefined}
         keyConfigured={apiKeyStatus.configured || !desktop}
         lessonActive={isStreaming || turns.length > 0}
       />
@@ -1090,8 +1092,20 @@ export const App: React.FC = () => {
         />
       )}
 
-      {showSettings && desktop && (
-        <ApiKeyModal
+      {showSettings && (
+        <SettingsModal
+          desktop={desktop}
+          theme={theme}
+          onToggleTheme={() => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 })}
+          onStartOver={() => {
+            setShowSettings(false);
+            setStartingOver(true);
+          }}
+          onReplayTour={() => {
+            setShowSettings(false);
+            setView("map");
+            window.setTimeout(() => setShowTour(true), 450);
+          }}
           status={apiKeyStatus}
           storePath={graph?.store_path ?? "data/learner.rl"}
           onSave={async (provider, key) => {
