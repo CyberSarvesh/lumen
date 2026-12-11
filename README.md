@@ -1,160 +1,451 @@
-# Lumen
+<div align="center">
 
-**A tutor that remembers how your understanding is connected.**
+<img src="docs/media/banner.png" alt="Lumen: see what you really understand" width="100%">
 
-Built for the **Relate by Neo4j Hackathon ("Context, connected")**.
+**An AI tutor that remembers how your understanding is connected.**<br>
+It keeps a graph of what you know, finds the idea that is really holding you back,<br>
+teaches it with live instruments, and lights your map up as you learn.
 
-Lumen is a cross-platform desktop learning lab (Tauri 2 + Rust + React + TypeScript) where an AI tutor teaches mathematics, physics, and AI/ML by **driving interactive simulations** while reading and updating a live **Knowledge Graph of the learner** stored in **Relate**.
+[![Built on Relate](https://img.shields.io/badge/built%20on-Relate%20by%20Neo4j-018bff?style=flat-square&logo=neo4j&logoColor=white)](https://relatedb.ai)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
+[![Rust](https://img.shields.io/badge/Rust-1.88%2B-d6a762?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![License](https://img.shields.io/badge/license-MIT-d5c4a1?style=flat-square)](LICENSE)
 
----
+<br>
 
-## Use case
+<img src="docs/media/demo.gif" alt="Lumen: the map lights up, a misconception casts a shadow over it, instruments run for physics, chemistry and AI, and the map relights" width="100%">
 
-Most AI tutors treat every conversation like a blank slate. If you struggle with **Gradient Descent**, a generic chatbot re-explains gradient descent — even when the real root cause is an unresolved misconception about **Derivatives** (confusing the height $f(x_0)$ with the tangent slope $f'(x_0)$).
+<sub>Footage of the real app, sped up. Made for the <b>Relate by Neo4j Hackathon</b>, "Context, connected".</sub>
 
-Lumen models the learner as a **connected property graph** in Relate so the tutor can:
-- **Traverse prerequisites (`PREREQUISITE_OF`)**: find the exact unmastered foundations on the path to any target concept and light them up in the Graph view.
-- **Bridge across subjects (`APPLIES_TO`, `RELATED_TO`)**: explain new AI concepts through mastered Physics or Maths concepts (e.g., Physics *Potential Energy* → AI *Loss Function*, Maths *Derivative* → AI *Gradient Descent*).
-- **Track misconceptions as first-class nodes (`HAS_MISCONCEPTION`)**: compute every downstream concept blocked by an unresolved misconception, fix the root cause interactively, and resolve the node live.
-- **Remember across sessions (`Session`, `Check`)**: reopen the app and pick up right where you left off, recalling open misconceptions from last time.
-
----
-
-## How it uses Relate
-
-- **Mode:** Single-file embedded store (`data/learner.rl`)
-  *(Note: Relate's official single-file bundle extension is `.rl`, per `relatedb.ai/docs`.)*
-- **Why this mode:**
-  - **Zero server, zero setup:** Relate runs in-process inside the Tauri Rust backend as a native library (`relate` crate). Judges clone the repo and immediately have a populated learner graph with no Docker or external database.
-  - **Portable & inspectable:** The entire learner model lives in one self-contained `.rl` file (combining WAL + snapshot) committed to the repo at [`data/learner.rl`](data/learner.rl) and reproducible from [`data/seed.cypher`](data/seed.cypher).
-  - **In-process ACID transactions:** The **Tutor agent** and the **Assessor** share the embedded `Arc<Database>` and write via explicit Relate transactions (`BEGIN` / `COMMIT` / `ROLLBACK` with conflict retry). The Assessor grades each check answer in Rust and writes the `Misconception`, `Check` and mastery update in **one** transaction, so a failure never leaves a half-recorded answer.
-- **What the graph models:**
-  - **Nodes:** `Concept` (48 seeded across Maths, Physics, AI/ML), `Misconception` (first-class unresolved/resolved nodes), `Session`, `Check`, and `Component` (auto-registered from frontend manifests).
-  - **Edges:** `PREREQUISITE_OF`, `PART_OF`, `RELATED_TO`, `APPLIES_TO`, `CONTRASTS_WITH`, `HAS_MISCONCEPTION`, `COVERED`, `TESTED`, `REVEALED`, `TEACHES`.
-
-### Schema Diagram
-
-```mermaid
-graph LR
-  C1["Concept<br/>(id, name, subject, mastery,<br/>confidence, importance,<br/>last_reviewed, next_review)"]
-  C2["Concept"]
-  M["Misconception<br/>(id, statement, first_seen, resolved)"]
-  S["Session<br/>(id, started_at, ended_at, summary)"]
-  K["Check<br/>(id, prompt, kind, answer_given, correct, at)"]
-  P["Component<br/>(id, title)"]
-
-  C1 -->|PREREQUISITE_OF / PART_OF| C2
-  C1 -->|APPLIES_TO / RELATED_TO / CONTRASTS_WITH| C2
-  C1 -->|HAS_MISCONCEPTION| M
-  S -->|COVERED| C1
-  K -->|TESTED| C1
-  K -->|REVEALED| M
-  P -->|TEACHES| C1
-```
+</div>
 
 ---
 
-## Relate Graph Tools Exposed to the Agent
+<details>
+<summary><b>📖 Contents</b></summary>
 
-All graph tools execute parameterized openCypher directly against the embedded Relate store and return compact JSON (with verbatim Relate errors passed back for model self-correction):
+- [💡 The problem](#-the-problem)
+- [✨ Features](#-features)
+- [📸 A closer look](#-a-closer-look)
+- [🚀 Quick start](#-quick-start)
+- [⏱️ A five-minute tour](#️-a-five-minute-tour)
+- [🕸️ How Lumen uses Relate](#️-how-lumen-uses-relate)
+- [🤖 How the tutor works](#-how-the-tutor-works)
+- [🗄️ Where your data lives](#️-where-your-data-lives)
+- [🛠️ Development](#️-development)
+- [🩺 Troubleshooting](#-troubleshooting)
+- [🧱 What was built](#-what-was-built)
 
-| Tool | Purpose |
-|---|---|
-| `get_subgraph(concept_id, depth)` | Fetch concepts, misconceptions, and edges within 1–3 hops of a concept |
-| `learning_path(target_id)` | Traverse `PREREQUISITE_OF*1..5` for unmastered prerequisites (`mastery < 0.6`) and light up the path in the UI |
-| `find_bridges(target_id)` | Find mastered concepts (`mastery >= 0.7`) connected via `APPLIES_TO` / `RELATED_TO` for cross-subject analogies |
-| `blocking_misconceptions(target_id?)` | Find unresolved misconceptions and all downstream concepts they block |
-| `update_mastery(concept_id, delta, evidence)` | Transactional mastery & review-schedule update |
-| `record_misconception(concept_id, statement)` | Create & link a new `Misconception` node (appears live in the Graph view) |
-| `resolve_misconception(misconception_id, evidence)` | Mark a misconception resolved with evidence |
-| `add_concept(...)` / `add_edge(from, type, to)` | Grow the learner's knowledge graph organically |
-| `log_check(...)` | Record a `Check` node linked to the concept and any revealed misconception |
-| `suggest_next()` | Rank next best concepts by open misconceptions, satisfied prerequisites, importance, and due dates |
-| `save_session_summary(...)` | Persist a `Session` node in Relate and write a Markdown + KaTeX summary to `notebooks/` |
+</details>
 
----
+## 💡 The problem
 
-## Setup and run
+Chatbots answer the question you asked. They don't know what you have misunderstood.
 
-### Prerequisites
-- **Rust** 1.88+ (`rustc`, `cargo`)
-- **Node.js** 20+ & `npm`
-- **An API key** for the tutor: Google AI Studio (Gemini), DeepSeek, or Anthropic (Claude)
-- Platform Tauri 2 prerequisites (WebView2 on Windows, Xcode CLT on macOS, WebKitGTK on Linux)
+Say you are stuck on **gradient descent**. The real cause may be older: you believe a derivative is the *height* of a curve, not its *slope*. Explaining gradient descent again will not fix that.
 
-### 1. Install dependencies
+Lumen stores what you know as a graph, so it can follow the links backwards from where you are stuck to where the trouble started. In the sample learner, that one mix-up sits underneath **13 other ideas**, in maths, physics, chemistry and AI.
+
+## ✨ Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🌌 Your knowledge as a night sky
+Every idea is a star. Brightness is how well you understand it, lines are what rests on what. View it as rings, a live constellation or a ladder, across four subjects.
+
+</td>
+<td width="50%" valign="top">
+
+### 🌘 Misconceptions cast shadows
+A wrong belief is a thing of its own in the graph. It throws a violet shadow over everything built on that idea, and clears when you show you have fixed it.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🎛️ Instruments, not paragraphs
+A function plotter, a gradient descent visualiser and a reaction kinetics lab sit inside the lesson. The tutor can drive them, and you can drag every slider yourself.
+
+</td>
+<td valign="top">
+
+### ✏️ It draws for any topic
+Graphs, geometry, circuits, particle worlds, fields, algorithm steps and small simulations, drawn live inside a reply.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ✅ Checks that ask why
+Quiz cards ask how sure you are and why. A separate assessor grades the answer and writes the result to the graph in one transaction.
+
+</td>
+<td valign="top">
+
+### 📝 Notes that live on the map
+Markdown notes with `[[links]]` and KaTeX, mirrored into Relate. The tutor can suggest edits; you accept or reject them.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🌱 Start empty, or with a sample
+Begin with a blank sky that grows as you ask, or explore a made-up learner with 63 ideas, some progress, past sessions and two open mix-ups.
+
+</td>
+<td valign="top">
+
+### ☀️ Night and daylight
+Two themes, <kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> for Map, Lesson and Notes, and <kbd>Ctrl</kbd>+<kbd>K</kbd> to find any idea or note.
+
+</td>
+</tr>
+</table>
+
+## 📸 A closer look
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/map-night.jpg" alt="The map: 24 of 63 ideas lit"><p align="center"><b>The map</b>: what you know, and what is fading</p></td>
+<td width="50%"><img src="docs/media/shadow.jpg" alt="A misconception on Derivative shading the ideas built on it"><p align="center"><b>The shadow</b>: one mix-up, 13 ideas</p></td>
+</tr>
+<tr>
+<td><img src="docs/media/check.jpg" alt="A check card showing Derivative brightening from 32% to 45%"><p align="center"><b>The check</b>: get it right and the idea brightens</p></td>
+<td><img src="docs/media/notes.jpg" alt="The Notes room with a Chain Rule note, backlinks and neighbourhood"><p align="center"><b>Notes</b>: backlinks and neighbourhood</p></td>
+</tr>
+</table>
+
+**One idea, three more subjects.** The slope you learn in maths is velocity in physics, a reaction rate in chemistry and the downhill step in AI.
+
+| Physics: velocity | Chemistry: reaction rate | AI: gradient descent |
+|:---:|:---:|:---:|
+| <img src="docs/media/plotter.jpg" alt="Function plotter with a tangent line"> | <img src="docs/media/kinetics.jpg" alt="Reaction kinetics with particles and curves"> | <img src="docs/media/descent.jpg" alt="Gradient descent stepping down a loss curve"> |
+
+<details>
+<summary><b>☀️ Daylight theme, and starting from empty</b></summary>
+<br>
+
+| Daylight | A new map after one question |
+|:---:|:---:|
+| <img src="docs/media/map-day.jpg" alt="The map in the daylight theme"> | <img src="docs/media/empty.jpg" alt="A new map with three ideas"> |
+
+</details>
+
+## 🚀 Quick start
+
+You need **Node.js 20+**. The desktop app also needs **Rust 1.88+** and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/) for your system.
+
+### Look around first (no Rust, no API key)
+
 ```bash
+git clone https://github.com/CyberSarvesh/lumen.git
+cd lumen
 npm install
+npm run dev
 ```
 
-### 2. Configure your API key (Google AI Studio, DeepSeek or Anthropic)
-Lumen supports **Google AI Studio (Gemini)**, **DeepSeek** (experimental) and **Anthropic (Claude)** with full streaming tool calling. Gemini keys are free to make; DeepSeek is the cheapest for long sessions; Claude is the strongest and costs the most.
+Open `http://localhost:1420`. This is the **browser preview**: the sample learner's map and notes from a snapshot, with a scripted demo tutor. It uses no database and calls no model. The **Preview** button at the bottom left holds its options.
 
-> **DeepSeek is experimental.** It passes Lumen's tests but has not yet been tried in a real lesson. If something goes wrong, switch back to Gemini in Settings and please open an issue.
+### Run the real app
 
-Either export an environment variable in your shell:
-```bash
-# Google AI Studio (default: gemini-3.5-flash)
-export GEMINI_API_KEY="AIza..."
-
-# OR DeepSeek, experimental (default: deepseek-chat)
-export DEEPSEEK_API_KEY="sk-..."
-
-# OR Anthropic Claude (default: claude-sonnet-5-5)
-export ANTHROPIC_API_KEY="sk-ant-..."
-
-# Optional: pick the provider or model when more than one key is set
-export LUMEN_PROVIDER=deepseek        # gemini | deepseek | anthropic
-export LUMEN_DEEPSEEK_MODEL=deepseek-chat
-```
-Or simply launch Lumen and paste any of these keys in the first-run Settings modal — Lumen stores it securely in your OS keychain (`keyring` crate) and never writes it to plain files.
-
-### 3. Run Lumen
 ```bash
 npm run tauri:dev
 ```
-The app opens with the seeded Relate graph ([`data/learner.rl`](data/learner.rl)) already loaded: **48 concepts**, **93+ relationships**, **3 past sessions**, and **2 unresolved misconceptions**.
 
-### Useful commands
-```bash
-npm run seed         # Rebuild data/learner.rl from data/seed.cypher
-npm run reset        # Restore data/learner.rl to the initial seeded state
-npm run test:rust    # Run Rust unit tests for all Relate graph tools & concurrent transactions
-npm run build        # Type-check and build the frontend bundle
+The first build compiles Rust and takes a few minutes. Then:
+
+1. Choose **Explore with a sample** or **Start from scratch**, if asked.
+2. Open **Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>) and paste an API key. It is kept in your system keychain, not in a file.
+
+| Provider | Environment variable (instead of Settings) | Default model |
+|---|---|---|
+| Google AI Studio | `GEMINI_API_KEY` | `gemini-3.5-flash` |
+| Anthropic | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
+| DeepSeek (experimental, not yet tried in a real lesson) | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+
+`LUMEN_PROVIDER` picks the provider when you have more than one key, and `LUMEN_MODEL` overrides the model.
+
+> [!NOTE]
+> Lumen has been built and run on **Windows**. The only installer target configured is the Windows one (NSIS). macOS and Linux have not been tested.
+
+## ⏱️ A five-minute tour
+
+In the desktop app, with the sample learner and a key set:
+
+1. **See the shadow.** On the map, press **Show me** on the Derivative mix-up. Violet spreads over what rests on it.
+2. **Clear it up.** Press **Clear it up**. The tutor reads your map, plots a curve and draws the tangent.
+3. **Answer the check.** Say how sure you are and why, then watch Derivative brighten.
+4. **Cross subjects.** Ask: *"Where does the derivative show up in chemistry?"*
+5. **Read the notes.** Open **Notes**, then **Derivative**, and follow a `[[link]]`.
+6. **Start from nothing.** In Settings choose **Start over**, then **Start from scratch**, and ask about anything. This erases the map and keeps your notes.
+
+A model writes the lessons, so wording and steps differ from run to run.
+
+## 🕸️ How Lumen uses Relate
+
+### Mode: embedded, single file
+
+Relate runs **inside the app** as a Rust library (`relate = "=1.2.0"`). The whole learner graph is one `.rl` file. There is no server, no Docker and no connection string.
+
+### Why this mode
+
+| Need | What embedded Relate gives |
+|---|---|
+| A learner model that is personal | The graph stays in a file on your machine. |
+| Zero setup | Clone and run. The graph opens with the app. |
+| No half-recorded answers | Explicit transactions (`BEGIN` / `COMMIT` / `ROLLBACK`), retried on write conflicts, with the tutor and assessor sharing one database. |
+| Something you can open and inspect | One file you can copy, rebuild from [`data/seed.cypher`](data/seed.cypher), or query with the `relate` CLI. |
+
+### The graph model
+
+```mermaid
+erDiagram
+    Concept ||--o{ Concept : "PREREQUISITE_OF, PART_OF"
+    Concept ||--o{ Concept : "APPLIES_TO, RELATED_TO, CONTRASTS_WITH"
+    Concept ||--o{ Misconception : "HAS_MISCONCEPTION"
+    Session }o--o{ Concept : "COVERED"
+    Check }o--|| Concept : "TESTED"
+    Check }o--o| Misconception : "REVEALED"
+    MasteryPoint }o--|| Concept : "OF"
+    Component }o--o{ Concept : "TEACHES"
+    Note }o--o| Concept : "ABOUT"
+    Note }o--o{ Concept : "MENTIONS"
+    Note }o--o{ Note : "LINKS_TO"
 ```
 
----
+| Node | What it holds |
+|---|---|
+| `Concept` | name, subject, description, mastery, confidence, importance, review dates |
+| `Misconception` | the wrong belief in words, when it appeared, whether it is resolved |
+| `Check` | the question, your answer, whether it was right, how sure you were, your reasoning |
+| `MasteryPoint` | one change in mastery: how much, when and why |
+| `Session` | what a lesson covered, with a summary |
+| `Component` | an instrument and the ideas it teaches |
+| `Note` | a mirror of a Markdown file. The file stays the source of truth |
+| `Learner` | whether this map began empty or from the sample |
 
-## Starting out
+**Why a graph and not a table?** The useful questions here are path questions: what does this rest on, what does this mistake hold back, where else does this idea appear. Each is a short openCypher pattern.
 
-A new copy asks how to begin. **Start from scratch** gives an empty map that the tutor grows as you learn: it adds the ideas you study, links them to what they rest on, and writes notes with `[[links]]`. **Explore with a sample** loads a made-up learner with 63 ideas, some progress and a few notes. *Start over* in Settings (Ctrl+,) brings the choice back; it erases the map but keeps your notes.
+### The queries that matter
 
-## Where the data lives
+These run on the sample learner after its first launch, and the results shown are what they return.
 
-A development build (`npm run tauri:dev`) keeps everything in this repository. An installed copy keeps it in your app-data folder (`%APPDATA%\ai.lumen.learninglab` on Windows), and the starting map and notes are built into the app. Set `LUMEN_HOME=/some/folder` to use another folder in either case.
+**What is each mix-up holding back?**
 
-In this repository (`data/seed.cypher` and `components/` are source files and are not copied to app-data):
+```cypher
+MATCH (root:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+OPTIONAL MATCH (root)-[:PREREQUISITE_OF*1..4]->(b:Concept)
+RETURN root.name AS mixup_on, count(DISTINCT b) AS ideas_in_shadow
+```
 
-- [`data/learner.rl`](data/learner.rl) — Seeded single-file Relate database (overridable via `LUMEN_STORE=/path/to/custom.rl`)
-- [`data/seed.cypher`](data/seed.cypher) — Readable openCypher script used to generate `data/learner.rl`
-- [`notebooks/`](notebooks/) — Session summary pages in Markdown + KaTeX
-- [`sessions/`](sessions/) — Per-session JSON logs of Tutor, Assessor, and learner actions
-- [`components/`](components/) — Auto-discovered interactive lab components (`function_plotter`, `gradient_descent`) with manifests
+| mixup_on | ideas_in_shadow |
+|---|---|
+| Derivative | 13 |
+| Learning Rate | 0 |
 
----
+**Where else does this idea show up?**
+
+```cypher
+MATCH (d:Concept {name: 'Derivative'})-[:PREREQUISITE_OF|APPLIES_TO]->(n:Concept)
+WHERE n.subject <> d.subject
+RETURN n.subject AS subject, collect(DISTINCT n.name) AS ideas
+ORDER BY subject
+```
+
+| subject | ideas |
+|---|---|
+| ai | Gradient Descent |
+| chemistry | Reaction Rate |
+| physics | Velocity |
+
+**What should I shore up before gradient descent?**
+
+```cypher
+MATCH path = (c:Concept)-[:PREREQUISITE_OF*1..5]->(:Concept {id: 'gradient-descent'})
+WHERE c.mastery < 0.6
+RETURN c.name AS idea, c.subject AS subject, c.mastery AS mastery, min(length(path)) AS steps_away
+ORDER BY steps_away DESC, mastery
+```
+
+| idea | subject | mastery | steps_away |
+|---|---|---|---|
+| Partial Derivative | maths | 0.30 | 2 |
+| Tangent Line | maths | 0.45 | 2 |
+| Gradient Vector | maths | 0.28 | 1 |
+| Derivative | maths | 0.32 | 1 |
+| Optimization | ai | 0.58 | 1 |
+
+<details>
+<summary><b>🔍 Run these yourself with the Relate CLI</b></summary>
+<br>
+
+Run the desktop app once and pick the sample, so that every subject is in the store. Close it, then query a **copy** so your learner stays as it is.
+
+macOS and Linux:
+
+```bash
+cp data/learner.rl /tmp/look.rl
+relate query -d /tmp/look.rl --markdown "MATCH (c:Concept) RETURN c.subject, count(*) ORDER BY c.subject"
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item data/learner.rl $env:TEMP/look.rl
+relate query -d $env:TEMP/look.rl --markdown "MATCH (c:Concept) RETURN c.subject, count(*) ORDER BY c.subject"
+```
+
+Checked with Relate CLI 1.5.0.
+
+</details>
+
+## 🤖 How the tutor works
+
+```mermaid
+flowchart LR
+    L(["Learner"]) -- "asks" --> T["Tutor<br/>model with tools"]
+    T -- "paths, mix-ups, bridges" --> R[("Relate<br/>learner.rl")]
+    T -- "drives" --> I["Instruments<br/>and drawings"]
+    T -- "sets" --> C["Check card"]
+    I --> L
+    C -- "answer, sureness, reason" --> A["Assessor"]
+    A -- "one transaction:<br/>Check, Misconception, mastery" --> R
+    R -- "map relights" --> L
+```
+
+The tutor is told to look at the graph before teaching and to say why it chose its starting point. Answers to check cards are graded by the assessor, not by the tutor.
+
+<details>
+<summary><b>🧰 The tutor's tools</b></summary>
+<br>
+
+| Group | Tools |
+|---|---|
+| Read the map | `get_subgraph` · `learning_path` · `find_bridges` · `blocking_misconceptions` · `suggest_next` |
+| Change the map | `add_concept` · `add_edge` · `update_mastery` · `record_misconception` · `resolve_misconception` · `log_check` |
+| Teach | `ask_check_question` · `open_component` · `close_component` · `arrange_layout`, plus each instrument's own actions |
+| Notes | `vault_list` · `vault_read` · `vault_create_note` · `vault_suggest_edit` · `save_session_summary` |
+
+Graph tools run openCypher against the embedded store. Errors from Relate go back to the model word for word, so it can correct itself.
+
+</details>
+
+<details>
+<summary><b>🧩 Adding an instrument</b></summary>
+<br>
+
+Create a folder in [`components/`](components) with a `manifest.ts` (what it teaches, its state and actions) and a React component. The app finds it by itself, the tutor gains a tool for each action, and the graph gains a `Component` node that `TEACHES` its ideas.
+
+</details>
+
+## 🗄️ Where your data lives
+
+| How you run it | Folder |
+|---|---|
+| Development (`npm run tauri:dev`) | this repository |
+| Installed app, Windows | `%APPDATA%\ai.lumen.learninglab` |
+| Installed app, macOS (untested) | `~/Library/Application Support/ai.lumen.learninglab` |
+| Installed app, Linux (untested) | `~/.local/share/ai.lumen.learninglab` |
+| Anywhere you like | set `LUMEN_HOME` |
+
+| Inside it | What |
+|---|---|
+| `data/learner.rl` | the Relate store. `LUMEN_STORE` points somewhere else |
+| `vault/` | your notes, one Markdown file per idea |
+| `notebooks/` | session summaries |
+| `sessions/` | logs of what the tutor, the assessor and you did |
+
+The committed [`data/learner.rl`](data/learner.rl) is the starting sample for maths, physics and AI. Chemistry comes from [`data/packs/chemistry.cypher`](data/packs/chemistry.cypher) and is added when the app first opens the store, which makes **63 ideas with 94 links** between them.
+
+**What leaves your machine:** your messages, and the parts of your graph and notes that a lesson needs, go to the model provider you chose.
+
+## 🛠️ Development
+
+```bash
+npm test             # front-end tests (Vitest)
+npm run test:rust    # Rust tests: graph tools, assessor, transactions
+npm run build        # type-check and build the front end
+npm run seed         # rebuild data/learner.rl from the seed and packs
+npm run tauri:build  # build the installer
+```
+
+> [!WARNING]
+> `npm run seed` and `npm run reset` **replace** the store and your progress in it.
+
+<details>
+<summary><b>🗂️ Project layout</b></summary>
+<br>
+
+```text
+components/            instruments: function plotter, gradient descent, reaction kinetics
+data/                  learner.rl, seed.cypher, subject packs
+src/                   React front end: map, lesson, notes, drawings
+src-tauri/src/
+├── graph/             everything that talks to Relate
+├── agent/             tutor, assessor, providers, keychain
+├── storage/           notes and lessons on disk
+├── paths.rs           where data lives
+└── lib.rs             commands the front end calls
+```
+
+</details>
+
+## 🩺 Troubleshooting
+
+<details>
+<summary><b>Port 1420 is refused (<code>EACCES</code>)</b></summary>
+<br>
+
+Windows sometimes reserves a block of ports that includes 1420. Check with:
+
+```powershell
+netsh int ipv4 show excludedportrange protocol=tcp
+```
+
+For the browser preview, run `npm run dev -- --port 5173`. For the desktop app, create a file `port.json`:
+
+```json
+{ "build": { "devUrl": "http://localhost:5173", "beforeDevCommand": "npm run dev -- --port 5173" } }
+```
+
+then run `npm run tauri:dev -- --config port.json`.
+
+</details>
+
+<details>
+<summary><b>The tutor says it has no key</b></summary>
+<br>
+
+Add one in Settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>), or set the environment variable in the same terminal you start the app from.
+
+</details>
+
+<details>
+<summary><b>"… sent an empty reply" after a quiz card</b></summary>
+<br>
+
+A known issue seen with `gemini-3.5-flash`: the model sometimes ends its turn with nothing after it has already written its lesson and set the check. The lesson and card above the message still work, so answer the card and carry on.
+
+</details>
+
+## 🧱 What was built
+
+- **Relate layer** in Rust: single-file persistence, subject packs, parameterised openCypher tools, transactions with retry, and a mirror of the notes into the graph.
+- **Tutor and assessor:** streaming tool calls for three providers, and grading that records the answer, any mix-up and the new mastery together.
+- **Three instruments** found automatically from their manifests, and a drawing language for other topics.
+- **Map, lessons and notes** in React, with two themes, a browser preview and a start-from-empty mode.
 
 ## License
 
 [MIT](LICENSE)
 
----
-
-## What I built during the hackathon
-
-1. **Embedded Relate Rust Graph Layer (`src-tauri/src/graph/`)**: Single-file `.rl` persistence, `LUMEN_STORE` override, reproducible `seed`/`reset` CLI, 12+ parameterized openCypher graph tools, and full Rust unit tests including concurrent transaction tests.
-2. **Graph-First Agent Harness & Assessor (`src-tauri/src/agent/`)**: Streaming Claude Messages API tool loop, dynamic `<componentId>__<action>` tool generation from component manifests, OS keychain API key management, and a backend **Assessor** that grades check answers (strict matching, numeric tolerance, MCQ labels) and writes check/mastery/misconception updates atomically in a single Relate transaction.
-3. **Auto-Discovered Interactive Components (`components/`)**:
-   - **Function Plotter (Maths)**: 60fps Canvas curve plotting, draggable $x_0$, animated tangent line & rise/run triangle, height $f(x_0)$ vs. slope $f'(x_0)$ readout, tutor cursor badge.
-   - **Gradient Descent Visualizer (AI/ML)**: 1D loss curve + tangent bridge & 2D contour surface, learning rate slider (convergence / oscillation / divergence), step-by-step and continuous play modes.
-4. **Live Knowledge Graph View (`src/components/GraphView.tsx`)**: Force-directed Cytoscape.js visualization with mastery color gradient, importance sizing, due-for-review halo, first-class Misconception diamond nodes, Learning Path highlight mode, subject filters, live animated updates, and Node Inspector with "Teach me this".
-5. **Scholarly Study-Room UI & Persistence**: Light/dark themes, Source Serif 4 + JetBrains Mono + KaTeX rendering, collapsible tool activity chips, interactive comprehension check cards, cross-session misconception recall on launch, and Markdown + KaTeX session notebooks.
+<div align="center">
+<br>
+<sub>Built for the Relate by Neo4j Hackathon</sub>
+</div>
