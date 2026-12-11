@@ -139,6 +139,12 @@ The paths below are relative to that folder:
 
 ---
 
+## License
+
+[MIT](LICENSE)
+
+---
+
 ## What I built during the hackathon
 
 1. **Embedded Relate Rust Graph Layer (`src-tauri/src/graph/`)**: Single-file `.rl` persistence, `LUMEN_STORE` override, reproducible `seed`/`reset` CLI, 12+ parameterized openCypher graph tools, and full Rust unit tests including concurrent transaction tests.

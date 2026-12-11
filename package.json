@@ -1,6 +1,7 @@
 {
   "name": "lumen",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "description": "Lumen — An Agentic Learning Lab built on Relate by Neo4j",
   "type": "module",
