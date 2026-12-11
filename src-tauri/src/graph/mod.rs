@@ -3,6 +3,7 @@ pub mod packs;
 pub mod start;
 pub mod tools;
 pub mod types;
+pub mod vector;
 
 use anyhow::{anyhow, Context, Result};
 use relate::{Database, QueryResult, Value};
@@ -63,6 +64,10 @@ impl GraphStore {
         }
         // New subjects reach existing stores too, without touching what's there.
         store.apply_subject_packs();
+        // Vectors are an extra: if they cannot be applied the map still works.
+        if let Err(e) = store.apply_embeddings_json(vector::EMBEDDINGS_JSON) {
+            eprintln!("[lumen] could not apply idea embeddings: {e}");
+        }
         Ok(store)
     }
 

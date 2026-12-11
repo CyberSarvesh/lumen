@@ -1,4 +1,5 @@
 pub mod assessor;
+pub mod embed;
 pub mod keychain;
 pub mod prompt;
 
@@ -80,6 +81,18 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                     "target_id": { "type": "string" }
                 },
                 "required": ["target_id"]
+            }
+        }),
+        json!({
+            "name": "find_similar_ideas",
+            "description": "Vector search in Relate: the ideas closest in meaning to concept_id (cosine over stored embeddings, via a vector index), across all subjects. Each result says whether the learner's map already links it to concept_id; `linked: false` is a connection the map is missing and a good cross-subject bridge to explain.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "concept_id": { "type": "string", "description": "e.g. 'derivative'" },
+                    "limit": { "type": "integer", "description": "How many to return (default 5, max 10)" }
+                },
+                "required": ["concept_id"]
             }
         }),
         json!({
@@ -391,6 +404,11 @@ pub fn execute_tool(
         "find_bridges" => {
             let tid = input.get("target_id").and_then(|v| v.as_str()).unwrap_or("");
             off_map(store.find_bridges(tid).map(|r| json!(r)))
+        }
+        "find_similar_ideas" => {
+            let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
+            let k = input.get("limit").and_then(|v| v.as_u64()).unwrap_or(5).clamp(1, 10) as usize;
+            off_map(store.similar_ideas(cid, k).map(|r| json!(r)))
         }
         "blocking_misconceptions" => {
             let tid = input.get("target_id").and_then(|v| v.as_str());

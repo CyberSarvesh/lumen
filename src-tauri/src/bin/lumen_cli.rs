@@ -34,6 +34,32 @@ fn main() -> Result<()> {
             println!("Misconceptions: {}", full.misconceptions.len());
             println!("Sessions: {}", full.sessions.len());
         }
+        "embed" => {
+            // Embed every idea in the sample graph with Gemini and write data/embeddings.json.
+            // Works on an in-memory copy, so the real store is never touched.
+            use lumen_lib::agent::{embed, keychain};
+            let key = keychain::get_provider_key(keychain::LlmProvider::Gemini)
+                .ok_or_else(|| anyhow::anyhow!("No Gemini key: add one in Settings or set GEMINI_API_KEY"))?;
+            let store = GraphStore::open_memory()?;
+            store.execute_cypher_script(lumen_lib::graph::SEED_CYPHER)?;
+            store.add_missing_subjects()?;
+            let texts = store.concept_texts()?;
+            println!("Embedding {} ideas with {} ({} numbers each)...", texts.len(), embed::EMBED_MODEL, embed::EMBED_DIMS);
+            let rt = tokio::runtime::Runtime::new()?;
+            let vecs = rt.block_on(embed::embed_texts(&key, &texts.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>()))?;
+            let vectors: serde_json::Map<String, serde_json::Value> = texts
+                .iter()
+                .zip(vecs)
+                .map(|((id, _), v)| {
+                    let rounded: Vec<f64> = v.iter().map(|x| (*x as f64 * 1e5).round() / 1e5).collect();
+                    (id.clone(), serde_json::json!(rounded))
+                })
+                .collect();
+            let out = lumen_lib::paths::data_root().join("data").join("embeddings.json");
+            let doc = serde_json::json!({ "model": embed::EMBED_MODEL, "dims": embed::EMBED_DIMS, "vectors": vectors });
+            std::fs::write(&out, serde_json::to_string(&doc)?)?;
+            println!("Wrote {}", out.display());
+        }
         "export-demo" => {
             // Seed an in-memory store (never touches data/learner.rl) and dump what the
             // UI reads, so the frontend can run in a plain browser for design work and demos.
