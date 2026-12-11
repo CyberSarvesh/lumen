@@ -129,7 +129,7 @@ npm run build        # Type-check and build the frontend bundle
 
 A development build (`npm run tauri:dev`) keeps everything in this repository. An installed copy keeps it in your app-data folder (`%APPDATA%\ai.lumen.learninglab` on Windows), and the starting map and notes are built into the app. Set `LUMEN_HOME=/some/folder` to use another folder in either case.
 
-The paths below are relative to that folder:
+In this repository (`data/seed.cypher` and `components/` are source files and are not copied to app-data):
 
 - [`data/learner.rl`](data/learner.rl) — Seeded single-file Relate database (overridable via `LUMEN_STORE=/path/to/custom.rl`)
 - [`data/seed.cypher`](data/seed.cypher) — Readable openCypher script used to generate `data/learner.rl`
