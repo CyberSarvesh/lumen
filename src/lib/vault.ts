@@ -151,7 +151,7 @@ export function fadingFirst(
 
 /* ------------------------------------------------------- preview store */
 
-const SEED = import.meta.glob<string>("/vault/*.md", { query: "?raw", import: "default", eager: true });
+const SEED = import.meta.glob<string>("/src-tauri/starter/vault/*.md", { query: "?raw", import: "default", eager: true });
 // Each preview pack keeps its own vault (the seeded pack under the original keys).
 const KEY = () => packKey("lumen.vault");
 const SUG_KEY = () => packKey("lumen.vaultSuggestions");
