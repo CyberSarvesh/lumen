@@ -1,5 +1,5 @@
 use crate::graph::types::*;
-use crate::graph::{v_list, v_str, val_bool, val_f64, val_i64, val_str, val_str_list, GraphStore};
+use crate::graph::{v_list, v_str, val_bool, val_f64, val_i64, val_str, val_str_list, GraphStore, TracedConn};
 use anyhow::{anyhow, Result};
 use chrono::{Duration, Utc};
 use relate::Value;
@@ -423,7 +423,7 @@ impl GraphStore {
                     "reasoning".to_string(),
                     reflection.reasoning.as_deref().map(v_str).unwrap_or(Value::Null),
                 );
-                conn.query_with_params(
+                conn.traced_with_params(
                     "MATCH (k:Check {id: $id}) SET k.confidence = $confidence, k.reasoning = $reasoning",
                     p,
                 )
@@ -464,7 +464,7 @@ impl GraphStore {
             p.insert("resolved_at".to_string(), v_str(now.as_str()));
 
             let res = conn
-                .query_with_params(
+                .traced_with_params(
                     "MATCH (c:Concept)-[:HAS_MISCONCEPTION]->(m:Misconception {id: $mid})
                      SET m.resolved = true,
                          m.resolution_evidence = $evidence,
@@ -623,7 +623,7 @@ impl GraphStore {
             let mut p = BTreeMap::new();
             p.insert("id".to_string(), v_str(concept_id));
             let held = conn
-                .query_with_params(
+                .traced_with_params(
                     "MATCH (c:Concept {id: $id})-[:PREREQUISITE_OF]->(d:Concept) RETURN d.name ORDER BY d.name",
                     p.clone(),
                 )
@@ -638,7 +638,7 @@ impl GraphStore {
                 "MATCH (c:Concept {id: $id})-[:HAS_MISCONCEPTION]->(m:Misconception) DETACH DELETE m",
                 "MATCH (c:Concept {id: $id}) DETACH DELETE c",
             ] {
-                conn.query_with_params(q, p.clone()).map_err(|e| anyhow!("{}", e))?;
+                conn.traced_with_params(q, p.clone()).map_err(|e| anyhow!("{}", e))?;
             }
             Ok(c.name.clone())
         })
@@ -958,7 +958,7 @@ impl GraphStore {
             p.insert("ended_at".to_string(), v_str(ended.as_str()));
             p.insert("summary".to_string(), v_str(sum.as_str()));
 
-            conn.query_with_params(
+            conn.traced_with_params(
                 "MERGE (s:Session {id: $id})
                  SET s.started_at = $started_at,
                      s.ended_at = $ended_at,
@@ -971,7 +971,7 @@ impl GraphStore {
                 let mut ep = BTreeMap::new();
                 ep.insert("sid".to_string(), v_str(sid.as_str()));
                 ep.insert("cid".to_string(), v_str(cid.as_str()));
-                conn.query_with_params(
+                conn.traced_with_params(
                     "MATCH (s:Session {id: $sid}), (c:Concept {id: $cid})
                      MERGE (s)-[:COVERED]->(c)",
                     ep,
@@ -1046,7 +1046,7 @@ pub(crate) fn tx_read_concept(conn: &mut relate::Connection, concept_id: &str) -
     let mut p = BTreeMap::new();
     p.insert("id".to_string(), v_str(concept_id));
     let res = conn
-        .query_with_params(&format!("MATCH (c:Concept {{id: $id}}) {CONCEPT_RETURN}"), p)
+        .traced_with_params(&format!("MATCH (c:Concept {{id: $id}}) {CONCEPT_RETURN}"), p)
         .map_err(|e| anyhow!("{}", e))?;
     let row = res
         .rows
@@ -1065,7 +1065,7 @@ pub(crate) fn tx_update_mastery(
     let mut p = BTreeMap::new();
     p.insert("id".to_string(), v_str(concept_id));
     let cur = conn
-        .query_with_params(
+        .traced_with_params(
             "MATCH (c:Concept {id: $id}) RETURN c.mastery, c.confidence",
             p,
         )
@@ -1098,7 +1098,7 @@ pub(crate) fn tx_update_mastery(
     up.insert("evidence".to_string(), v_str(evidence));
 
     let res = conn
-        .query_with_params(
+        .traced_with_params(
             &format!(
                 "MATCH (c:Concept {{id: $id}})
                  SET c.mastery = $mastery,
@@ -1126,7 +1126,7 @@ pub(crate) fn tx_update_mastery(
     hp.insert("at".to_string(), v_str(now_iso().as_str()));
     hp.insert("source".to_string(), v_str(source));
     hp.insert("evidence".to_string(), v_str(evidence));
-    conn.query_with_params(
+    conn.traced_with_params(
         "MATCH (c:Concept {id: $id})
          CREATE (p:MasteryPoint {
            concept_id: $id,
@@ -1163,7 +1163,7 @@ pub(crate) fn tx_record_misconception(
     let mut check_p = BTreeMap::new();
     check_p.insert("cid".to_string(), v_str(concept_id));
     let c_res = conn
-        .query_with_params("MATCH (c:Concept {id: $cid}) RETURN c.name", check_p)
+        .traced_with_params("MATCH (c:Concept {id: $cid}) RETURN c.name", check_p)
         .map_err(|e| anyhow!("{}", e))?;
     if c_res.rows.is_empty() {
         return Err(anyhow!("Concept '{}' not found", concept_id));
@@ -1178,7 +1178,7 @@ pub(crate) fn tx_record_misconception(
     p.insert("statement".to_string(), v_str(stmt));
     p.insert("first_seen".to_string(), v_str(now.as_str()));
 
-    conn.query_with_params(
+    conn.traced_with_params(
         "MATCH (c:Concept {id: $cid})
          CREATE (m:Misconception {
            id: $mid,
@@ -1224,7 +1224,7 @@ pub(crate) fn tx_log_check(
     p.insert("at".to_string(), v_str(now.as_str()));
 
     let res = conn
-        .query_with_params(
+        .traced_with_params(
             "MATCH (c:Concept {id: $cid})
              CREATE (k:Check {
                id: $id,
@@ -1250,7 +1250,7 @@ pub(crate) fn tx_log_check(
         mp.insert("kid".to_string(), v_str(check_id.as_str()));
         mp.insert("mid".to_string(), v_str(mid));
         let linked = conn
-            .query_with_params(
+            .traced_with_params(
                 "MATCH (k:Check {id: $kid}), (m:Misconception {id: $mid})
                  CREATE (k)-[:REVEALED]->(m)
                  RETURN k.id",
@@ -1293,6 +1293,33 @@ mod tests {
         assert_eq!(full.misconceptions.len(), 2);
         assert_eq!(full.sessions.len(), 3);
         assert!(full.edges.len() >= 70);
+    }
+
+    #[test]
+    fn the_statements_a_tool_ran_are_kept_for_the_lesson_to_show() {
+        let store = seeded_memory_store();
+
+        let (path, traces) = crate::graph::tracing_queries(|| store.learning_path("gradient-descent"));
+        assert!(path.is_ok());
+        assert!(!traces.is_empty());
+        assert!(traces.iter().all(|t| !t.write && t.error.is_none()));
+        let t = traces.iter().find(|t| t.cypher.contains("PREREQUISITE_OF")).expect("a path query");
+        assert!(!t.cypher.contains('\n') && !t.cypher.contains("  "), "whitespace is collapsed");
+        assert_eq!(t.params.get("target").or(t.params.get("id")).map(|s| s.as_str()), Some("'gradient-descent'"));
+        // A list parameter reads as a list, not as Rust debug text.
+        let listy = traces.iter().find_map(|t| t.params.get("ids")).expect("a query with a list parameter");
+        assert!(listy.starts_with("['") && !listy.contains("String("), "{listy}");
+
+        // A write, in a transaction, is noted too and marked as a write.
+        let (w, traces) = crate::graph::tracing_queries(|| store.update_mastery("derivative", 0.1, "test"));
+        assert!(w.is_ok());
+        assert!(traces.iter().any(|t| t.write && t.cypher.contains("MasteryPoint")));
+
+        // Outside the wrapper nothing is kept, and a failing statement says why.
+        assert!(store.learning_path("gradient-descent").is_ok());
+        let (bad, traces) = crate::graph::tracing_queries(|| store.query("THIS IS NOT CYPHER"));
+        assert!(bad.is_err());
+        assert!(traces[0].error.is_some());
     }
 
     #[test]

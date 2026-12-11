@@ -11,10 +11,12 @@ import type {
   ConceptNode,
   FullGraphResponse,
   LearningPathResponse,
+  QueryTrace,
   ToolChip,
   TutorTurn,
   VaultNote,
 } from "../types/lumen";
+import { formatMicros, summariseQueries, tokenizeCypher } from "../lib/cypherView";
 import { keepOffer, keepRequest } from "../lib/keep";
 import { BookmarkPlus, Check as CheckIcon, FileText, Plus } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
@@ -408,12 +410,47 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
   );
 };
 
+/** One openCypher statement Relate ran, with what it was given and what came back. */
+const QueryBlock: React.FC<{ q: QueryTrace }> = ({ q }) => {
+  const params = Object.entries(q.params);
+  return (
+    <figure className={`cypher ${q.write ? "is-write" : ""} ${q.error ? "is-error" : ""}`}>
+      <pre className="cypher-code">
+        <code>
+          {tokenizeCypher(q.cypher).map((t, i) => (
+            <span key={i} className={t.kind === "text" ? undefined : `cy-${t.kind}`}>
+              {t.text}
+            </span>
+          ))}
+        </code>
+      </pre>
+      <figcaption>
+        {params.length > 0 && (
+          <span className="cypher-params">
+            {params.map(([k, v]) => (
+              <span key={k}>
+                <b>${k}</b> = {v}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="cypher-meta">
+          {q.error
+            ? `failed: ${q.error}`
+            : `${q.write ? "changed the graph · " : ""}${q.rows} ${q.rows === 1 ? "row" : "rows"} · ${formatMicros(q.micros)}`}
+        </span>
+      </figcaption>
+    </figure>
+  );
+};
+
 /** What the tutor did behind the prose, in a single quiet line. */
 const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
   const running = tools.some((t) => !t.done);
   const failed = tools.filter((t) => t.isError).length;
   const phrases = [...new Set(tools.map((t) => toolPhrase(t.name)))];
   const current = tools.find((t) => !t.done);
+  const asked = summariseQueries(tools);
   return (
     <details className={`trace ${running ? "is-running" : ""}`}>
       <summary aria-live="polite">
@@ -433,12 +470,26 @@ const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
           </span>
         )}
         {failed > 0 && <span className="trace-failed"> ({failed} failed and retried)</span>}
+        {asked.total > 0 && (
+          <span
+            className="trace-cypher"
+            title="Open to see the openCypher statements Relate ran for this reply"
+          >
+            {asked.total} Cypher {asked.total === 1 ? "query" : "queries"}
+          </span>
+        )}
       </summary>
       <ol className="trace-list">
         {tools.map((t) => (
           <li key={t.id} className={t.isError ? "is-error" : ""}>
             <code>{t.name}</code>
-            <pre>{JSON.stringify({ input: t.input, output: t.output }, null, 2)}</pre>
+            {(t.queries ?? []).map((q, i) => (
+              <QueryBlock key={i} q={q} />
+            ))}
+            <details className="trace-raw">
+              <summary>{t.queries?.length ? "What the tool was given, and what it returned" : "Input and output"}</summary>
+              <pre>{JSON.stringify({ input: t.input, output: t.output }, null, 2)}</pre>
+            </details>
           </li>
         ))}
       </ol>

@@ -165,12 +165,24 @@ export interface NotebookPage {
   updated_at: string;
 }
 
+/** One openCypher statement Relate ran for a tool call, as the backend noted it. */
+export interface QueryTrace {
+  cypher: string;
+  params: Record<string, string>;
+  rows: number;
+  write: boolean;
+  micros: number;
+  error?: string | null;
+}
+
 export interface ToolChip {
   id: string;
   name: string;
   category: "graph" | "component" | "workspace" | "assessor";
   input: Record<string, unknown>;
   output?: unknown;
+  /** What this call asked of the graph. Empty for the browser preview's scripted tutor. */
+  queries?: QueryTrace[];
   isError?: boolean;
   done: boolean;
 }

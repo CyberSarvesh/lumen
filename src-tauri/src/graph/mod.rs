@@ -6,6 +6,7 @@ pub mod types;
 
 use anyhow::{anyhow, Context, Result};
 use relate::{Database, QueryResult, Value};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -111,8 +112,7 @@ impl GraphStore {
             .db
             .connect()
             .map_err(|e| anyhow!("Relate connect error: {}", e))?;
-        conn.query(cypher)
-            .map_err(|e| anyhow!("{}", e))
+        conn.traced_with_params(cypher, BTreeMap::new())
     }
 
     /// Run a parameterized Cypher query. Errors are preserved verbatim for agent self-correction.
@@ -125,8 +125,7 @@ impl GraphStore {
             .db
             .connect()
             .map_err(|e| anyhow!("Relate connect error: {}", e))?;
-        conn.query_with_params(cypher, params)
-            .map_err(|e| anyhow!("{}", e))
+        conn.traced_with_params(cypher, params)
     }
 
     /// Execute a closure inside an explicit Relate transaction (`BEGIN` / `COMMIT` / `ROLLBACK`),
@@ -189,6 +188,107 @@ impl GraphStore {
             count += 1;
         }
         Ok(count)
+    }
+}
+
+/// One openCypher statement Relate ran while the tutor used a tool, kept so the
+/// lesson can show the learner exactly what was asked of the graph.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct QueryTrace {
+    /// The statement, with its whitespace collapsed to single spaces.
+    pub cypher: String,
+    /// Parameter values, shortened for display.
+    pub params: BTreeMap<String, String>,
+    /// Rows it returned.
+    pub rows: usize,
+    /// Whether it changes the graph.
+    pub write: bool,
+    pub micros: u64,
+    /// Relate's own error text when it failed.
+    pub error: Option<String>,
+}
+
+thread_local! {
+    static TRACE: RefCell<Option<Vec<QueryTrace>>> = const { RefCell::new(None) };
+}
+
+/// Most statements one tool call keeps, and the longest text kept of each.
+const TRACE_MAX_QUERIES: usize = 40;
+const TRACE_MAX_CYPHER: usize = 1500;
+const TRACE_MAX_PARAM: usize = 90;
+
+/// Run `f` and return what it returned together with every statement it ran
+/// through the graph layer on this thread. Nothing is recorded outside it.
+pub fn tracing_queries<T>(f: impl FnOnce() -> T) -> (T, Vec<QueryTrace>) {
+    TRACE.with(|t| *t.borrow_mut() = Some(Vec::new()));
+    let out = f();
+    let traces = TRACE.with(|t| t.borrow_mut().take()).unwrap_or_default();
+    (out, traces)
+}
+
+fn shorten(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max).collect();
+    out.push('…');
+    out
+}
+
+/// A parameter as a person would write it: `['a', 'b']`, not Rust's debug text.
+fn show_param(v: &Value) -> String {
+    match v {
+        Value::List(items) => format!("[{}]", items.iter().map(show_param).collect::<Vec<_>>().join(", ")),
+        Value::String(s) => format!("'{}'", s),
+        other => val_str(other),
+    }
+}
+
+fn is_write(cypher: &str) -> bool {
+    let up = cypher.to_uppercase();
+    ["CREATE ", "MERGE ", " SET ", "DELETE ", "REMOVE "].iter().any(|k| up.contains(k))
+}
+
+fn record_query(
+    cypher: &str,
+    params: &BTreeMap<String, Value>,
+    outcome: &Result<QueryResult>,
+    started: std::time::Instant,
+) {
+    TRACE.with(|t| {
+        let mut slot = t.borrow_mut();
+        let Some(list) = slot.as_mut() else { return };
+        if list.len() >= TRACE_MAX_QUERIES {
+            return;
+        }
+        let flat = cypher.split_whitespace().collect::<Vec<_>>().join(" ");
+        list.push(QueryTrace {
+            write: is_write(&flat),
+            cypher: shorten(&flat, TRACE_MAX_CYPHER),
+            params: params
+                .iter()
+                .map(|(k, v)| (k.clone(), shorten(&show_param(v), TRACE_MAX_PARAM)))
+                .collect(),
+            rows: outcome.as_ref().map(|r| r.rows.len()).unwrap_or(0),
+            micros: started.elapsed().as_micros() as u64,
+            error: outcome.as_ref().err().map(|e| shorten(&e.to_string(), 300)),
+        });
+    });
+}
+
+/// `Connection::query_with_params` that also notes the statement for
+/// [`tracing_queries`]. Errors come back as Relate wrote them.
+pub trait TracedConn {
+    fn traced_with_params(&mut self, cypher: &str, params: BTreeMap<String, Value>) -> Result<QueryResult>;
+}
+
+impl TracedConn for relate::Connection {
+    fn traced_with_params(&mut self, cypher: &str, params: BTreeMap<String, Value>) -> Result<QueryResult> {
+        let started = std::time::Instant::now();
+        let shown = params.clone();
+        let outcome = self.query_with_params(cypher, params).map_err(|e| anyhow!("{}", e));
+        record_query(cypher, &shown, &outcome, started);
+        outcome
     }
 }
 

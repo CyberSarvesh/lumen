@@ -190,10 +190,11 @@ In the desktop app, with the sample learner and a key set:
 
 1. **See the shadow.** On the map, press **Show me** on the Derivative mix-up. Violet spreads over what rests on it.
 2. **Clear it up.** Press **Clear it up**. The tutor reads your map, plots a curve and draws the tangent.
-3. **Answer the check.** Say how sure you are and why, then watch Derivative brighten.
-4. **Cross subjects.** Ask: *"Where does the derivative show up in chemistry?"*
-5. **Read the notes.** Open **Notes**, then **Derivative**, and follow a `[[link]]`.
-6. **Start from nothing.** In Settings choose **Start over**, then **Start from scratch**, and ask about anything. This erases the map and keeps your notes.
+3. **Open the trace.** Click the quiet line above the tutor's reply ("… Cypher queries") to read the openCypher it ran against Relate.
+4. **Answer the check.** Say how sure you are and why, then watch Derivative brighten.
+5. **Cross subjects.** Ask: *"Where does the derivative show up in chemistry?"*
+6. **Read the notes.** Open **Notes**, then **Derivative**, and follow a `[[link]]`.
+7. **Start from nothing.** In Settings choose **Start over**, then **Start from scratch**, and ask about anything. This erases the map and keeps your notes.
 
 A model writes the lessons, so wording and steps differ from run to run.
 
@@ -295,6 +296,12 @@ ORDER BY steps_away DESC, mastery
 | Gradient Vector | maths | 0.28 | 1 |
 | Derivative | maths | 0.32 | 1 |
 | Optimization | ai | 0.58 | 1 |
+
+### See what the tutor asks the graph, live
+
+In the desktop app, every reply from the tutor carries a quiet line above it, such as **"8 Cypher queries"**. Open it to see the exact openCypher statements Relate ran for that reply, with their parameters, the number of rows each returned and how long it took. Statements that change the graph are marked. Nothing is mocked: these are recorded from the real calls (`GraphStore::query_params` and the transaction helpers) and sent to the screen alongside each tool result. The model never sees them, and they are not added to its history.
+
+<p align="center"><img src="docs/media/cypher.jpg" alt="The lesson's trace opened to show the openCypher the tutor ran: learning_path, blocking_misconceptions and find_bridges, with parameters, row counts and timings" width="80%"></p>
 
 ### Run them yourself
 

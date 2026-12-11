@@ -1886,6 +1886,88 @@ input[type="range"]:disabled {
   color: var(--text-soft);
 }
 
+/* What the tutor asked the graph: the openCypher Relate really ran. */
+.trace-cypher {
+  flex: none;
+  white-space: nowrap;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.trace-raw {
+  margin-top: 6px;
+}
+
+.trace-raw > summary {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.cypher {
+  margin: 6px 0 0;
+}
+
+.trace-list .cypher-code {
+  max-height: none;
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.cypher.is-write .cypher-code {
+  border-color: color-mix(in srgb, var(--k3500) 45%, var(--line));
+}
+
+.cypher.is-error .cypher-code {
+  border-color: var(--shadow-text);
+}
+
+.cy-kw {
+  color: var(--k3500);
+  font-weight: 600;
+}
+
+.cy-label {
+  color: var(--text);
+}
+
+.cy-param {
+  color: var(--shadow-text);
+}
+
+.cypher figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 4px;
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.cypher-params {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.cypher-params b {
+  font-weight: 500;
+  color: var(--shadow-text);
+}
+
+.cypher-meta {
+  font-variant-numeric: tabular-nums;
+}
+
 .instrument {
   margin: 36px 0;
 }

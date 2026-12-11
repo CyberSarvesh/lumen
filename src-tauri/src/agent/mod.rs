@@ -1215,11 +1215,16 @@ fn run_tool_calls(
             },
         );
 
-        let (output, is_error) = execute_tool(app, store, session_id, session_started_at, &name, &input);
+        // Note every statement Relate runs for this call, so the lesson can show
+        // the learner what the tutor asked the graph. It rides on the event only;
+        // the model never sees it and the saved history does not hold it.
+        let ((output, is_error), queries) = crate::graph::tracing_queries(|| {
+            execute_tool(app, store, session_id, session_started_at, &name, &input)
+        });
 
         let _ = app.emit(
             "agent:tool_result",
-            json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category }),
+            json!({ "id": id, "name": name, "output": output, "is_error": is_error, "category": category, "queries": queries }),
         );
         let _ = append_session_log(
             session_id,

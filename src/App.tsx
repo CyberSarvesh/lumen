@@ -12,6 +12,7 @@ import type {
   LearningPathResponse,
   MasteryPoint,
   NotebookPage,
+  QueryTrace,
   StartupRecall,
   TutorTurn,
   VaultNote,
@@ -490,10 +491,12 @@ export const App: React.FC = () => {
       )
     );
     subs.push(
-      onTauriEvent<{ id: string; output: unknown; is_error: boolean }>("agent:tool_result", (ev) =>
+      onTauriEvent<{ id: string; output: unknown; is_error: boolean; queries?: QueryTrace[] }>("agent:tool_result", (ev) =>
         patchLast((t) => ({
           ...t,
-          tools: t.tools.map((x) => (x.id === ev.id ? { ...x, output: ev.output, isError: ev.is_error, done: true } : x)),
+          tools: t.tools.map((x) =>
+            x.id === ev.id ? { ...x, output: ev.output, queries: ev.queries ?? [], isError: ev.is_error, done: true } : x
+          ),
         }))
       )
     );
