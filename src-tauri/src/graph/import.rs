@@ -4,6 +4,7 @@
 //! between two notes is a tie between their ideas.
 
 use crate::graph::packs::SUBJECTS;
+use crate::graph::types::ConceptNode;
 use crate::graph::{v_str, val_i64, GraphStore, TracedConn};
 use crate::storage::import::{copy_into, in_vault, Copied, Scan, SourceNote};
 use crate::storage::vault;
@@ -115,6 +116,15 @@ fn free_id(name: &str, taken: &HashSet<String>) -> String {
         .unwrap_or(base)
 }
 
+/// Whether the vault note names an idea that is no longer on the map.
+fn lost_idea(existing: &[vault::VaultNote], path: &str, ideas: &[ConceptNode]) -> bool {
+    existing
+        .iter()
+        .find(|v| v.path == path)
+        .and_then(|v| v.concept.as_deref())
+        .is_some_and(|c| !ideas.iter().any(|i| i.id == c))
+}
+
 /// Words that place a note in one of Lumen's subjects.
 const SUBJECT_WORDS: &[(&str, &[&str])] = &[
     (
@@ -196,6 +206,13 @@ impl GraphStore {
             .map(|n| {
                 let idea = ideas.iter().find(|c| c.name.eq_ignore_ascii_case(&n.title));
                 let status = match in_vault(&existing, &scan.folder, n) {
+                    // Its idea has gone (a fresh start keeps the notes), so it
+                    // can be brought back.
+                    Some(Copied::Already(path))
+                        if idea.is_none() && lost_idea(&existing, &path, &ideas) =>
+                    {
+                        NoteStatus::New
+                    }
                     Some(Copied::Already(_)) => NoteStatus::Imported,
                     Some(_) => NoteStatus::TitleTaken,
                     None if idea.is_some() => NoteStatus::OnMap,
@@ -213,7 +230,10 @@ impl GraphStore {
                 PlanNote {
                     rel: n.rel.clone(),
                     title: n.title.clone(),
-                    words: n.raw.split_whitespace().count(),
+                    words: vault::parse_note("note.md", &n.raw, String::new())
+                        .body
+                        .split_whitespace()
+                        .count(),
                     status,
                     concept_id: idea.map(|c| c.id.clone()),
                     subject: idea
@@ -463,6 +483,44 @@ mod tests {
         assert!(store
             .apply_import(&found, &vault_dir, &[pick("Soup.md", Some("cooking"))])
             .is_err());
+        std::fs::remove_dir_all(src).unwrap();
+        std::fs::remove_dir_all(vault_dir).unwrap();
+    }
+
+    #[test]
+    fn after_a_fresh_start_the_notes_can_bring_their_ideas_back() {
+        let src = folder(&[
+            ("Spring.md", "---\ntags: [physics]\n---\nTwo words"),
+            ("Jobs.md", "x"),
+        ]);
+        let vault_dir = folder(&[]);
+        let found = scan(&src, &vault_dir.join("no")).unwrap();
+        let picks = [
+            Pick {
+                rel: "Spring.md".into(),
+                subject: Some("physics".into()),
+            },
+            Pick {
+                rel: "Jobs.md".into(),
+                subject: None,
+            },
+        ];
+        GraphStore::open_memory()
+            .unwrap()
+            .apply_import(&found, &vault_dir, &picks)
+            .unwrap();
+
+        // A new, empty map over the same vault.
+        let plan = GraphStore::open_memory()
+            .unwrap()
+            .plan_import(&found, &vault_dir)
+            .unwrap();
+        let by = |t: &str| plan.notes.iter().find(|n| n.title == t).unwrap();
+        assert_eq!(
+            (by("Spring").status, by("Spring").words),
+            (NoteStatus::New, 2)
+        );
+        assert_eq!(by("Jobs").status, NoteStatus::Imported);
         std::fs::remove_dir_all(src).unwrap();
         std::fs::remove_dir_all(vault_dir).unwrap();
     }
