@@ -352,15 +352,23 @@ pub fn rewrite_links(body: &str, old: &str, new: &str) -> (String, usize) {
     (out, n)
 }
 
-/// Say which idea a note is about, if it doesn't say yet. The body is untouched.
+/// Say which idea a note is about, replacing what its front matter said before.
+/// The rest of the note is untouched. A note with no front matter is left alone.
 pub fn set_concept(dir: &Path, name: &str, concept: &str) -> Result<()> {
     let note = read_note(dir, name)?;
-    if note.concept.is_some() || front_matter_block(&note.content).is_empty() {
+    if front_matter_block(&note.content).is_empty() {
         return Ok(());
     }
     let eol = if note.content.contains("\r\n") { "\r\n" } else { "\n" };
-    let with = note.content.replacen(&format!("---{eol}"), &format!("---{eol}concept: {concept}{eol}"), 1);
-    write_note(dir, name, &with)?;
+    let mut lines: Vec<String> = note.content.split(eol).map(str::to_string).collect();
+    // Only look inside the block: the body may mention `concept:` too.
+    let end = lines.iter().skip(1).position(|l| l.trim_end() == "---").map_or(1, |i| i + 1);
+    let line = format!("concept: {concept}");
+    match lines[..end].iter().position(|l| l.starts_with("concept:")) {
+        Some(i) => lines[i] = line,
+        None => lines.insert(1, line),
+    }
+    write_note(dir, name, &lines.join(eol))?;
     Ok(())
 }
 

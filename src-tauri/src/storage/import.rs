@@ -54,7 +54,10 @@ pub struct KnownVault {
 /// Obsidian keeps the vaults it knows in `obsidian.json`. Lumen reads only
 /// their folder paths, to offer them by name; most recently used first.
 pub fn obsidian_vaults(config: &Path) -> Vec<KnownVault> {
-    let json: serde_json::Value = match std::fs::read_to_string(config).ok().and_then(|s| serde_json::from_str(&s).ok()) {
+    let json: serde_json::Value = match std::fs::read_to_string(config)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+    {
         Some(j) => j,
         None => return Vec::new(),
     };
@@ -71,7 +74,13 @@ pub fn obsidian_vaults(config: &Path) -> Vec<KnownVault> {
             }
             let name = Path::new(path).file_name()?.to_string_lossy().into_owned();
             let used = v.get("ts").and_then(|t| t.as_u64()).unwrap_or(0);
-            Some((used, KnownVault { name, path: path.to_string() }))
+            Some((
+                used,
+                KnownVault {
+                    name,
+                    path: path.to_string(),
+                },
+            ))
         })
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0));
@@ -281,14 +290,17 @@ fn vault_content(note: &SourceNote, source: &str, concept: Option<&str>) -> Stri
     out
 }
 
-/// Copy one note into the vault. Never overwrites a file.
+/// Copy one note into the vault. Never overwrites a file. `existing` is what the
+/// vault holds, read once by the caller; the copy is added to it, so a large
+/// import doesn't re-read the vault for every note.
 pub fn copy_into(
     vault_dir: &Path,
+    existing: &mut Vec<vault::VaultNote>,
     folder: &Path,
     note: &SourceNote,
     concept: Option<&str>,
 ) -> Result<Copied> {
-    if let Some(found) = in_vault(&vault::list_notes(vault_dir)?, folder, note) {
+    if let Some(found) = in_vault(existing, folder, note) {
         return Ok(found);
     }
     let base = vault::slugify(&note.title);
@@ -302,11 +314,9 @@ pub fn copy_into(
         })
         .find(|n| !vault_dir.join(n).exists())
         .ok_or_else(|| anyhow!("Too many notes named '{}'", note.title))?;
-    vault::write_note(
-        vault_dir,
-        &name,
-        &vault_content(note, &source_of(folder, &note.rel), concept),
-    )?;
+    let content = vault_content(note, &source_of(folder, &note.rel), concept);
+    vault::write_note(vault_dir, &name, &content)?;
+    existing.push(vault::parse_note(&name, &content, String::new()));
     Ok(Copied::New(name))
 }
 
@@ -427,8 +437,11 @@ pub(crate) mod tests {
         let vault_dir = folder(&[]);
         let found = scan(&src, &vault_dir.join("nowhere")).unwrap();
 
+        let mut existing = Vec::new();
+
         let first = copy_into(
             &vault_dir,
+            &mut existing,
             &found.folder,
             &found.notes[0],
             Some("chain-rule"),
@@ -444,11 +457,25 @@ pub(crate) mod tests {
 
         // Importing again changes nothing; a same-titled note is not doubled.
         assert_eq!(
-            copy_into(&vault_dir, &found.folder, &found.notes[0], None).unwrap(),
+            copy_into(
+                &vault_dir,
+                &mut existing,
+                &found.folder,
+                &found.notes[0],
+                None
+            )
+            .unwrap(),
             Copied::Already("chain-rule.md".into())
         );
         assert_eq!(
-            copy_into(&vault_dir, &found.folder, &found.notes[1], None).unwrap(),
+            copy_into(
+                &vault_dir,
+                &mut existing,
+                &found.folder,
+                &found.notes[1],
+                None
+            )
+            .unwrap(),
             Copied::TitleTaken("chain-rule.md".into())
         );
         assert_eq!(
@@ -470,7 +497,10 @@ pub(crate) mod tests {
             "3": { "path": at("Gone"), "ts": 3 }
         } });
         std::fs::write(&config, json.to_string()).unwrap();
-        let names: Vec<String> = obsidian_vaults(&config).into_iter().map(|v| v.name).collect();
+        let names: Vec<String> = obsidian_vaults(&config)
+            .into_iter()
+            .map(|v| v.name)
+            .collect();
         assert_eq!(names, ["New", "Old"]);
         assert!(obsidian_vaults(&root.join("none.json")).is_empty());
         std::fs::remove_dir_all(root).unwrap();

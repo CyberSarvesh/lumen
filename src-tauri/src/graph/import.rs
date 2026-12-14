@@ -200,6 +200,13 @@ impl GraphStore {
     pub fn plan_import(&self, scan: &Scan, vault_dir: &Path) -> Result<ImportPlan> {
         let ideas = self.get_full_graph(None)?.concepts;
         let existing = vault::list_notes(vault_dir)?;
+        // Every name a link can land on, gathered once.
+        let names: HashSet<String> = scan
+            .notes
+            .iter()
+            .map(|n| n.title.to_lowercase())
+            .chain(ideas.iter().map(|c| c.name.to_lowercase()))
+            .collect();
         let notes = scan
             .notes
             .iter()
@@ -222,10 +229,7 @@ impl GraphStore {
                     .links
                     .iter()
                     .filter(|l| !l.eq_ignore_ascii_case(&n.title))
-                    .filter(|l| {
-                        scan.notes.iter().any(|o| o.title.eq_ignore_ascii_case(l))
-                            || ideas.iter().any(|c| c.name.eq_ignore_ascii_case(l))
-                    })
+                    .filter(|l| names.contains(&l.to_lowercase()))
                     .count();
                 PlanNote {
                     rel: n.rel.clone(),
@@ -280,6 +284,8 @@ impl GraphStore {
             .map(|c| (c.name.to_lowercase(), c.id.clone()))
             .collect();
 
+        let on_map: HashSet<String> = taken.clone();
+        let mut existing = vault::list_notes(vault_dir)?;
         let mut result = ImportResult::default();
         let mut ideas: Vec<NewIdea> = Vec::new();
         let mut brought: Vec<(&SourceNote, String)> = Vec::new();
@@ -288,7 +294,16 @@ impl GraphStore {
                 continue;
             };
             let name = note.title.to_lowercase();
-            let known = by_name.get(&name).cloned();
+            // What an earlier copy says it is about, if that idea is still here.
+            let tied = match in_vault(&existing, &scan.folder, note) {
+                Some(Copied::Already(path)) => existing
+                    .iter()
+                    .find(|v| v.path == path)
+                    .and_then(|v| v.concept.clone())
+                    .filter(|c| on_map.contains(c)),
+                _ => None,
+            };
+            let known = tied.clone().or_else(|| by_name.get(&name).cloned());
             let fresh = match (&known, &pick.subject) {
                 (None, Some(subject)) => Some(NewIdea {
                     id: free_id(&note.title, &taken),
@@ -299,11 +314,18 @@ impl GraphStore {
                 _ => None,
             };
             let concept = known.or_else(|| fresh.as_ref().map(|i| i.id.clone()));
-            match copy_into(vault_dir, &scan.folder, note, concept.as_deref())? {
+            match copy_into(
+                vault_dir,
+                &mut existing,
+                &scan.folder,
+                note,
+                concept.as_deref(),
+            )? {
                 Copied::New(_) => result.notes += 1,
-                // Brought in before without an idea: it can have one now.
+                // Brought in before without an idea, or with one that has since
+                // gone: it can have one now.
                 Copied::Already(path) => {
-                    if let Some(c) = concept.as_deref() {
+                    if let (None, Some(c)) = (&tied, concept.as_deref()) {
                         vault::set_concept(vault_dir, &path, c)?;
                     }
                 }
@@ -521,6 +543,92 @@ mod tests {
             (NoteStatus::New, 2)
         );
         assert_eq!(by("Jobs").status, NoteStatus::Imported);
+
+        std::fs::remove_dir_all(src).unwrap();
+        std::fs::remove_dir_all(vault_dir).unwrap();
+    }
+
+    /// `cargo test -- --ignored --nocapture large_vault`
+    #[test]
+    #[ignore = "times a large import"]
+    fn large_vault() {
+        let files: Vec<(String, String)> = (0..1500)
+            .map(|i| {
+                (
+                    format!("Note {i}.md"),
+                    format!(
+                        "---\ntags: [maths]\n---\nSee [[Note {}]] and [[Note {}]].",
+                        (i + 1) % 1500,
+                        (i * 7) % 1500
+                    ),
+                )
+            })
+            .collect();
+        let refs: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(a, b)| (a.as_str(), b.as_str()))
+            .collect();
+        let src = folder(&refs);
+        let vault_dir = folder(&[]);
+        let store = GraphStore::open_memory().unwrap();
+        let mut t = std::time::Instant::now();
+        let mut lap = |what: &str| {
+            println!("{what}: {:.1?}", t.elapsed());
+            t = std::time::Instant::now();
+        };
+        let found = scan(&src, &vault_dir.join("no")).unwrap();
+        lap("scan");
+        let plan = store.plan_import(&found, &vault_dir).unwrap();
+        lap("plan");
+        let picks: Vec<Pick> = plan
+            .notes
+            .iter()
+            .map(|n| Pick {
+                rel: n.rel.clone(),
+                subject: n.subject.clone(),
+            })
+            .collect();
+        let done = store.apply_import(&found, &vault_dir, &picks).unwrap();
+        lap("apply");
+        store.mirror_vault(&vault_dir);
+        lap("mirror");
+        store.plan_import(&found, &vault_dir).unwrap();
+        lap("plan again");
+        assert_eq!((done.notes, done.ideas.len()), (1500, 1500));
+        std::fs::remove_dir_all(src).unwrap();
+        std::fs::remove_dir_all(vault_dir).unwrap();
+    }
+
+    #[test]
+    fn a_note_follows_its_idea_when_the_new_id_differs() {
+        let src = folder(&[("Spring.md", "boing")]);
+        let vault_dir = folder(&[]);
+        let found = scan(&src, &vault_dir.join("no")).unwrap();
+        let picks = [Pick {
+            rel: "Spring.md".into(),
+            subject: Some("physics".into()),
+        }];
+        let first = GraphStore::open_memory().unwrap();
+        first
+            .add_concept("spring", "Water spring", "physics", "A source.", 0.5, 0.5)
+            .unwrap();
+        assert_eq!(
+            first
+                .apply_import(&found, &vault_dir, &picks)
+                .unwrap()
+                .ideas,
+            ["spring-2"]
+        );
+
+        // On a new, empty map the id is free again, and the note moves to it.
+        let done = GraphStore::open_memory()
+            .unwrap()
+            .apply_import(&found, &vault_dir, &picks)
+            .unwrap();
+        assert_eq!(done.ideas, ["spring"]);
+        let note = vault::read_note(&vault_dir, "spring.md").unwrap();
+        assert_eq!(note.concept.as_deref(), Some("spring"));
+        assert_eq!(note.body.trim(), "boing");
         std::fs::remove_dir_all(src).unwrap();
         std::fs::remove_dir_all(vault_dir).unwrap();
     }
