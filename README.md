@@ -105,6 +105,16 @@ Markdown notes with `[[links]]` and KaTeX, mirrored into Relate. The tutor can s
 <tr>
 <td valign="top">
 
+### 📥 Bring the notes you already have
+In the desktop app, choose an Obsidian vault or any folder of Markdown notes (**Settings → Your data**, <kbd>Ctrl</kbd>+<kbd>K</kbd>, or **Start from your notes** on a new map). Lumen shows what it would add before adding anything:
+
+- Each note you tick is copied into Lumen's vault. Your folder is only read.
+- A note given one of the four subjects becomes an idea on your map, and `[[links]]` between notes become ties. A note can also come in as a note only.
+- New ideas start faint: having written about something is not the same as still knowing it. Explain one back to light it.
+- Bringing the same folder in again adds only what is new. It does not update copies you already have.
+
+No model is called to do this. Only `.md` files are read, up to 2,000 notes of 512 KB each.
+
 ### 🌱 Start empty, or with a sample
 Begin with a blank sky that grows as you ask, or explore a made-up learner with 63 ideas, some progress, past sessions and two open mix-ups.
 
