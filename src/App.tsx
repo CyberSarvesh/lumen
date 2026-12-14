@@ -48,6 +48,7 @@ const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ def
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
+import { applyNightColours, savedNightColours, type NightColours } from "./lib/nightColours";
 import { BringNotes } from "./components/BringNotes";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
@@ -108,8 +109,10 @@ export const App: React.FC = () => {
     // CSS variables on mount, and an effect here runs after the child's, which
     // painted daylight with night's near-white labels.
     document.documentElement.setAttribute("data-theme", t);
+    applyNightColours(savedNightColours());
     return t;
   });
+  const [nightColours, setNightColours] = useState<NightColours>(savedNightColours);
   const [graph, setGraph] = useState<FullGraphResponse | null>(null);
   const [history, setHistory] = useState<MasteryPoint[]>([]);
   const [recall, setRecall] = useState<StartupRecall | null>(null);
@@ -1233,6 +1236,12 @@ export const App: React.FC = () => {
           desktop={desktop}
           theme={theme}
           onToggleTheme={() => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 })}
+          nightColours={nightColours}
+          onNightColours={(c) => {
+            // Set it now, so the map redraws in the new colours.
+            applyNightColours(c);
+            setNightColours(c);
+          }}
           onBringNotes={() => {
             setShowSettings(false);
             setBringingNotes(true);

@@ -7,8 +7,14 @@ import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
 import { LumenMark } from "./Rail";
+import type { NightColours } from "../lib/nightColours";
 
 export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
+
+const NIGHT_COLOURS: { id: NightColours; name: string }[] = [
+  { id: "rosepine", name: "Rosé Pine" },
+  { id: "observatory", name: "Observatory" },
+];
 
 interface SettingsModalProps {
   /** The browser preview has no tutor key or data folder to set. */
@@ -17,6 +23,8 @@ interface SettingsModalProps {
   storePath: string;
   theme: "night" | "day";
   onToggleTheme: () => void;
+  nightColours: NightColours;
+  onNightColours: (colours: NightColours) => void;
   onSave: (provider: LlmProvider, settings: ProviderSettings) => Promise<void>;
   onDelete: (provider: LlmProvider) => Promise<void>;
   onSelectProvider: (provider: LlmProvider) => Promise<void>;
@@ -141,6 +149,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                     </button>
                   ))}
                 </div>
+                <Row title="Night colours" hint="The lights on the map stay the same.">
+                  <div className="set-swatches" role="group" aria-label="Night colours">
+                    {NIGHT_COLOURS.map(({ id, name }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`set-swatch is-${id} ${props.nightColours === id ? "is-on" : ""}`}
+                        aria-pressed={props.nightColours === id}
+                        onClick={() => props.onNightColours(id)}
+                      >
+                        <i aria-hidden="true" />
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
                 <Row title="Welcome tour" hint="Five short stops around the map.">
                   <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
                     Take the tour

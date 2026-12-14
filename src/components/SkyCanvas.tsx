@@ -19,6 +19,7 @@ import {
 } from "../lib/light";
 import { LIT, RELATION_WORDS, walk, type Analysis, type Simulation } from "../lib/graphMath";
 import { SUBJECT_IDS, subjectLabel } from "../lib/subjects";
+import { useThemeVersion } from "@components/themeVersion";
 
 export interface Shadow {
   rootId: string;
@@ -187,6 +188,7 @@ function strokeCubic(ctx: CanvasRenderingContext2D, c: Cubic) {
 
 export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanvas(props, ref) {
   const { graph, analysis, selectedId, flashId, theme, layout, sim } = props;
+  const themeVersion = useThemeVersion();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<HTMLCanvasElement>(null);
@@ -293,7 +295,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
 
   useEffect(() => {
     pal.current = readPalette();
-  }, [theme]);
+  }, [theme, themeVersion]);
 
   useEffect(() => {
     if (!flashId) return;

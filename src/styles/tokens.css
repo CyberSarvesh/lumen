@@ -72,6 +72,39 @@
   --grain-opacity: 0.05;
 }
 
+/*
+ * The default night colours, after Rosé Pine (rosepinetheme.com, MIT licence):
+ * a plum-dark room with small steps between its layers, so the panels are felt
+ * more than seen and the gold stays the one bright thing.
+ */
+[data-theme="night"][data-palette="rosepine"] {
+  --bg: #191724;
+  --bg-deep: #13111c;
+  --surface: #1f1d2e;
+  --surface-raised: #26233a;
+  --glass: rgba(31, 29, 46, 0.68);
+  --glass-strong: rgba(25, 23, 36, 0.93);
+  --line: rgba(224, 222, 244, 0.09);
+  --line-strong: rgba(224, 222, 244, 0.17);
+  --text: #e0def4;
+  --text-soft: #b9b5d0;
+  --text-faint: #908caa;
+
+  --shadow: #c4a7e7;
+  --shadow-soft: rgba(196, 167, 231, 0.14);
+  --shadow-text: #d9c6f2;
+
+  --accent: #f6c177;
+  --accent-ink: #2b1c08;
+  --accent-soft: rgba(246, 193, 119, 0.13);
+  --accent-glow: rgba(246, 193, 119, 0.32);
+  --focus: #f6c177;
+
+  --canvas-bg: #1d1b2a;
+  --canvas-grid: rgba(224, 222, 244, 0.06);
+  --canvas-axis: rgba(224, 222, 244, 0.32);
+}
+
 [data-theme="day"] {
   color-scheme: light;
 

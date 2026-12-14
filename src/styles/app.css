@@ -8073,6 +8073,40 @@ mark.find {
 .set-sky.is-night {
   background: #0b0b0c;
 }
+[data-palette="rosepine"] .set-sky.is-night {
+  background: #191724;
+}
+.set-swatches {
+  display: flex;
+  gap: 8px;
+}
+.set-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.set-swatch.is-on {
+  border-color: var(--accent);
+}
+.set-swatch i {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+.set-swatch.is-rosepine i {
+  background: linear-gradient(135deg, #191724 50%, #f6c177 50%);
+}
+.set-swatch.is-observatory i {
+  background: linear-gradient(135deg, #0b0b0c 50%, #ffbf7a 50%);
+}
 .set-sky.is-day {
   background: #eef0f6;
 }
