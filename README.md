@@ -121,8 +121,8 @@ Begin with a blank sky that grows as you ask, or explore a made-up learner with 
 </td>
 <td valign="top">
 
-### ☀️ Night and daylight
-Two themes, <kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> for Map, Lesson and Notes, and <kbd>Ctrl</kbd>+<kbd>K</kbd> to find any idea or note.
+### 🎨 Themes in three colours
+Light and dark themes, or mix your own, under Settings. <kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> for Map, Lesson and Notes, and <kbd>Ctrl</kbd>+<kbd>K</kbd> to find any idea or note.
 
 </td>
 </tr>
