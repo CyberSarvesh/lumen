@@ -5,7 +5,7 @@
 
 use crate::graph::packs::SUBJECTS;
 use crate::graph::types::ConceptNode;
-use crate::graph::{v_str, val_i64, GraphStore, TracedConn};
+use crate::graph::{v_str, GraphStore, TracedConn};
 use crate::storage::import::{copy_into, in_vault, Copied, Scan, SourceNote};
 use crate::storage::vault;
 use anyhow::{anyhow, Result};
@@ -392,22 +392,15 @@ impl GraphStore {
                     p,
                 )?;
             }
-            let mut added = 0;
+            // Every tie has a new idea at one end, so none can exist already.
             for (from, to) in ties {
                 let p = BTreeMap::from([("a".to_string(), v_str(from)), ("b".to_string(), v_str(to))]);
-                let have = conn.traced_with_params(
-                    "MATCH (a:Concept {id: $a})-[r]-(b:Concept {id: $b}) RETURN count(r)",
-                    p.clone(),
+                conn.traced_with_params(
+                    "MATCH (a:Concept {id: $a}), (b:Concept {id: $b}) CREATE (a)-[:RELATED_TO]->(b)",
+                    p,
                 )?;
-                if have.rows.first().map(|r| val_i64(&r[0])).unwrap_or(0) == 0 {
-                    conn.traced_with_params(
-                        "MATCH (a:Concept {id: $a}), (b:Concept {id: $b}) CREATE (a)-[:RELATED_TO]->(b)",
-                        p,
-                    )?;
-                    added += 1;
-                }
             }
-            Ok(added)
+            Ok(ties.len())
         })
     }
 }
@@ -571,6 +564,13 @@ mod tests {
         let src = folder(&refs);
         let vault_dir = folder(&[]);
         let store = GraphStore::open_memory().unwrap();
+        // As the app's own stores have it.
+        store
+            .query_params(
+                "CREATE CONSTRAINT concept_id_unique FOR (c:Concept) REQUIRE c.id IS UNIQUE",
+                BTreeMap::new(),
+            )
+            .unwrap();
         let mut t = std::time::Instant::now();
         let mut lap = |what: &str| {
             println!("{what}: {:.1?}", t.elapsed());
