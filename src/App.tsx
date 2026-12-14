@@ -1,3 +1,4 @@
+import { FolderInput } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -1264,8 +1265,8 @@ const NotesTabs: React.FC<{
       Sessions
     </button>
     {onBring && (
-      <button type="button" className="notes-bring" onClick={onBring} title="Add notes from a folder or Obsidian vault">
-        Bring notes
+      <button type="button" className="notes-bring" onClick={onBring} aria-label="Bring your notes" title="Bring your notes from a folder or Obsidian vault">
+        <FolderInput size={16} strokeWidth={1.7} aria-hidden="true" />
       </button>
     )}
   </div>

@@ -8376,6 +8376,10 @@ mark.find {
   flex-shrink: 0;
 }
 .notes-tabs .notes-bring {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
   margin-left: auto;
+  padding-inline: 8px;
   color: var(--accent);
 }
