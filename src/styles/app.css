@@ -8196,11 +8196,20 @@ mark.find {
 
 /* Saved lessons, at the head of the lesson's side rail. */
 .lesson-list {
-  max-height: 240px;
-  margin: 10px 0 0;
-  padding: 0;
+  max-height: 300px;
   overflow-y: auto;
+}
+.lesson-list ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+.lesson-day {
+  margin: 12px 0 4px;
+  padding: 0 10px;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 560;
 }
 .lesson-list li {
   display: flex;

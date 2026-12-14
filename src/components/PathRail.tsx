@@ -4,6 +4,7 @@ import type { LessonSummary } from "../lib/tauri";
 import { registeredComponents } from "@components/index";
 import type { LearningPathResponse } from "../types/lumen";
 import { masteryColor } from "../lib/light";
+import { groupByDay } from "../lib/lessonDays";
 
 interface PathRailProps {
   path: LearningPathResponse | null;
@@ -58,38 +59,47 @@ export const PathRail: React.FC<PathRailProps> = ({
         <section>
           <h2 className="rail-title">Lessons</h2>
           {lessons.length === 0 && <p className="rail-note">Each topic you ask about gets its own lesson, kept here.</p>}
-          <ul className="lesson-list">
-            {lessons.map((l) => (
-              <li key={l.session_id} className={l.session_id === lessonId ? "is-open" : ""}>
-                <button
-                  type="button"
-                  className="lesson-item"
-                  aria-current={l.session_id === lessonId}
-                  disabled={busy && l.session_id !== lessonId}
-                  onClick={() => onOpenLesson?.(l.session_id)}
-                >
-                  <span>{l.title}</span>
-                  <time dateTime={l.started_at}>
-                    {new Date(l.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                  </time>
-                </button>
-                <button
-                  type="button"
-                  className={`lesson-bin ${doomed === l.session_id ? "is-asking" : ""}`}
-                  disabled={busy}
-                  onClick={() => {
-                    if (doomed !== l.session_id) return setDoomed(l.session_id);
-                    setDoomed(null);
-                    onDeleteLesson?.(l.session_id);
-                  }}
-                  onBlur={() => setDoomed(null)}
-                  aria-label={doomed === l.session_id ? `Confirm deleting ${l.title}` : `Delete ${l.title}`}
-                >
-                  {doomed === l.session_id ? "Delete?" : <Trash2 size={13} />}
-                </button>
-              </li>
+          <div className="lesson-list">
+            {groupByDay(lessons).map((group) => (
+              <React.Fragment key={group.label}>
+                <h3 className="lesson-day">{group.label}</h3>
+                <ul>
+                  {group.lessons.map((l) => (
+                    <li key={l.session_id} className={l.session_id === lessonId ? "is-open" : ""}>
+                      <button
+                        type="button"
+                        className="lesson-item"
+                        aria-current={l.session_id === lessonId}
+                        disabled={busy && l.session_id !== lessonId}
+                        onClick={() => onOpenLesson?.(l.session_id)}
+                      >
+                        <span>{l.title}</span>
+                        {(group.label === "This week" || group.label === "Earlier") && (
+                          <time dateTime={l.started_at}>
+                            {new Date(l.started_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                          </time>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className={`lesson-bin ${doomed === l.session_id ? "is-asking" : ""}`}
+                        disabled={busy}
+                        onClick={() => {
+                          if (doomed !== l.session_id) return setDoomed(l.session_id);
+                          setDoomed(null);
+                          onDeleteLesson?.(l.session_id);
+                        }}
+                        onBlur={() => setDoomed(null)}
+                        aria-label={doomed === l.session_id ? `Confirm deleting ${l.title}` : `Delete ${l.title}`}
+                      >
+                        {doomed === l.session_id ? "Delete?" : <Trash2 size={13} />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </React.Fragment>
             ))}
-          </ul>
+          </div>
         </section>
       )}
       <section>
