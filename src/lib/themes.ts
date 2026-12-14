@@ -23,21 +23,20 @@ export interface Theme3 extends Trio {
 }
 
 /*
- * Published palettes: Rosé Pine (rosepinetheme.com), Everforest
- * (github.com/sainnhe/everforest), Nord (nordtheme.com), Dracula
- * (draculatheme.com), Solarized (ethanschoonover.com/solarized) and Catppuccin
- * Latte (github.com/catppuccin/palette). Observatory, Daylight and Blush are ours.
+ * Published palettes: Rosé Pine (rosepinetheme.com), Nord (nordtheme.com),
+ * Dracula (draculatheme.com) and Solarized (ethanschoonover.com/solarized).
+ * Observatory, Forest, Daylight, Sage and Blush are ours.
  */
 export const THEMES: Theme3[] = [
   { id: "rosepine", name: "Rosé Pine", mode: "night", base: "#191724", panel: "#26233a", accent: "#ebbcba", text: "#e0def4" },
   { id: "observatory", name: "Observatory", mode: "night", base: "#0b0b0c", panel: "#1b1b1d", accent: "#ffbf7a", text: "#f1ebe1", builtin: true },
-  { id: "everforest", name: "Everforest", mode: "night", base: "#2d353b", panel: "#3d484d", accent: "#a7c080", text: "#d3c6aa" },
+  { id: "forest", name: "Forest", mode: "night", base: "#16241c", panel: "#22362a", accent: "#d9c98a", text: "#e6ecdc" },
   { id: "nord", name: "Nord", mode: "night", base: "#2e3440", panel: "#3b4252", accent: "#88c0d0", text: "#eceff4" },
-  { id: "dracula", name: "Dracula", mode: "night", base: "#282a36", panel: "#3a3d4f", accent: "#ff79c6", text: "#f8f8f2" },
+  { id: "dracula", name: "Dracula", mode: "night", base: "#282a36", panel: "#3a3d4f", accent: "#50fa7b", text: "#f8f8f2" },
   { id: "deepsea", name: "Deep Sea", mode: "night", base: "#002b36", panel: "#073642", accent: "#2aa198", text: "#eee8d5" },
   { id: "daylight", name: "Daylight", mode: "day", base: "#eef0f6", panel: "#ffffff", accent: "#bf5a12", text: "#141b34", builtin: true },
   { id: "solarized", name: "Solarized", mode: "day", base: "#fdf6e3", panel: "#eee8d5", accent: "#268bd2", text: "#073642" },
-  { id: "latte", name: "Latte", mode: "day", base: "#eff1f5", panel: "#e6e9ef", accent: "#179299", text: "#4c4f69" },
+  { id: "sage", name: "Sage", mode: "day", base: "#edf3e8", panel: "#dbe7d2", accent: "#3d6b2f", text: "#1f2d1a" },
   { id: "blush", name: "Blush", mode: "day", base: "#fdf2f4", panel: "#f7e0e6", accent: "#b0305c", text: "#3d1f2c" },
 ];
 

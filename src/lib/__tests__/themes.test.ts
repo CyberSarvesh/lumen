@@ -31,9 +31,10 @@ describe("themes", () => {
     for (const t of THEMES) expect(hueGap(t.accent, "#7a66e0"), t.name).toBeGreaterThan(25);
   });
 
+  // The background is most of the screen: two themes must not share one, whatever their accents.
   it("has no two that look alike", () => {
     for (const [i, a] of THEMES.entries())
-      for (const b of THEMES.slice(i + 1)) expect(distance(a.base, b.base) > 14 || distance(a.accent, b.accent) > 60, `${a.name} / ${b.name}`).toBe(true);
+      for (const b of THEMES.slice(i + 1)) expect(distance(a.base, b.base), `${a.name} / ${b.name}`).toBeGreaterThan(12);
   });
 
   it.each([
@@ -56,7 +57,7 @@ describe("themes", () => {
     expect(startingId("night", "nord", false)).toBe("nord");
     expect(startingId("night", "kanagawa", false)).toBe("rosepine");
     expect(startingId("night", null, false)).toBe("rosepine");
-    expect(startingId("latte", null, false)).toBe("latte");
+    expect(startingId("sage", null, false)).toBe("sage");
     expect(startingId(null, null, true)).toBe("daylight");
   });
 });

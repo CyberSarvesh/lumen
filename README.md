@@ -148,10 +148,10 @@ Light and dark themes, or mix your own, under Settings. <kbd>Ctrl</kbd>+<kbd>1</
 | <img src="docs/media/plotter.jpg" alt="Function plotter with a tangent line"> | <img src="docs/media/kinetics.jpg" alt="Reaction kinetics with particles and curves"> | <img src="docs/media/descent.jpg" alt="Gradient descent stepping down a loss curve"> |
 
 <details>
-<summary><b>☀️ Daylight theme, and starting from empty</b></summary>
+<summary><b>☀️ A light theme, and starting from empty</b></summary>
 <br>
 
-| Daylight | A new map after one question |
+| The Daylight theme | A new map after one question |
 |:---:|:---:|
 | <img src="docs/media/map-day.jpg" alt="The map in the daylight theme"> | <img src="docs/media/empty.jpg" alt="A new map with three ideas"> |
 
