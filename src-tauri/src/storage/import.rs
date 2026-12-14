@@ -30,6 +30,8 @@ pub struct SourceNote {
 
 #[derive(Debug, Default)]
 pub struct Scan {
+    /// The folder as the disk knows it, so one folder is always written one way.
+    pub folder: PathBuf,
     pub notes: Vec<SourceNote>,
     /// Markdown files left out for being too large.
     pub too_large: usize,
@@ -61,7 +63,10 @@ pub fn scan(folder: &Path, own_data: &Path) -> Result<Scan> {
             ));
         }
     }
-    let mut scan = Scan::default();
+    let mut scan = Scan {
+        folder: folder.clone(),
+        ..Scan::default()
+    };
     walk(&folder, &folder, 0, &mut scan);
     scan.notes.sort_by(|a, b| a.rel.cmp(&b.rel));
     if scan.notes.is_empty() {
@@ -170,6 +175,107 @@ fn link_title(link: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
+/// What copying one note did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Copied {
+    /// A new file in the vault.
+    New(String),
+    /// Brought in on an earlier import; left as the learner has it now.
+    Already(String),
+    /// The vault has its own note by this title, so this one stays out: two
+    /// notes with one title would make `[[links]]` to it ambiguous.
+    TitleTaken(String),
+}
+
+/// What marks a vault note as a copy of `rel` from `folder`.
+pub fn source_of(folder: &Path, rel: &str) -> String {
+    let folder = folder.to_string_lossy().replace('\\', "/");
+    let folder = folder.trim_start_matches("//?/").trim_end_matches('/');
+    format!("{folder}/{rel}")
+}
+
+fn source_line(note: &vault::VaultNote) -> Option<&str> {
+    front_matter_lines(&note.content)
+        .into_iter()
+        .find_map(|l| l.strip_prefix("source:").map(str::trim))
+}
+
+/// Whether `note` (from `folder`) is already in the vault, or its title is.
+pub fn in_vault(existing: &[vault::VaultNote], folder: &Path, note: &SourceNote) -> Option<Copied> {
+    let source = source_of(folder, &note.rel);
+    if let Some(v) = existing
+        .iter()
+        .find(|v| source_line(v) == Some(source.as_str()))
+    {
+        return Some(Copied::Already(v.path.clone()));
+    }
+    existing
+        .iter()
+        .find(|v| v.title.eq_ignore_ascii_case(&note.title))
+        .map(|v| Copied::TitleTaken(v.path.clone()))
+}
+
+/// The note as Lumen keeps it: its own front matter and words, plus the title
+/// `[[links]]` use, where it came from, and the idea it is about.
+fn vault_content(note: &SourceNote, source: &str, concept: Option<&str>) -> String {
+    let theirs = front_matter_lines(&note.raw);
+    let body = if theirs.is_empty() {
+        note.raw.as_str()
+    } else {
+        // Past the opening fence, the block, and the closing fence.
+        let mut rest = note.raw.as_str();
+        for _ in 0..theirs.len() + 2 {
+            rest = rest.split_once('\n').map_or("", |(_, r)| r);
+        }
+        rest
+    };
+    let mut out = format!("---\ntitle: {}\nsource: {source}\n", note.title);
+    if let Some(c) = concept {
+        out.push_str(&format!("concept: {c}\n"));
+    }
+    for line in theirs {
+        if !["title:", "source:", "concept:"]
+            .iter()
+            .any(|k| line.starts_with(k))
+        {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out.push_str("---\n\n");
+    out.push_str(body.trim_start_matches(['\r', '\n']));
+    out
+}
+
+/// Copy one note into the vault. Never overwrites a file.
+pub fn copy_into(
+    vault_dir: &Path,
+    folder: &Path,
+    note: &SourceNote,
+    concept: Option<&str>,
+) -> Result<Copied> {
+    if let Some(found) = in_vault(&vault::list_notes(vault_dir)?, folder, note) {
+        return Ok(found);
+    }
+    let base = vault::slugify(&note.title);
+    let name = (1..=MAX_NOTES)
+        .map(|i| {
+            if i == 1 {
+                format!("{base}.md")
+            } else {
+                format!("{base}-{i}.md")
+            }
+        })
+        .find(|n| !vault_dir.join(n).exists())
+        .ok_or_else(|| anyhow!("Too many notes named '{}'", note.title))?;
+    vault::write_note(
+        vault_dir,
+        &name,
+        &vault_content(note, &source_of(folder, &note.rel), concept),
+    )?;
+    Ok(Copied::New(name))
+}
+
 /// The lines of the front matter block, without the `---` fences.
 pub(crate) fn front_matter_lines(raw: &str) -> Vec<&str> {
     let mut lines = raw.lines();
@@ -274,6 +380,49 @@ pub(crate) mod tests {
         assert!(scan(&other.join("nowhere"), &data).is_err());
         std::fs::remove_dir_all(data).unwrap();
         std::fs::remove_dir_all(other).unwrap();
+    }
+
+    #[test]
+    fn copies_keep_their_words_and_links_and_leave_the_original_alone() {
+        let original =
+            "---\ntags:\n  - maths\ntitle: Something else\n---\n\nUses [[Derivative]].\n";
+        let src = folder(&[
+            ("Deep/Chain Rule.md", original),
+            ("Other/Chain Rule.md", "another"),
+        ]);
+        let vault_dir = folder(&[]);
+        let found = scan(&src, &vault_dir.join("nowhere")).unwrap();
+
+        let first = copy_into(
+            &vault_dir,
+            &found.folder,
+            &found.notes[0],
+            Some("chain-rule"),
+        )
+        .unwrap();
+        assert_eq!(first, Copied::New("chain-rule.md".into()));
+        let note = vault::read_note(&vault_dir, "chain-rule.md").unwrap();
+        assert_eq!(note.title, "Chain Rule");
+        assert_eq!(note.concept.as_deref(), Some("chain-rule"));
+        assert_eq!(note.links, ["Derivative"]);
+        assert!(note.content.contains("  - maths\n") && !note.content.contains("Something else"));
+        assert_eq!(note.body.trim(), "Uses [[Derivative]].");
+
+        // Importing again changes nothing; a same-titled note is not doubled.
+        assert_eq!(
+            copy_into(&vault_dir, &found.folder, &found.notes[0], None).unwrap(),
+            Copied::Already("chain-rule.md".into())
+        );
+        assert_eq!(
+            copy_into(&vault_dir, &found.folder, &found.notes[1], None).unwrap(),
+            Copied::TitleTaken("chain-rule.md".into())
+        );
+        assert_eq!(
+            std::fs::read_to_string(src.join("Deep/Chain Rule.md")).unwrap(),
+            original
+        );
+        std::fs::remove_dir_all(src).unwrap();
+        std::fs::remove_dir_all(vault_dir).unwrap();
     }
 
     #[test]
