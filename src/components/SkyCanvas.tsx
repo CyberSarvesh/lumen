@@ -12,6 +12,7 @@ import {
   readPalette,
   rgba,
   ringAt,
+  dialStretch,
   spread,
   temperature,
   type Layout,
@@ -278,11 +279,17 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph.concepts, radial]);
 
+  /** How much wider than tall the dial is drawn. The inspector doesn't count, so opening it moves nothing. */
+  function stretch() {
+    const { w, h } = size.current;
+    return dialStretch(w - 240, h - 72 - (P.current.bottomInset ?? 0) - 90);
+  }
+
   function targetOf(id: string): Pt | null {
     const L = P.current.layout;
     if (L === "radiant") {
       const n = geo.current.radial.byId.get(id);
-      return n ? { x: n.x, y: n.y } : null;
+      return n ? { x: n.x * stretch(), y: n.y } : null;
     }
     if (L === "ladder") return geo.current.ladder.targets.get(id) ?? null;
     return null;
@@ -330,7 +337,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     const right = p.rightInset ?? 0;
     const x0 = 24;
     const x1 = w - right - 24;
-    const y0 = 92; // below the toolbar
+    const y0 = 82; // below the toolbar
     const y1 = h - (p.bottomInset ?? 0);
     return { x0, x1, y0, y1, ox: (x0 + x1) / 2, oy: (y0 + y1) / 2 + 10 };
   };
@@ -376,8 +383,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     if (!isFinite(x0)) return { x: 0, y: 0, k: 300 };
     if (L === "radiant") {
       // The rings and the dial of subject names around them are part of the picture.
-      x0 = Math.min(x0, -1);
-      x1 = Math.max(x1, 1);
+      x0 = Math.min(x0, -stretch());
+      x1 = Math.max(x1, stretch());
       y0 = Math.min(y0, -1);
       y1 = Math.max(y1, 1);
     }
@@ -790,7 +797,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         ctx.strokeStyle = rgba(pl.textSoft, (night ? 0.13 : 0.2) * W.radiant);
         for (let d = 0; d <= maxDepth; d++) {
           ctx.beginPath();
-          ctx.arc(origin.x, origin.y, geo.current.radial.radii[d] * R, 0, Math.PI * 2);
+          const ry = geo.current.radial.radii[d] * R;
+          ctx.ellipse(origin.x, origin.y, ry * stretch(), ry, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();
@@ -805,7 +813,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ctx.shadowColor = rgba(temperature(pl, 0.7), 0.6);
           ctx.shadowBlur = night ? 10 : 0;
           ctx.beginPath();
-          ctx.arc(origin.x, origin.y, geo.current.radial.radii[rh.depth] * R, sec ? sec.start : 0, sec ? sec.end : Math.PI * 2);
+          const ry = geo.current.radial.radii[rh.depth] * R;
+          ctx.ellipse(origin.x, origin.y, ry * stretch(), ry, 0, sec ? sec.start : 0, sec ? sec.end : Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
@@ -822,7 +831,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         for (const s of geo.current.radial.sectors) {
           if (!all.some((b) => b.c.subject === s.subject)) continue;
           const a = (s.start + s.end) / 2;
-          const sx = origin.x + Math.cos(a) * (k + 46);
+          const sx = origin.x + Math.cos(a) * (k * stretch() + 46);
           const sy = origin.y + Math.sin(a) * (k + 46);
           ctx.fillText(s.label, sx, sy);
           const tw = ctx.measureText(s.label).width;
@@ -1277,7 +1286,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         return b.c.importance + b.c.mastery * 0.5;
       };
       // How many ordinary labels the sky can hold at this zoom.
-      let budget = Math.round(clamp(9 * zs * zs, 7, 60));
+      let budget = Math.round(clamp(9 * zs * zs * clamp(k / 200, 1, 1.8), 7, 60));
       if (look || p.route || p.sim || p.matches) budget = Math.round(budget * 0.4); // let the focus speak
       const shown = new Set<string>();
       ctx.lineJoin = "round";
@@ -1322,7 +1331,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           const tx = b.sx + dx * off;
           const ty = b.sy + dy * off + (dy > 0.3 ? 6 : dy < -0.3 ? -6 : 0);
           const x0 = align === "left" ? tx : align === "right" ? tx - tw : tx - tw / 2;
-          const box = { x0: x0 - 4, y0: ty - fontPx * 0.72, x1: x0 + tw + 4, y1: ty + fontPx * 0.72 };
+          const box = { x0: x0 - 6, y0: ty - fontPx * 0.85, x1: x0 + tw + 6, y1: ty + fontPx * 0.85 };
           const cand = { tx, ty, align, box };
           first ??= cand;
           if (!hits(box, id)) {
@@ -1563,7 +1572,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       !id && !edge && P.current.layout === "radiant" && weights.current.radiant > 0.6
         ? (() => {
             const w = toWorld(q.x, q.y);
-            return ringAt(geo.current.radial, w.x, w.y, 8 / cam.current.k);
+            return ringAt(geo.current.radial, w.x / stretch(), w.y, 8 / cam.current.k);
           })()
         : null;
     const prev = ringHover.current;

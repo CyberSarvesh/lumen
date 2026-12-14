@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronUp,
   Crosshair,
   FlaskConical,
   GraduationCap,
@@ -25,7 +23,6 @@ import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type S
 import { masteryWord } from "../lib/light";
 import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
-import { MathText } from "../lib/mathText";
 import { Composer } from "./Composer";
 import { SUBJECTS as ALL_SUBJECTS } from "../lib/subjects";
 
@@ -120,14 +117,8 @@ export const MapView: React.FC<MapViewProps> = ({
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [help, setHelp] = useState(false);
   const [compact, setCompact] = useState(() => window.innerWidth < 1240);
-  // On a short window the recall card folds into one line, so the map gets the room.
-  const [short, setShort] = useState(() => window.innerHeight < 780);
-  const [recallOpen, setRecallOpen] = useState(false);
   useEffect(() => {
-    const on = () => {
-      setCompact(window.innerWidth < 1240);
-      setShort(window.innerHeight < 780);
-    };
+    const on = () => setCompact(window.innerWidth < 1240);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
@@ -310,9 +301,8 @@ export const MapView: React.FC<MapViewProps> = ({
   ];
   const subjectIndex = SUBJECTS.findIndex((s) => s.id === subject);
   const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
-  // On a narrow window an open inspector leaves no room for the recall card.
+  // On a narrow window an open inspector leaves no room for the notices.
   const showDock = !!(worst || due.length > 0) && !(compact && selected);
-  const folded = showDock && short && !recallOpen;
   // The map keeps clear of the dock (notices and the composer). Its height
   // depends on how many notices there are, so measure it rather than guess.
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -324,13 +314,6 @@ export const MapView: React.FC<MapViewProps> = ({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const recallSummary = [
-    worst ? `a shadow on ${worst.root_concept_name}` : null,
-    due.length ? `${due.length} fading` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
   return (
     <section className={`map-view ${selected ? "has-inspector" : ""}`} aria-label="Your map">
       <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -351,7 +334,7 @@ export const MapView: React.FC<MapViewProps> = ({
           setMenu({ id, x, y });
         }}
         flashId={flashId}
-        bottomInset={dockH > 0 ? Math.max(130, dockH + 22 + 18) : !showDock ? 130 : folded ? 186 : 262}
+        bottomInset={dockH > 0 ? Math.max(100, dockH + 22 + 14) : showDock ? 160 : 100}
         rightInset={selected ? 400 : 0}
         theme={theme}
         layout={layout}
@@ -627,89 +610,59 @@ export const MapView: React.FC<MapViewProps> = ({
       </div>
 
       <div className="map-dock" ref={dockRef}>
-        {folded && (
-          <button
-            type="button"
-            className="recall recall-folded"
-            aria-expanded="false"
-            onClick={() => setRecallOpen(true)}
-          >
-            <span className={`recall-mark ${worst ? "is-shadow-mark" : "is-due-mark"}`} aria-hidden="true" />
-            <span className="recall-folded-text">
-              Since last time: <b>{recallSummary}</b>
-            </span>
-            <ChevronUp size={15} aria-hidden="true" />
-          </button>
-        )}
-        {showDock && !folded && (
-          <div className="recall">
-            {short && (
-              <button
-                type="button"
-                className="icon-btn recall-fold"
-                aria-label="Fold this away"
-                aria-expanded="true"
-                onClick={() => setRecallOpen(false)}
-              >
-                <ChevronDown size={15} />
-              </button>
-            )}
+        {showDock && (
+          <div className="notices">
             {worst && (
-              <div className="recall-row is-shadow">
-                <span className="recall-mark" aria-hidden="true" />
-                <p>
-                  Your idea that <q>
-                    <MathText text={lowerFirst(worst.statement)} />
-                  </q> is dimming{" "}
-                  {worst.blocked_concepts.length > 0
-                    ? `${worst.blocked_concepts.length} ideas built on ${worst.root_concept_name}.`
-                    : `${worst.root_concept_name}.`}
-                </p>
-                <div className="recall-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-quiet"
-                    onClick={() => {
-                      setLens("shadows");
-                      setSelected(worst.root_concept_id);
-                      sky.current?.flyTo(worst.root_concept_id, false);
-                    }}
-                  >
-                    Show me
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={!canTeach}
-                    onClick={() =>
-                      onSend(
-                        `Help me fix my misconception about ${worst.root_concept_name} (\`${worst.root_concept_id}\`): "${worst.statement}"`
-                      )
-                    }
-                  >
-                    Clear it up
-                  </button>
-                </div>
+              <div className="notice is-shadow">
+                <button
+                  type="button"
+                  className="notice-what"
+                  title={`Your idea: ${worst.statement}`}
+                  onClick={() => {
+                    setLens("shadows");
+                    setSelected(worst.root_concept_id);
+                    sky.current?.flyTo(worst.root_concept_id, false);
+                  }}
+                >
+                  <span className="notice-mark" aria-hidden="true" />
+                  <span>Mix-up on {worst.root_concept_name}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!canTeach}
+                  onClick={() =>
+                    onSend(
+                      `Help me fix my misconception about ${worst.root_concept_name} (\`${worst.root_concept_id}\`): "${worst.statement}"`
+                    )
+                  }
+                >
+                  Clear it up
+                </button>
               </div>
             )}
             {due.length > 0 && (
-              <div className="recall-row is-due">
-                <span className="recall-mark" aria-hidden="true" />
-                <p>Fading since last time: {listNames(due.map((c) => c.name))}.</p>
-                <div className="recall-actions">
-                  <button type="button" className="btn btn-sm btn-quiet" onClick={() => setLens("review")}>
-                    Show me
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() =>
-                      onReview ? onReview() : onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)
-                    }
-                  >
-                    Review them
-                  </button>
-                </div>
+              <div className="notice is-due">
+                <button
+                  type="button"
+                  className="notice-what"
+                  title={due.map((c) => c.name).join(", ")}
+                  onClick={() => setLens("review")}
+                >
+                  <span className="notice-mark" aria-hidden="true" />
+                  <span>
+                    {due.length} {due.length === 1 ? "idea" : "ideas"} fading
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    onReview ? onReview() : onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)
+                  }
+                >
+                  Review
+                </button>
               </div>
             )}
           </div>
@@ -834,13 +787,3 @@ const ContextMenu: React.FC<{ x: number; y: number; items: MenuItem[]; onClose: 
     </div>
   );
 };
-
-function lowerFirst(s: string) {
-  const t = s.replace(/\.$/, "");
-  return t.charAt(0).toLowerCase() + t.slice(1);
-}
-
-function listNames(names: string[]) {
-  if (names.length <= 3) return names.join(", ").replace(/, ([^,]*)$/, " and $1");
-  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
-}

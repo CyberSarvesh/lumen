@@ -328,6 +328,14 @@ export function inArc(a: number, start: number, end: number): boolean {
 }
 
 /**
+ * The radiant dial is a circle, sized by the height, which leaves the sides of a
+ * wide window empty. Widen it into a gentle ellipse instead.
+ */
+export function dialStretch(width: number, height: number): number {
+  return height > 0 ? Math.min(1.35, Math.max(1, width / height)) : 1;
+}
+
+/**
  * The Radiant ring (and subject sector) under a point in unit coordinates, if
  * the point is within `tol` of a ring. Used to name rings on hover.
  */

@@ -689,8 +689,6 @@ input[type="range"]:disabled {
 
 /* Sun and moon share one spot and trade places. */
 
-
-
 /* Browser preview only: the pill opens the preview's own controls. */
 .preview-menu {
   position: relative;
@@ -1246,15 +1244,63 @@ input[type="range"]:disabled {
   width: min(620px, calc(100% - 400px - 64px));
 }
 
-.recall {
-  display: grid;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  background: var(--glass);
-  backdrop-filter: blur(18px) saturate(1.25);
-  box-shadow: var(--elev-2);
-  animation: rise 600ms var(--ease) 500ms both;
+/* What happened since last time: one slim line, so the map keeps the room. */
+.notices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--glass-strong);
+  backdrop-filter: blur(14px);
+}
+
+.notice-what {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.notice-what:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notice-mark {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.notice.is-shadow .notice-mark {
+  border: 2px solid var(--shadow);
+}
+
+.notice.is-due .notice-mark {
+  background: var(--k2500);
+}
+
+/* The keyboard hint costs the map a line; keep it only when it explains why you can't type. */
+.map-dock .composer:not(.is-disabled) .composer-hint {
+  display: none;
 }
 
 @keyframes rise {
@@ -1262,51 +1308,6 @@ input[type="range"]:disabled {
     opacity: 0;
     transform: translateY(10px);
   }
-}
-
-.recall-row {
-  display: grid;
-  grid-template-columns: 14px 1fr auto;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 10px 9px 14px;
-}
-
-.recall-row + .recall-row {
-  border-top: 1px solid var(--line);
-}
-
-.recall-row p {
-  margin: 0;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-
-.recall-row q {
-  padding-right: 0.14em; /* the italic closing quote leans into the next word */
-  color: var(--text);
-  font-family: var(--font-text);
-  font-size: 15.5px;
-  font-style: italic;
-}
-
-.recall-mark {
-  justify-self: center;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.is-shadow .recall-mark {
-  border: 2px solid var(--shadow);
-  box-shadow: 0 0 0 3px var(--shadow-soft);
-}
-
-.is-due .recall-mark {
-  background: var(--k1800);
-  box-shadow: 0 0 10px var(--k1800);
 }
 
 /* --------------------------------------------------------------- composer */
@@ -3566,6 +3567,20 @@ input[type="range"]:disabled {
   }
 }
 
+/* The inspector takes 400px; without this the toolbar runs into the headline. */
+@media (max-width: 1640px) {
+  .map-view.has-inspector .layout-btn span {
+    display: none;
+  }
+}
+
+/* A narrow window stacks the headline over the map, so it has to be shorter. */
+@media (max-width: 1100px) {
+  .map-head .map-sub {
+    display: none;
+  }
+}
+
 .map-search {
   position: relative;
   display: flex;
@@ -3882,11 +3897,6 @@ input[type="range"]:disabled {
   background: var(--k5000);
   color: var(--accent-ink);
   font-size: 10px;
-}
-
-.recall-actions {
-  display: flex;
-  gap: 4px;
 }
 
 /* context menu */
@@ -5617,65 +5627,6 @@ mark.find {
   color: var(--text-faint);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-}
-
-/* ------------------------------------- recall card, folded on short windows */
-
-.recall {
-  position: relative;
-}
-
-.recall-folded {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 14px;
-  color: var(--text-soft);
-  font-size: 13.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--t-fast), color var(--t-fast);
-}
-
-.recall-folded:hover {
-  border-color: var(--line-strong);
-  color: var(--text);
-}
-
-.recall-folded-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recall-folded-text b {
-  color: var(--text);
-  font-weight: 560;
-}
-
-.recall-mark.is-shadow-mark {
-  border: 2px solid var(--shadow);
-  box-shadow: 0 0 0 3px var(--shadow-soft);
-}
-
-.recall-mark.is-due-mark {
-  background: var(--k1800);
-  box-shadow: 0 0 10px var(--k1800);
-}
-
-.recall-fold {
-  position: absolute;
-  top: -12px;
-  right: 14px;
-  z-index: 1;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--glass-strong);
 }
 
 /* ================================================================ vault */
@@ -7544,7 +7495,6 @@ mark.find {
   color: var(--shadow);
   border-color: color-mix(in srgb, var(--shadow) 45%, transparent);
 }
-
 
 /* Edit: which idea on the map this note is about. */
 .vault-concept-pick {
