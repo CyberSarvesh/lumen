@@ -254,7 +254,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
 
       <div className="lesson-composer">
         <Composer
-          placeholder="Reply, ask, or think out loud…"
+          placeholder={turns.length === 0 ? "What do you want to understand?" : "Reply, ask, or think out loud…"}
           onSend={onSend}
           busy={isStreaming}
           chips={

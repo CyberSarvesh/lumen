@@ -40,6 +40,7 @@ const SHORTCUTS: { group: string; keys: [string[], string][] }[] = [
     keys: [
       [["Ctrl", "K"], "Find an idea or a note"],
       [["Ctrl", "1 2 3"], "Map, Lesson, Notes"],
+      [["Ctrl", "Shift", "L"], "New lesson"],
       [["Ctrl", ","], "Settings"],
     ],
   },
