@@ -427,6 +427,16 @@ fn scan_notes(folder: &str) -> Result<storage::import::Scan, String> {
     storage::import::scan(&storage::import::tidy_path(folder), &paths::data_root()).map_err(|e| e.to_string())
 }
 
+/// Obsidian vaults to offer. `LUMEN_OBSIDIAN_CONFIG` points elsewhere for testing.
+#[tauri::command]
+fn list_obsidian_vaults() -> Vec<storage::import::KnownVault> {
+    std::env::var_os("LUMEN_OBSIDIAN_CONFIG")
+        .map(std::path::PathBuf::from)
+        .or_else(|| dirs::config_dir().map(|d| d.join("obsidian").join("obsidian.json")))
+        .map(|config| storage::import::obsidian_vaults(&config))
+        .unwrap_or_default()
+}
+
 /// What importing a folder of notes would do. Async, so a large folder doesn't
 /// freeze the window.
 #[tauri::command]
@@ -666,6 +676,7 @@ pub fn run() {
             submit_check_answer,
             list_notes,
             list_vault_notes,
+            list_obsidian_vaults,
             preview_notes_import,
             import_notes,
             save_vault_note,

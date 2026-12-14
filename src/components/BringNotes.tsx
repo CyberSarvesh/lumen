@@ -26,6 +26,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 export const BringNotes: React.FC<BringNotesProps> = ({ onClose, onImported, onProve }) => {
   const [folder, setFolder] = useState("");
+  const [vaults, setVaults] = useState<{ name: string; path: string }[]>([]);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [choices, setChoices] = useState<Choices>({});
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -42,6 +43,10 @@ export const BringNotes: React.FC<BringNotesProps> = ({ onClose, onImported, onP
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
+
+  useEffect(() => {
+    api.listObsidianVaults().then(setVaults, () => setVaults([]));
+  }, []);
 
   const attempt = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -91,6 +96,17 @@ export const BringNotes: React.FC<BringNotesProps> = ({ onClose, onImported, onP
               Point Lumen at an Obsidian vault or any folder of Markdown notes. It only reads your folder, and nothing
               is added until you say so.
             </p>
+            {vaults.length > 0 && (
+              <div className="bring-vaults" role="group" aria-label="Your Obsidian vaults">
+                <p>Your Obsidian vaults</p>
+                {vaults.map((v) => (
+                  <button key={v.path} type="button" disabled={busy} onClick={() => look(v.path)}>
+                    <strong>{v.name}</strong>
+                    <small>{v.path}</small>
+                  </button>
+                ))}
+              </div>
+            )}
             <form
               className="bring-path"
               onSubmit={(e) => {

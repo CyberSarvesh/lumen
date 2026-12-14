@@ -44,6 +44,40 @@ pub fn tidy_path(raw: &str) -> PathBuf {
     PathBuf::from(raw.trim().trim_matches(['"', '\'']).trim())
 }
 
+/// A vault Obsidian has opened on this computer.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct KnownVault {
+    pub name: String,
+    pub path: String,
+}
+
+/// Obsidian keeps the vaults it knows in `obsidian.json`. Lumen reads only
+/// their folder paths, to offer them by name; most recently used first.
+pub fn obsidian_vaults(config: &Path) -> Vec<KnownVault> {
+    let json: serde_json::Value = match std::fs::read_to_string(config).ok().and_then(|s| serde_json::from_str(&s).ok()) {
+        Some(j) => j,
+        None => return Vec::new(),
+    };
+    let mut found: Vec<(u64, KnownVault)> = json
+        .get("vaults")
+        .and_then(|v| v.as_object())
+        .into_iter()
+        .flat_map(|m| m.values())
+        .filter_map(|v| {
+            let path = v.get("path")?.as_str()?;
+            // One that has since been moved or deleted is not offered.
+            if !Path::new(path).is_dir() {
+                return None;
+            }
+            let name = Path::new(path).file_name()?.to_string_lossy().into_owned();
+            let used = v.get("ts").and_then(|t| t.as_u64()).unwrap_or(0);
+            Some((used, KnownVault { name, path: path.to_string() }))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.into_iter().map(|(_, v)| v).collect()
+}
+
 /// Read every Markdown note under `folder`. `own_data` is Lumen's data folder,
 /// which is refused as a source: copying it into itself would double every note.
 pub fn scan(folder: &Path, own_data: &Path) -> Result<Scan> {
@@ -423,6 +457,23 @@ pub(crate) mod tests {
         );
         std::fs::remove_dir_all(src).unwrap();
         std::fs::remove_dir_all(vault_dir).unwrap();
+    }
+
+    #[test]
+    fn offers_the_obsidian_vaults_that_still_exist_newest_first() {
+        let root = folder(&[("Old/a.md", ""), ("New/b.md", "")]);
+        let config = root.join("obsidian.json");
+        let at = |n: &str| root.join(n).to_string_lossy().into_owned();
+        let json = serde_json::json!({ "vaults": {
+            "1": { "path": at("Old"), "ts": 1 },
+            "2": { "path": at("New"), "ts": 2 },
+            "3": { "path": at("Gone"), "ts": 3 }
+        } });
+        std::fs::write(&config, json.to_string()).unwrap();
+        let names: Vec<String> = obsidian_vaults(&config).into_iter().map(|v| v.name).collect();
+        assert_eq!(names, ["New", "Old"]);
+        assert!(obsidian_vaults(&root.join("none.json")).is_empty());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

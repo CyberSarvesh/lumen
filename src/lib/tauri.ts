@@ -195,6 +195,7 @@ export const api = {
   setActiveProvider: (providerId: LlmProvider) => invoke("set_active_provider", { providerId }),
 
   /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
+  listObsidianVaults: () => invoke<{ name: string; path: string }[]>("list_obsidian_vaults"),
   previewNotesImport: (folder: string) => invoke<ImportPlan>("preview_notes_import", { folder }),
   importNotes: (folder: string, picks: ImportPick[]) => invoke<ImportResult>("import_notes", { folder, picks }),
 

@@ -8246,6 +8246,30 @@ mark.find {
 .bring code {
   overflow-wrap: anywhere;
 }
+.bring-vaults {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bring-vaults button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.bring-vaults button:hover {
+  border-color: var(--accent);
+}
+.bring-vaults small {
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
 .bring-path {
   display: flex;
   gap: 8px;
