@@ -8071,41 +8071,86 @@ mark.find {
   border-radius: 9px;
 }
 .set-sky.is-night {
-  background: #0b0b0c;
+  background: var(--night-bg, #0b0b0c);
 }
-[data-palette="rosepine"] .set-sky.is-night {
-  background: #191724;
+.set-palettes {
+  margin-top: var(--s5);
 }
-.set-swatches {
-  display: flex;
+.set-palettes h3 {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.set-palettes > p,
+.set-mix p {
+  margin: 2px 0 var(--s3);
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.set-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.set-palette {
+  display: grid;
   gap: 8px;
-}
-.set-swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 8px;
+  padding: 8px 8px 9px;
   border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-panel);
   background: none;
   color: var(--text);
   font-size: 13px;
+  text-align: left;
   cursor: pointer;
 }
-.set-swatch.is-on {
+.set-palette.is-on {
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
 }
-.set-swatch i {
-  width: 18px;
-  height: 18px;
+.set-palette span {
+  display: flex;
+  height: 34px;
+  overflow: hidden;
   border: 1px solid var(--line-strong);
-  border-radius: 50%;
+  border-radius: var(--r-control);
 }
-.set-swatch.is-rosepine i {
-  background: linear-gradient(135deg, #191724 50%, #f6c177 50%);
+.set-palette i:nth-child(1) {
+  flex: 6;
 }
-.set-swatch.is-observatory i {
-  background: linear-gradient(135deg, #0b0b0c 50%, #ffbf7a 50%);
+.set-palette i:nth-child(2) {
+  flex: 3;
+}
+.set-palette i:nth-child(3) {
+  flex: 1;
+}
+.set-mix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  margin-top: var(--s4);
+}
+.set-mix label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.set-mix input {
+  width: 40px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: none;
+  cursor: pointer;
+}
+.set-mix small {
+  color: var(--text-faint);
+}
+.set-mix p {
+  flex-basis: 100%;
+  margin: 0;
 }
 .set-sky.is-day {
   background: #eef0f6;

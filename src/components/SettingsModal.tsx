@@ -7,14 +7,10 @@ import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
 import { LumenMark } from "./Rail";
-import type { NightColours } from "../lib/nightColours";
+import { CUSTOM_ID, THEMES, tame, type Choice } from "../lib/themes";
 
 export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
 
-const NIGHT_COLOURS: { id: NightColours; name: string }[] = [
-  { id: "rosepine", name: "Rosé Pine" },
-  { id: "observatory", name: "Observatory" },
-];
 
 interface SettingsModalProps {
   /** The browser preview has no tutor key or data folder to set. */
@@ -23,8 +19,8 @@ interface SettingsModalProps {
   storePath: string;
   theme: "night" | "day";
   onToggleTheme: () => void;
-  nightColours: NightColours;
-  onNightColours: (colours: NightColours) => void;
+  nightColours: Choice;
+  onNightColours: (choice: Choice) => void;
   onSave: (provider: LlmProvider, settings: ProviderSettings) => Promise<void>;
   onDelete: (provider: LlmProvider) => Promise<void>;
   onSelectProvider: (provider: LlmProvider) => Promise<void>;
@@ -149,22 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                     </button>
                   ))}
                 </div>
-                <Row title="Night colours" hint="The lights on the map stay the same.">
-                  <div className="set-swatches" role="group" aria-label="Night colours">
-                    {NIGHT_COLOURS.map(({ id, name }) => (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`set-swatch is-${id} ${props.nightColours === id ? "is-on" : ""}`}
-                        aria-pressed={props.nightColours === id}
-                        onClick={() => props.onNightColours(id)}
-                      >
-                        <i aria-hidden="true" />
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                </Row>
+                <ThemePicker choice={props.nightColours} onChoose={props.onNightColours} />
                 <Row title="Welcome tour" hint="Five short stops around the map.">
                   <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
                     Take the tour
@@ -486,5 +467,59 @@ const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo; inUse: b
         )}
       </footer>
     </form>
+  );
+};
+
+const SHARES = [
+  { key: "base", label: "Background", share: "60%" },
+  { key: "panel", label: "Panels", share: "30%" },
+  { key: "accent", label: "Buttons and links", share: "10%" },
+] as const;
+
+/** Night themes, each shown as its three colours in the proportions they are used. */
+const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> = ({ choice, onChoose }) => {
+  const cards = [...THEMES, { id: CUSTOM_ID, name: "Your own", ...choice.custom }];
+  return (
+    <div className="set-palettes">
+      <h3>Night colours</h3>
+      <p>Each is three colours. The lights on the map keep their own.</p>
+      <div className="set-palette-grid" role="group" aria-label="Night colours">
+        {cards.map((t) => {
+          const shown = tame(t);
+          return (
+            <button
+              key={t.id}
+              type="button"
+              className={`set-palette ${choice.id === t.id ? "is-on" : ""}`}
+              aria-pressed={choice.id === t.id}
+              onClick={() => onChoose({ ...choice, id: t.id })}
+            >
+              <span aria-hidden="true">
+                {SHARES.map(({ key }) => (
+                  <i key={key} style={{ background: shown[key] }} />
+                ))}
+              </span>
+              {t.name}
+            </button>
+          );
+        })}
+      </div>
+      {choice.id === CUSTOM_ID && (
+        <div className="set-mix">
+          {SHARES.map(({ key, label, share }) => (
+            <label key={key}>
+              <input
+                type="color"
+                value={choice.custom[key]}
+                onChange={(e) => onChoose({ id: CUSTOM_ID, custom: { ...choice.custom, [key]: e.target.value } })}
+              />
+              {label}
+              <small>{share}</small>
+            </label>
+          ))}
+          <p>Colours too bright for night are toned down so the text stays readable.</p>
+        </div>
+      )}
+    </div>
   );
 };
