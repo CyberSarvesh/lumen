@@ -21,6 +21,7 @@ interface SettingsModalProps {
   onDelete: (provider: LlmProvider) => Promise<void>;
   onSelectProvider: (provider: LlmProvider) => Promise<void>;
   onStartOver: () => void;
+  onBringNotes: () => void;
   onReplayTour: () => void;
   onClose: () => void;
 }
@@ -152,6 +153,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                 <Row title="Where it is kept" hint={<code className="mono set-path">{folder}</code>}>
                   <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(folder)}>
                     Copy path
+                  </button>
+                </Row>
+                <Row title="Bring your notes" hint="Add an Obsidian vault or a folder of Markdown notes to your map.">
+                  <button type="button" className="btn btn-sm" onClick={props.onBringNotes}>
+                    Choose a folder…
                   </button>
                 </Row>
                 <Row

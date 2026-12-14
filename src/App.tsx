@@ -47,6 +47,7 @@ const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ def
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
+import { BringNotes } from "./components/BringNotes";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
@@ -150,6 +151,7 @@ export const App: React.FC = () => {
   // Desktop: how the learner began (null until read), and the "Start over" dialog.
   const [startState, setStartState] = useState<StartState | null>(desktop ? null : "sample");
   const [startingOver, setStartingOver] = useState(false);
+  const [bringingNotes, setBringingNotes] = useState(false);
   const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
@@ -946,6 +948,7 @@ export const App: React.FC = () => {
           window.setTimeout(() => setShowTour(true), 450);
         },
       },
+      ...(desktop ? [{ id: "bring-notes", label: "Bring your notes from a folder", run: () => setBringingNotes(true) }] : []),
       { id: "settings", label: desktop ? "Settings: model, API key, data" : "Settings", run: () => setShowSettings(true) },
     ],
     [theme, desktop, setView, toggleTheme, lessons, openLesson]
@@ -1160,6 +1163,21 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
+      {bringingNotes && (
+        <BringNotes
+          onClose={() => setBringingNotes(false)}
+          onImported={() => {
+            refreshGraph();
+            refreshVault();
+          }}
+          onProve={async (conceptId) => {
+            const note = (await api.listVaultNotes()).find((n) => n.concept === conceptId);
+            setBringingNotes(false);
+            if (note) openNote(note.path);
+          }}
+        />
+      )}
+
       {showPalette && (
         <CommandPalette
           concepts={graph?.concepts ?? []}
@@ -1179,6 +1197,10 @@ export const App: React.FC = () => {
           desktop={desktop}
           theme={theme}
           onToggleTheme={() => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 })}
+          onBringNotes={() => {
+            setShowSettings(false);
+            setBringingNotes(true);
+          }}
           onStartOver={() => {
             setShowSettings(false);
             setStartingOver(true);

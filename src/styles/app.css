@@ -8197,3 +8197,157 @@ mark.find {
 .lesson-bin.is-asking {
   color: var(--accent-danger);
 }
+
+/* Bring your notes. */
+.bring {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 94vw);
+  max-height: min(660px, 90vh);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sheet);
+  background: var(--glass-strong);
+  backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: var(--elev-3);
+  animation: sheet-in 460ms var(--spring) both;
+}
+.bring-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.bring-head h3 {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 22px;
+  font-weight: 450;
+}
+.bring-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+.bring p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.bring p.bring-done {
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 21px;
+}
+.bring code {
+  overflow-wrap: anywhere;
+}
+.bring-path {
+  display: flex;
+  gap: 8px;
+}
+.bring-path input {
+  flex: 1;
+  min-width: 0;
+}
+.bring-path button {
+  flex-shrink: 0;
+}
+.bring-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.bring-summary label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 13.5px;
+}
+.bring select {
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.bring-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 14px;
+  overflow-y: auto;
+  list-style: none;
+}
+.bring-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-faint);
+}
+.bring-list li.is-on {
+  color: var(--text);
+}
+.bring-list label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.bring-list label > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bring-list strong {
+  font-size: 14px;
+  font-weight: 560;
+}
+.bring-list small {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bring-list em {
+  color: var(--text-faint);
+  font-size: 12px;
+  font-style: normal;
+}
+.bring-list input {
+  accent-color: var(--accent);
+}
+.bring-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--line);
+}
+.bring-actions:empty {
+  display: none;
+}
+.bring-actions > span {
+  flex: 1;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.bring-actions > span.is-error {
+  color: var(--accent-danger);
+}
+.bring-actions button {
+  flex-shrink: 0;
+}
