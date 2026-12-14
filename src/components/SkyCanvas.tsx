@@ -1286,7 +1286,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         if (id === hoverRef.current && id !== p.selectedId) continue; // the hover card names it
         if (!special) {
           if (budget <= 0 || b.f < 0.55) continue;
-          if (zs < 1.3 && b.c.importance < 0.7 && b.c.mastery < 0.6) continue;
+          // Ideas you added yourself are named from the start.
+          if (zs < 1.3 && b.c.importance < 0.7 && b.c.mastery < 0.6 && !b.c.learner_added) continue;
         } else if (b.f < 0.25 && id !== p.selectedId) continue;
         const tw = ctx.measureText(b.c.name).width;
         const off = b.core + 6 + (roots.has(id) ? 5 : 0);
