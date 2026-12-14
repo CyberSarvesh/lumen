@@ -395,6 +395,31 @@ export const App: React.FC = () => {
     setFocusId(null);
   }, [desktop, clearLesson]);
 
+  /** What "New lesson" does from anywhere: go to an empty page, ready to type. */
+  const startLesson = useCallback(async () => {
+    if (streamingRef.current) return setView("lesson");
+    setView("lesson");
+    // Already empty: nothing to leave behind, so don't open another.
+    if (turnsRef.current.length === 0) {
+      clearLesson();
+      setFocusId(null);
+    } else {
+      await newLesson();
+    }
+    window.setTimeout(() => document.querySelector<HTMLTextAreaElement>(".lesson-composer textarea")?.focus(), 60);
+  }, [setView, clearLesson, newLesson]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== "l") return;
+      if (document.querySelector(".modal-backdrop")) return;
+      e.preventDefault();
+      void startLesson();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [startLesson]);
+
   const openLesson = useCallback(
     async (id: string) => {
       setView("lesson");
@@ -921,6 +946,7 @@ export const App: React.FC = () => {
 
   const paletteActions: PaletteAction[] = useMemo(
     () => [
+      { id: "new-lesson", label: "New lesson", hint: "Ctrl+Shift+L", run: () => void startLesson() },
       { id: "go-map", label: "Go to your map", hint: "Ctrl+1", run: () => setView("map") },
       { id: "go-lesson", label: "Go to the lesson", hint: "Ctrl+2", run: () => setView("lesson") },
       { id: "go-notes", label: "Go to your notes", hint: "Ctrl+3", run: () => setView("notes") },
@@ -952,7 +978,7 @@ export const App: React.FC = () => {
       ...(desktop ? [{ id: "bring-notes", label: "Bring your notes from a folder", run: () => setBringingNotes(true) }] : []),
       { id: "settings", label: desktop ? "Settings: model, API key, data" : "Settings", run: () => setShowSettings(true) },
     ],
-    [theme, desktop, setView, toggleTheme, lessons, openLesson]
+    [theme, desktop, setView, toggleTheme, lessons, openLesson, startLesson]
   );
 
   const windowTitle =
@@ -964,6 +990,8 @@ export const App: React.FC = () => {
       <Rail
         view={view}
         onView={setView}
+        onNewLesson={() => void startLesson()}
+        busy={isStreaming}
         theme={theme}
         onToggleTheme={() => {
           const btn = document.querySelector(".theme-toggle")?.getBoundingClientRect();
@@ -1059,7 +1087,6 @@ export const App: React.FC = () => {
             vault={vault}
             canKeep={desktop && canTeach}
             onOpenNote={openNote}
-            onNewLesson={newLesson}
             lessons={desktop ? lessons : undefined}
             lessonId={lessonId}
             onOpenLesson={openLesson}

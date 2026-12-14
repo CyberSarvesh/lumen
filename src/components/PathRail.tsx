@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { LessonSummary } from "../lib/tauri";
 import { registeredComponents } from "@components/index";
 import type { LearningPathResponse } from "../types/lumen";
@@ -20,7 +20,6 @@ interface PathRailProps {
   busy?: boolean;
   onOpenLesson?: (id: string) => void;
   onDeleteLesson?: (id: string) => void;
-  onNewLesson?: () => void;
 }
 
 const READY = 0.6; // the same threshold the graph uses for "unmastered"
@@ -42,7 +41,6 @@ export const PathRail: React.FC<PathRailProps> = ({
   busy,
   onOpenLesson,
   onDeleteLesson,
-  onNewLesson,
 }) => {
   // Deleting takes a second press on the same lesson.
   const [doomed, setDoomed] = useState<string | null>(null);
@@ -58,12 +56,7 @@ export const PathRail: React.FC<PathRailProps> = ({
     <aside className="rail-right" aria-label="Lessons, path and instruments">
       {lessons && (
         <section>
-          <div className="lessons-head">
-            <h2 className="rail-title">Lessons</h2>
-            <button type="button" className="btn btn-sm" onClick={onNewLesson} disabled={busy}>
-              <Plus size={13} /> New
-            </button>
-          </div>
+          <h2 className="rail-title">Lessons</h2>
           {lessons.length === 0 && <p className="rail-note">Each topic you ask about gets its own lesson, kept here.</p>}
           <ul className="lesson-list">
             {lessons.map((l) => (

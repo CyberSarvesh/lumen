@@ -528,6 +528,32 @@ input[type="range"]:disabled {
   }
 }
 
+/* The one way to begin something new, the same from every room. */
+.rail-new {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: var(--s4);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transition: background var(--t-fast), box-shadow var(--t-med), transform 260ms var(--spring);
+}
+
+.rail-new:hover:not(:disabled) {
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+.rail-new:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.rail-new:disabled {
+  opacity: 0.4;
+}
+
 .rail-items {
   --item-h: 56px;
   --gap: 4px;
@@ -7465,23 +7491,6 @@ mark.find {
   border-color: color-mix(in srgb, var(--shadow) 45%, transparent);
 }
 
-/* Start over: a quiet button in the lesson's corner. */
-.lesson-head {
-  position: relative;
-}
-.lesson-new {
-  position: absolute;
-  top: 0.35rem;
-  right: 0;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.lesson-new-ask {
-  font-size: 12.5px;
-  color: var(--text-soft);
-}
 
 /* Edit: which idea on the map this note is about. */
 .vault-concept-pick {
@@ -7590,17 +7599,6 @@ mark.find {
   border-radius: 50%;
   background: var(--k3500, var(--accent));
   box-shadow: 0 0 8px var(--k3500, var(--accent));
-}
-
-/* Lesson length beside New lesson. */
-.lesson-new-n {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  font-size: 11px;
-  text-align: center;
-  color: var(--text-faint);
 }
 
 /* An empty note says where to start. */
@@ -8130,12 +8128,6 @@ mark.find {
 }
 
 /* Saved lessons, at the head of the lesson's side rail. */
-.lessons-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 .lesson-list {
   max-height: 240px;
   margin: 10px 0 0;

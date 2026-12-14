@@ -18,7 +18,7 @@ import type {
 } from "../types/lumen";
 import { formatMicros, summariseQueries, tokenizeCypher } from "../lib/cypherView";
 import { keepOffer, keepRequest } from "../lib/keep";
-import { BookmarkPlus, Check as CheckIcon, FileText, Plus } from "lucide-react";
+import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
 import { masteryColor, masteryWord } from "../lib/light";
@@ -75,8 +75,6 @@ interface LessonViewProps {
   /** The tutor can write vault notes (the desktop app, with a model). */
   canKeep: boolean;
   onOpenNote: (path: string) => void;
-  /** Start over with a fresh lesson (the tutor forgets this conversation). */
-  onNewLesson: () => void;
   lessons?: LessonSummary[];
   lessonId?: string | null;
   onOpenLesson?: (id: string) => void;
@@ -204,7 +202,6 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         </LessonStrip>
         <article className="lesson-doc" aria-label="Lesson">
           <header className="lesson-head">
-            {turns.length > 0 && <NewLessonButton busy={isStreaming} count={turns.filter((t) => t.text.trim()).length} onNew={props.onNewLesson} />}
             <h1
               className="lesson-title"
               style={focus ? { ["--glow" as string]: masteryColor(focus.mastery) } : undefined}
@@ -315,7 +312,6 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
         busy={isStreaming}
         onOpenLesson={props.onOpenLesson}
         onDeleteLesson={props.onDeleteLesson}
-        onNewLesson={props.onNewLesson}
       />
     </div>
   );
@@ -682,16 +678,3 @@ const KeepCard: React.FC<{
     </div>
   );
 };
-
-/** Start over, asked once in place: the conversation is forgotten, the map and notes stay. */
-const NewLessonButton: React.FC<{ busy: boolean; count: number; onNew: () => void }> = ({ busy, count, onNew }) => (
-  <button
-    type="button"
-    className="btn btn-sm lesson-new"
-    disabled={busy}
-    onClick={onNew}
-    title={`${count} messages so far. Each reply re-reads all of them, so a long lesson gets slower; a new one starts clean. This one is kept in the list.`}
-  >
-    <Plus size={13} /> New lesson
-  </button>
-);

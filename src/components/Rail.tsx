@@ -1,11 +1,14 @@
 import React from "react";
-import { BookOpen, Moon, NotebookPen, Orbit, Search, Sun, Settings } from "lucide-react";
+import { BookOpen, Moon, NotebookPen, Orbit, Plus, Search, Sun, Settings } from "lucide-react";
 
 export type View = "map" | "lesson" | "notes";
 
 interface RailProps {
   view: View;
   onView: (v: View) => void;
+  onNewLesson: () => void;
+  /** The tutor is writing, so a new lesson has to wait. */
+  busy: boolean;
   theme: "night" | "day";
   onToggleTheme: () => void;
   onOpenSettings: () => void;
@@ -27,6 +30,8 @@ const VIEWS: { id: View; label: string; Icon: typeof Orbit; key: string }[] = [
 export const Rail: React.FC<RailProps> = ({
   view,
   onView,
+  onNewLesson,
+  busy,
   theme,
   onToggleTheme,
   onOpenSettings,
@@ -43,6 +48,17 @@ export const Rail: React.FC<RailProps> = ({
       <div className="mark" title="Lumen">
         <LumenMark />
       </div>
+
+      <button
+        type="button"
+        className="rail-new"
+        onClick={onNewLesson}
+        disabled={busy}
+        title={busy ? "Lumen is still writing" : "New lesson  Ctrl+Shift+L"}
+        aria-label="New lesson"
+      >
+        <Plus size={20} strokeWidth={1.8} />
+      </button>
 
       <div className="rail-items" style={{ ["--i" as string]: index }}>
         {/* One filament marks where you are; it slides when you move. */}
