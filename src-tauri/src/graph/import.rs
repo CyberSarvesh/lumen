@@ -3,11 +3,15 @@
 //! No model is involved: each note is a possible idea, and a `[[link]]`
 //! between two notes is a tie between their ideas.
 
-use crate::graph::GraphStore;
-use crate::storage::import::{in_vault, Copied, Scan, SourceNote};
+use crate::graph::packs::SUBJECTS;
+use crate::graph::{v_str, val_i64, GraphStore, TracedConn};
+use crate::storage::import::{copy_into, in_vault, Copied, Scan, SourceNote};
 use crate::storage::vault;
-use anyhow::Result;
-use serde::Serialize;
+use anyhow::{anyhow, Result};
+use chrono::{Duration, Utc};
+use relate::Value;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -43,6 +47,72 @@ pub struct ImportPlan {
     pub notes: Vec<PlanNote>,
     pub too_large: usize,
     pub truncated: bool,
+}
+
+/// One note the learner chose to bring in.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Pick {
+    pub rel: String,
+    /// The subject of its idea; `None` brings the note in without one.
+    pub subject: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ImportResult {
+    /// Notes copied into Lumen's vault.
+    pub notes: usize,
+    /// New ideas on the map, by id.
+    pub ideas: Vec<String>,
+    /// New ties between ideas.
+    pub ties: usize,
+    /// Titles left out because Lumen has its own note by that name.
+    pub skipped: Vec<String>,
+}
+
+struct NewIdea {
+    id: String,
+    name: String,
+    subject: String,
+    description: String,
+}
+
+/// The note's first line of prose, to say what the idea is.
+fn describe(note: &SourceNote) -> String {
+    let parsed = vault::parse_note("note.md", &note.raw, String::new());
+    let line = parsed
+        .body
+        .lines()
+        .map(str::trim)
+        .find(|l| l.chars().next().is_some_and(char::is_alphabetic));
+    match line {
+        Some(l) => {
+            let plain = l
+                .replace("[[", "")
+                .replace("]]", "")
+                .replace(['*', '`'], "");
+            let mut short: String = plain.chars().take(160).collect();
+            if short.len() < plain.len() {
+                short.push('…');
+            }
+            short
+        }
+        None => format!("From your note {}.", note.title),
+    }
+}
+
+/// An id no idea has yet, made from the name.
+fn free_id(name: &str, taken: &HashSet<String>) -> String {
+    let base = vault::slugify(name);
+    (1..)
+        .map(|i| {
+            if i == 1 {
+                base.clone()
+            } else {
+                format!("{base}-{i}")
+            }
+        })
+        .find(|id| !taken.contains(id))
+        .unwrap_or(base)
 }
 
 /// Words that place a note in one of Lumen's subjects.
@@ -164,12 +234,238 @@ impl GraphStore {
             truncated: scan.truncated,
         })
     }
+
+    /// Bring in the chosen notes: copy each into the vault, give the new ones an
+    /// idea on the map (faint: writing about something isn't knowing it), and
+    /// tie ideas whose notes link to each other. Ties are only added where at
+    /// least one end is new, so the map's existing shape is left alone.
+    pub fn apply_import(
+        &self,
+        scan: &Scan,
+        vault_dir: &Path,
+        picks: &[Pick],
+    ) -> Result<ImportResult> {
+        if let Some(s) = picks
+            .iter()
+            .filter_map(|p| p.subject.as_deref())
+            .find(|s| !SUBJECTS.contains(s))
+        {
+            return Err(anyhow!("Unknown subject '{}'", s));
+        }
+        let graph = self.get_full_graph(None)?;
+        let mut taken: HashSet<String> = graph.concepts.iter().map(|c| c.id.clone()).collect();
+        let mut by_name: HashMap<String, String> = graph
+            .concepts
+            .iter()
+            .map(|c| (c.name.to_lowercase(), c.id.clone()))
+            .collect();
+
+        let mut result = ImportResult::default();
+        let mut ideas: Vec<NewIdea> = Vec::new();
+        let mut brought: Vec<(&SourceNote, String)> = Vec::new();
+        for pick in picks {
+            let Some(note) = scan.notes.iter().find(|n| n.rel == pick.rel) else {
+                continue;
+            };
+            let name = note.title.to_lowercase();
+            let known = by_name.get(&name).cloned();
+            let fresh = match (&known, &pick.subject) {
+                (None, Some(subject)) => Some(NewIdea {
+                    id: free_id(&note.title, &taken),
+                    name: note.title.clone(),
+                    subject: subject.clone(),
+                    description: describe(note),
+                }),
+                _ => None,
+            };
+            let concept = known.or_else(|| fresh.as_ref().map(|i| i.id.clone()));
+            match copy_into(vault_dir, &scan.folder, note, concept.as_deref())? {
+                Copied::New(_) => result.notes += 1,
+                // Brought in before without an idea: it can have one now.
+                Copied::Already(path) => {
+                    if let Some(c) = concept.as_deref() {
+                        vault::set_concept(vault_dir, &path, c)?;
+                    }
+                }
+                Copied::TitleTaken(_) => {
+                    result.skipped.push(note.title.clone());
+                    continue;
+                }
+            }
+            if let Some(idea) = fresh {
+                taken.insert(idea.id.clone());
+                by_name.insert(name, idea.id.clone());
+                result.ideas.push(idea.id.clone());
+                ideas.push(idea);
+            }
+            if let Some(c) = concept {
+                brought.push((note, c));
+            }
+        }
+
+        let new: HashSet<&str> = result.ideas.iter().map(String::as_str).collect();
+        let mut ties: Vec<(String, String)> = Vec::new();
+        for (note, from) in &brought {
+            for link in &note.links {
+                let Some(to) = by_name.get(&link.to_lowercase()) else {
+                    continue;
+                };
+                let known = ties
+                    .iter()
+                    .any(|(a, b)| (a == from && b == to) || (a == to && b == from));
+                if to != from
+                    && !known
+                    && (new.contains(from.as_str()) || new.contains(to.as_str()))
+                {
+                    ties.push((from.clone(), to.clone()));
+                }
+            }
+        }
+        result.ties = self.write_import(&ideas, &ties)?;
+        Ok(result)
+    }
+
+    /// Add the ideas and ties in one transaction: all of them, or none.
+    fn write_import(&self, ideas: &[NewIdea], ties: &[(String, String)]) -> Result<usize> {
+        let today = Utc::now().format("%Y-%m-%d").to_string();
+        let next = (Utc::now() + Duration::days(3))
+            .format("%Y-%m-%d")
+            .to_string();
+        self.with_transaction(|conn| {
+            for i in ideas {
+                let p = BTreeMap::from([
+                    ("id".to_string(), v_str(&i.id)),
+                    ("name".to_string(), v_str(&i.name)),
+                    ("subject".to_string(), v_str(&i.subject)),
+                    ("description".to_string(), v_str(&i.description)),
+                    ("mastery".to_string(), Value::Float(0.05)),
+                    ("confidence".to_string(), Value::Float(0.1)),
+                    ("today".to_string(), v_str(&today)),
+                    ("next".to_string(), v_str(&next)),
+                ]);
+                conn.traced_with_params(
+                    "CREATE (c:Concept {id: $id, name: $name, subject: $subject, description: $description,
+                        mastery: $mastery, confidence: $confidence, importance: 0.5,
+                        last_reviewed: $today, next_review: $next, origin: 'learner'})",
+                    p,
+                )?;
+            }
+            let mut added = 0;
+            for (from, to) in ties {
+                let p = BTreeMap::from([("a".to_string(), v_str(from)), ("b".to_string(), v_str(to))]);
+                let have = conn.traced_with_params(
+                    "MATCH (a:Concept {id: $a})-[r]-(b:Concept {id: $b}) RETURN count(r)",
+                    p.clone(),
+                )?;
+                if have.rows.first().map(|r| val_i64(&r[0])).unwrap_or(0) == 0 {
+                    conn.traced_with_params(
+                        "MATCH (a:Concept {id: $a}), (b:Concept {id: $b}) CREATE (a)-[:RELATED_TO]->(b)",
+                        p,
+                    )?;
+                    added += 1;
+                }
+            }
+            Ok(added)
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::storage::import::{scan, tests::folder};
+
+    #[test]
+    fn brings_in_only_what_was_chosen_and_ties_linked_notes() {
+        let store = GraphStore::open_memory().unwrap();
+        store
+            .add_concept("derivative", "Derivative", "maths", "Slope.", 0.6, 0.8)
+            .unwrap();
+        let src = folder(&[
+            ("Chain Rule.md", "# Chain\nHow to differentiate **composed** things, using the [[Derivative]] and [[Spring]]."),
+            ("Derivative.md", "mine"),
+            ("Spring.md", "boing"),
+            ("Soup.md", "onions, not [[Chain Rule]]"),
+            ("Left Out.md", "x"),
+        ]);
+        let vault_dir = folder(&[]);
+        let found = scan(&src, &vault_dir.join("no")).unwrap();
+        let pick = |rel: &str, subject: Option<&str>| Pick {
+            rel: rel.into(),
+            subject: subject.map(str::to_string),
+        };
+        let picks = [
+            pick("Chain Rule.md", Some("maths")),
+            pick("Derivative.md", Some("maths")),
+            pick("Spring.md", Some("physics")),
+            pick("Soup.md", None),
+        ];
+        let done = store.apply_import(&found, &vault_dir, &picks).unwrap();
+        assert_eq!((done.notes, done.ties), (4, 2));
+        assert_eq!(done.ideas, ["chain-rule", "spring"]);
+
+        let graph = store.get_full_graph(None).unwrap();
+        let chain = graph
+            .concepts
+            .iter()
+            .find(|c| c.id == "chain-rule")
+            .unwrap();
+        assert!(chain.mastery < 0.1 && chain.learner_added);
+        assert!(
+            chain
+                .description
+                .starts_with("How to differentiate composed things"),
+            "{}",
+            chain.description
+        );
+        // The idea already there keeps what was learned, and its note is about it.
+        assert_eq!(
+            graph
+                .concepts
+                .iter()
+                .find(|c| c.id == "derivative")
+                .unwrap()
+                .mastery,
+            0.6
+        );
+        assert_eq!(
+            vault::read_note(&vault_dir, "derivative.md")
+                .unwrap()
+                .concept
+                .as_deref(),
+            Some("derivative")
+        );
+        assert_eq!(
+            vault::read_note(&vault_dir, "soup.md").unwrap().concept,
+            None
+        );
+        assert!(!vault_dir.join("left-out.md").exists());
+
+        // A second run adds nothing; a note left without an idea can gain one.
+        let again = store
+            .apply_import(
+                &found,
+                &vault_dir,
+                &[
+                    pick("Spring.md", Some("physics")),
+                    pick("Soup.md", Some("chemistry")),
+                ],
+            )
+            .unwrap();
+        assert_eq!((again.notes, again.ideas.len()), (0, 1));
+        assert_eq!(
+            vault::read_note(&vault_dir, "soup.md")
+                .unwrap()
+                .concept
+                .as_deref(),
+            Some("soup")
+        );
+        assert!(store
+            .apply_import(&found, &vault_dir, &[pick("Soup.md", Some("cooking"))])
+            .is_err());
+        std::fs::remove_dir_all(src).unwrap();
+        std::fs::remove_dir_all(vault_dir).unwrap();
+    }
 
     #[test]
     fn plans_new_notes_known_ideas_and_guessed_subjects() {

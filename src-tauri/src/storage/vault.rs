@@ -352,6 +352,18 @@ pub fn rewrite_links(body: &str, old: &str, new: &str) -> (String, usize) {
     (out, n)
 }
 
+/// Say which idea a note is about, if it doesn't say yet. The body is untouched.
+pub fn set_concept(dir: &Path, name: &str, concept: &str) -> Result<()> {
+    let note = read_note(dir, name)?;
+    if note.concept.is_some() || front_matter_block(&note.content).is_empty() {
+        return Ok(());
+    }
+    let eol = if note.content.contains("\r\n") { "\r\n" } else { "\n" };
+    let with = note.content.replacen(&format!("---{eol}"), &format!("---{eol}concept: {concept}{eol}"), 1);
+    write_note(dir, name, &with)?;
+    Ok(())
+}
+
 /// Set (or add) the `title:` line of a note's front matter.
 fn with_title(raw: &str, title: &str) -> String {
     let title = title.replace(['\n', '\r'], " ");
