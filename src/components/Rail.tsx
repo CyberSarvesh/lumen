@@ -101,8 +101,8 @@ export const Rail: React.FC<RailProps> = ({
 };
 
 /** A filament inside a bulb's glow: the mark is the idea of the product. */
-const LumenMark: React.FC = () => (
-  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="mark-svg">
+export const LumenMark: React.FC<{ size?: number }> = ({ size = 34 }) => (
+  <svg width={size} height={size} viewBox="0 0 34 34" aria-hidden="true" className="mark-svg">
     <defs>
       <radialGradient id="lm-glow" cx="50%" cy="50%" r="50%">
         <stop offset="0" stopColor="var(--k5000)" stopOpacity="0.9" />

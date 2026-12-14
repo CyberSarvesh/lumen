@@ -1,10 +1,12 @@
 // One window for everything that is set once: the tutor's model and key, the
 // look, the learner's data, the keys, and what this is.
 import React, { useEffect, useState } from "react";
-import { Bot, Database, Info, Keyboard, Palette, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Bot, Database, Info, Keyboard, Palette, Server, Trash2, X } from "lucide-react";
 import type { ApiKeyStatus, LlmProvider, ProviderInfo, ProviderSettings } from "../types/lumen";
 import { api } from "../lib/tauri";
+import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
+import { LumenMark } from "./Rail";
 
 export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
 
@@ -31,16 +33,31 @@ const SECTIONS: { id: SettingsSection; label: string; Icon: typeof Bot; desktopO
   { id: "about", label: "About", Icon: Info },
 ];
 
-const SHORTCUTS: [string, string][] = [
-  ["Ctrl+K", "Find an idea or a note"],
-  ["Ctrl+1  2  3", "Map, Lesson, Notes"],
-  ["Ctrl+N", "New note"],
-  ["Ctrl+E", "Read or edit a note"],
-  ["Ctrl+,", "Settings"],
-  ["Enter", "Send to the tutor"],
-  ["Shift+Enter", "New line"],
-  ["1 to 4", "Change the map's lens"],
-  ["?", "Every map key (on the map)"],
+const SHORTCUTS: { group: string; keys: [string[], string][] }[] = [
+  {
+    group: "Getting around",
+    keys: [
+      [["Ctrl", "K"], "Find an idea or a note"],
+      [["Ctrl", "1 2 3"], "Map, Lesson, Notes"],
+      [["Ctrl", ","], "Settings"],
+    ],
+  },
+  {
+    group: "Lesson and notes",
+    keys: [
+      [["Enter"], "Send to the tutor"],
+      [["Shift", "Enter"], "New line"],
+      [["Ctrl", "N"], "New note"],
+      [["Ctrl", "E"], "Read or edit a note"],
+    ],
+  },
+  {
+    group: "On the map",
+    keys: [
+      [["1 to 4"], "Change the lens"],
+      [["?"], "Every map key"],
+    ],
+  },
 ];
 
 /** A name and what it does on the left, the control on the right. */
@@ -78,143 +95,182 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
       <div className="settings" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
         <header className="set-head">
           <h3>Settings</h3>
-          <button type="button" className="rail-icon" onClick={onClose} aria-label="Close settings" title="Close  Esc">
+          <nav className="set-nav" aria-label="Settings sections">
+            {sections.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={section === id ? "is-on" : ""}
+                aria-current={section === id}
+                onClick={() => setSection(id)}
+              >
+                <Icon size={15} strokeWidth={1.6} />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <button type="button" className="rail-icon set-close" onClick={onClose} aria-label="Close settings" title="Close  Esc">
             <X size={16} strokeWidth={1.6} />
           </button>
         </header>
-        <nav className="set-nav" aria-label="Settings sections">
-          {sections.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={section === id ? "is-on" : ""}
-              aria-current={section === id}
-              onClick={() => setSection(id)}
-            >
-              <Icon size={16} strokeWidth={1.6} />
-              {label}
-            </button>
-          ))}
-        </nav>
-        <section className="set-body">
-          {section === "tutor" && <TutorPanel {...props} />}
 
-          {section === "appearance" && (
-            <>
-              <h4>Appearance</h4>
-              <Row title="Light" hint="Night is the map at its best; daylight is easier in a bright room.">
-                <div className="nav-tabs">
+        {section === "tutor" ? (
+          <TutorPanel {...props} />
+        ) : (
+          <section className="set-body">
+            {section === "appearance" && (
+              <>
+                <div className="set-themes" role="group" aria-label="Light">
                   {(["night", "day"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
-                      className={`nav-tab ${theme === t ? "active" : ""}`}
+                      className={`set-theme ${theme === t ? "is-on" : ""}`}
+                      aria-pressed={theme === t}
                       onClick={() => theme !== t && props.onToggleTheme()}
                     >
-                      {t === "night" ? "Night" : "Daylight"}
+                      <span className={`set-sky is-${t}`} aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <strong>{t === "night" ? "Night" : "Daylight"}</strong>
+                      <span>{t === "night" ? "The map at its best." : "Easier in a bright room."}</span>
                     </button>
                   ))}
                 </div>
-              </Row>
-              <Row title="Welcome tour" hint="Five short stops around the map.">
-                <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
-                  Take the tour
-                </button>
-              </Row>
-            </>
-          )}
+                <Row title="Welcome tour" hint="Five short stops around the map.">
+                  <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
+                    Take the tour
+                  </button>
+                </Row>
+              </>
+            )}
 
-          {section === "data" && (
-            <>
-              <h4>Your data</h4>
-              <Row title="Where it is kept" hint={<code className="mono set-path">{folder}</code>}>
-                <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(folder)}>
-                  Copy
-                </button>
-              </Row>
-              <Row
-                title="Start over"
-                hint="Erase the map and progress, then begin from scratch or with the sample. Your notes stay."
-              >
-                <button type="button" className="btn btn-sm set-danger" onClick={props.onStartOver}>
-                  Start over…
-                </button>
-              </Row>
-              <p className="set-note">
-                Everything stays on this computer. What you say to the tutor is sent to the model provider you chose.
-              </p>
-            </>
-          )}
+            {section === "data" && (
+              <>
+                <Row title="Where it is kept" hint={<code className="mono set-path">{folder}</code>}>
+                  <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(folder)}>
+                    Copy path
+                  </button>
+                </Row>
+                <Row
+                  title="Start over"
+                  hint="Erase the map and progress, then begin from scratch or with the sample. Your notes stay."
+                >
+                  <button type="button" className="btn btn-sm set-danger" onClick={props.onStartOver}>
+                    Start over…
+                  </button>
+                </Row>
+                <p className="set-note">
+                  Everything stays on this computer. What you say to the tutor is sent to the provider you chose, or
+                  stays here too with a local model.
+                </p>
+              </>
+            )}
 
-          {section === "shortcuts" && (
-            <>
-              <h4>Shortcuts</h4>
-              {SHORTCUTS.map(([keys, what]) => (
-                <div className="set-key" key={keys}>
-                  <span>{what}</span>
-                  <kbd>{keys}</kbd>
+            {section === "shortcuts" && (
+              <div className="set-shortcuts">
+                {SHORTCUTS.map(({ group, keys }) => (
+                  <div key={group}>
+                    <h4>{group}</h4>
+                    {keys.map(([combo, what]) => (
+                      <div className="set-key" key={what}>
+                        <span>{what}</span>
+                        <span>
+                          {combo.map((k) => (
+                            <kbd key={k}>{k}</kbd>
+                          ))}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {section === "about" && (
+              <>
+                <div className="set-about">
+                  <LumenMark size={72} />
+                  <h4>Lumen {pkg.version}</h4>
+                  <p>A tutor that remembers how your understanding is connected.</p>
+                  <button type="button" className="btn btn-sm" onClick={() => api.openExternal("https://github.com/CyberSarvesh/lumen")}>
+                    Source on GitHub <ArrowUpRight size={13} />
+                  </button>
                 </div>
-              ))}
-            </>
-          )}
-
-          {section === "about" && (
-            <>
-              <h4>About</h4>
-              <Row title={`Lumen ${pkg.version}`} hint="A tutor that remembers how your understanding is connected." />
-              <Row title="Open source" hint="MIT license." />
-              <Row title="Built on" hint="Relate by Neo4j, Tauri and React." />
-              {desktop && <Row title="Active model" hint={status.configured ? status.model : "No key yet"} />}
-            </>
-          )}
-        </section>
+                <Row title="Built on" hint="Relate by Neo4j, Tauri and React. MIT license." />
+                {desktop && <Row title="Active model" hint={status.configured ? status.model : "No model set up yet"} />}
+              </>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
 };
 
-const TutorPanel: React.FC<SettingsModalProps> = (props) => {
-  const { status, onSelectProvider } = props;
-  const [picked, setPicked] = useState<LlmProvider>(status.provider);
-  const [error, setError] = useState<string | null>(null);
-  const info = status.providers.find((p) => p.id === picked) ?? status.providers[0];
+/** A provider's logo; a plain server for one that has none. */
+const Mark: React.FC<{ id: string; size?: number }> = ({ id, size = 18 }) => {
+  const svg = providerLogo(id);
+  return svg ? (
+    // Bundled with the app, never fetched.
+    <span className="set-mark" style={{ fontSize: size }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
+  ) : (
+    <span className="set-mark" style={{ fontSize: size }} aria-hidden="true">
+      <Server size={size} strokeWidth={1.6} />
+    </span>
+  );
+};
 
-  const pick = (next: ProviderInfo) => {
-    setPicked(next.id);
-    setError(null);
-    // A provider that is ready already becomes the tutor straight away.
-    if (next.configured) onSelectProvider(next.id).catch((err) => setError(String(err)));
-  };
+const GROUPS: { title: string; has: (p: ProviderInfo) => boolean }[] = [
+  { title: "Online", has: (p) => p.needs_key },
+  { title: "On your computer", has: (p) => !p.takes_key },
+  { title: "Your own server", has: (p) => p.takes_key && !p.needs_key },
+];
+
+const TutorPanel: React.FC<SettingsModalProps> = (props) => {
+  const { status } = props;
+  const [picked, setPicked] = useState<LlmProvider>(status.provider);
+  const info = status.providers.find((p) => p.id === picked) ?? status.providers[0];
+  const inUse = (p: ProviderInfo) => status.configured && status.provider === p.id;
 
   return (
-    <>
-      <h4>Tutor</h4>
-      <div className="set-providers" role="group" aria-label="Model provider">
-        {status.providers.map((p) => {
-          const inUse = status.configured && status.provider === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className={`set-provider ${info?.id === p.id ? "is-on" : ""}`}
-              aria-pressed={info?.id === p.id}
-              onClick={() => pick(p)}
-            >
-              <span>{p.label}</span>
-              <small>{inUse ? "In use" : p.configured ? "Ready" : p.takes_key ? "" : "Local"}</small>
-            </button>
-          );
-        })}
-      </div>
-      {error && <p className="set-note set-error" role="alert">{error}</p>}
-      {info && <ProviderForm key={info.id} info={info} {...props} />}
-    </>
+    <div className="set-tutor">
+      <nav className="set-providers" aria-label="Model providers">
+        {GROUPS.map(({ title, has }) => (
+          <div key={title} role="group" aria-label={title}>
+            <h5>{title}</h5>
+            {status.providers.filter(has).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`set-provider ${info?.id === p.id ? "is-on" : ""} ${inUse(p) ? "is-lit" : p.configured ? "is-ready" : ""}`}
+                aria-current={info?.id === p.id}
+                onClick={() => setPicked(p.id)}
+              >
+                <Mark id={p.id} size={15} />
+                <span>{p.label}</span>
+                {p.configured && <small>{inUse(p) ? "In use" : "Ready"}</small>}
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      {info && <ProviderForm key={info.id} info={info} inUse={inUse(info)} {...props} />}
+    </div>
   );
 };
 
 /** One provider's address, key and model. Remounted for each, so nothing typed
  *  for one is ever saved to another. */
-const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo }> = ({ info, onSave, onDelete }) => {
+const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo; inUse: boolean }> = ({
+  info,
+  inUse,
+  onSave,
+  onDelete,
+  onSelectProvider,
+}) => {
   const [keyInput, setKeyInput] = useState("");
   const [model, setModel] = useState(info.model);
   const [baseUrl, setBaseUrl] = useState(info.base_url);
@@ -251,7 +307,8 @@ const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo }> = ({ i
   const loadModels = async () => {
     const found = await api.listProviderModels(info.id);
     setModels(found);
-    setNote(`${found.length} ${found.length === 1 ? "model" : "models"} found. Pick one, then Save.`);
+    const count = offeredModels(found, "").length;
+    setNote(count === 1 ? "1 model to choose from. Pick it, then Save." : `${count} models to choose from. Pick one, then Save.`);
   };
 
   const save = (e: React.FormEvent) => {
@@ -284,85 +341,108 @@ const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo }> = ({ i
         ? "Saved in your system keychain."
         : `${info.needs_key ? "Not set. It" : "Optional. It"} goes in your system keychain, or in ${info.env}.`;
 
+  const link = PROVIDER_LINKS[info.id];
+  const offered = offeredModels(models, model);
+
   return (
     <form className="set-provider-form" onSubmit={save}>
-      <p className="set-note">
-        {info.needs_key && !["gemini", "anthropic"].includes(info.id) && (
-          <>
-            <em>Experimental:</em> not yet tried against {info.label}'s live service.{" "}
-          </>
-        )}
-        {info.note}
-      </p>
+      <div className="set-scroll">
+        <header className={`set-hero ${inUse ? "is-lit" : ""}`}>
+          <Mark id={info.id} size={30} />
+          <div>
+            <h4>{info.label}</h4>
+            <span>{inUse ? "Your tutor" : info.configured ? "Ready to use" : "Not set up"}</span>
+          </div>
+          {info.configured && !inUse && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => attempt(() => onSelectProvider(info.id))}>
+              Use as tutor
+            </button>
+          )}
+        </header>
 
-      {info.custom_url && (
-        <label className="set-field">
-          <strong>Server address</strong>
-          <input
-            type="url"
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder="https://your-server/v1"
-            spellCheck={false}
-          />
-        </label>
-      )}
-
-      {info.takes_key && (
-        <label className="set-field">
-          <strong>API key</strong>
-          <input
-            type="password"
-            value={keyInput}
-            onChange={(e) => setKeyInput(e.target.value)}
-            placeholder={info.source === "none" ? info.key_hint : "Paste a new key to replace it"}
-            autoComplete="off"
-          />
-          <span>{keyHint}</span>
-        </label>
-      )}
-
-      <label className="set-field">
-        <strong>Model</strong>
-        <span className="set-field-line">
-          <input
-            list={`models-${info.id}`}
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            placeholder="Load the list, or type a model name"
-            spellCheck={false}
-          />
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={refresh}>
-            Load models
+        <p className="set-note">
+          {info.needs_key && !["gemini", "anthropic"].includes(info.id) && (
+            <>
+              <em>Experimental:</em> not yet tried against {info.label}'s live service.{" "}
+            </>
+          )}
+          {info.note}
+        </p>
+        {link && (
+          <button type="button" className="set-link" onClick={() => api.openExternal(link)}>
+            {info.takes_key ? "Get a key" : `Get ${info.label}`} <ArrowUpRight size={13} />
           </button>
-        </span>
-        <datalist id={`models-${info.id}`}>
-          {models.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
-      </label>
+        )}
 
-      {models.length > 0 && (
-        <select
-          className="set-models"
-          aria-label="Models this provider offers"
-          size={Math.min(6, Math.max(2, models.length))}
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-        >
-          {models.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-      )}
+        {info.custom_url && (
+          <label className="set-field">
+            <strong>Server address</strong>
+            <input
+              type="url"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="https://your-server/v1"
+              spellCheck={false}
+            />
+          </label>
+        )}
 
-      <div className="set-actions">
+        {info.takes_key && (
+          <label className="set-field">
+            <strong>API key</strong>
+            <input
+              type="password"
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder={info.source === "none" ? info.key_hint : "Paste a new key to replace it"}
+              autoComplete="off"
+            />
+            <span>{keyHint}</span>
+          </label>
+        )}
+
+        <div className="set-field">
+          <strong id="set-model-label">Model</strong>
+          <span className="set-field-line">
+            <input
+              aria-labelledby="set-model-label"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              placeholder="Load the list, or type a model name"
+              spellCheck={false}
+            />
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={refresh}>
+              Load models
+            </button>
+          </span>
+          {models.length > 0 && (
+            <div className="set-models" role="listbox" aria-label="Models this provider offers">
+              {offered.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="option"
+                  aria-selected={m === model}
+                  // Show the one in use without the learner hunting for it.
+                  ref={m === model ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                  onClick={() => setModel(m)}
+                >
+                  {m}
+                </button>
+              ))}
+              {offered.length === 0 && <span>No model matches. Your typed name can still be saved.</span>}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <footer className="set-actions">
         <button type="submit" className="btn-primary-sm" disabled={busy || !dirty}>
           {busy ? "Working..." : "Save"}
         </button>
+        <span className={`set-status ${error ? "set-error" : ""}`} role={error ? "alert" : "status"}>
+          {error ?? note}
+        </span>
         {(info.takes_key ? info.source === "keychain" : info.configured) && (
           <button
             type="button"
@@ -373,9 +453,7 @@ const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo }> = ({ i
             <Trash2 size={12} /> {info.takes_key ? "Remove key" : "Forget"}
           </button>
         )}
-      </div>
-      {note && <p className="set-note" role="status">{note}</p>}
-      {error && <p className="set-note set-error" role="alert">{error}</p>}
+      </footer>
     </form>
   );
 };

@@ -7644,9 +7644,9 @@ mark.find {
 /* Settings: sections down the side, one of them open. */
 .settings {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / 200px minmax(0, 1fr);
-  width: min(820px, 94vw);
-  height: min(560px, 86vh);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  width: min(940px, 94vw);
+  height: min(680px, 90vh);
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-sheet);
@@ -7656,15 +7656,15 @@ mark.find {
   animation: sheet-in 460ms var(--spring) both;
 }
 .set-head {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px 14px 22px;
+  gap: 20px;
+  padding: 12px 14px 12px 22px;
   border-bottom: 1px solid var(--line);
 }
 .set-head h3,
-.set-body h4 {
+.set-body h4,
+.set-hero h4 {
   margin: 0;
   font-family: var(--font-text);
   font-weight: 450;
@@ -7672,27 +7672,24 @@ mark.find {
 .set-head h3 {
   font-size: 22px;
 }
-.set-body h4 {
-  font-size: 19px;
-}
 .set-nav {
   display: flex;
-  flex-direction: column;
+  flex: 1;
   gap: 2px;
-  padding: 12px 10px;
-  border-right: 1px solid var(--line);
+  min-width: 0;
+  overflow-x: auto;
 }
 .set-nav button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 7px;
+  padding: 7px 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r-pill);
   background: none;
   color: var(--text-soft);
-  font-size: 14px;
-  text-align: left;
+  font-size: 13.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .set-nav button:hover {
@@ -7701,14 +7698,18 @@ mark.find {
 .set-nav button.is-on {
   background: var(--surface-raised);
   color: var(--text);
+  box-shadow: var(--elev-1);
+}
+.set-close {
+  flex-shrink: 0;
 }
 .set-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
   overflow-y: auto;
-  padding: 20px 26px 26px;
+  padding: 24px max(26px, calc((100% - 620px) / 2)) 28px;
 }
 .set-row {
   display: flex;
@@ -7739,61 +7740,158 @@ mark.find {
 .set-path {
   overflow-wrap: anywhere;
 }
-.set-row .btn,
-.set-row .nav-tabs {
+.set-row .btn {
   flex-shrink: 0;
 }
-.set-form {
-  display: flex;
-  gap: 8px;
-}
-.set-form input {
-  flex: 1;
-  min-width: 0;
+
+/* The tutor: providers on the left, the chosen one on the right. */
+.set-tutor {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  min-height: 0;
 }
 .set-providers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px;
+  overflow-y: auto;
+  padding: 2px 10px 10px;
+  border-right: 1px solid var(--line);
+}
+.set-providers h5 {
+  margin: 10px 10px 4px;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 500;
 }
 .set-provider {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
   border-radius: 10px;
   background: none;
   color: var(--text-soft);
-  font-size: 13.5px;
-  font-weight: 560;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
-.set-provider:hover {
+.set-provider:hover,
+.set-provider.is-on {
   color: var(--text);
 }
 .set-provider.is-on {
   background: var(--surface-raised);
-  color: var(--text);
   box-shadow: var(--elev-1);
 }
+.set-provider > span:nth-child(2) {
+  flex: 1;
+}
 .set-provider small {
-  min-height: 15px;
   color: var(--text-faint);
   font-size: 11.5px;
-  font-weight: 450;
 }
+.set-provider.is-lit small {
+  color: var(--accent);
+}
+
+/* As on the map: what is lit is what's working, the rest waits in shadow. */
+.set-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border: 1px solid var(--line);
+  border-radius: 30%;
+  color: var(--text);
+  line-height: 0;
+}
+.set-mark svg {
+  width: 1em;
+  height: 1em;
+  opacity: 0.5;
+  filter: saturate(0.6);
+  transition: opacity var(--t-med), filter var(--t-med);
+}
+.set-provider:hover svg,
+.set-provider.is-on svg,
+.set-provider.is-ready svg,
+.set-provider.is-lit svg,
+.set-hero svg {
+  opacity: 1;
+  filter: none;
+}
+.set-provider.is-lit .set-mark,
+.set-hero.is-lit .set-mark {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+/* Faded logos need more ink on a pale ground. */
+[data-theme="day"] .set-mark svg {
+  opacity: 0.75;
+}
+[data-theme="day"] .set-provider:is(:hover, .is-on, .is-ready, .is-lit) svg,
+[data-theme="day"] .set-hero svg {
+  opacity: 1;
+}
+
 .set-provider-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+.set-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 22px 28px;
+}
+.set-scroll > * {
+  flex-shrink: 0;
+}
+.set-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.set-hero > div {
+  flex: 1;
+}
+.set-hero h4 {
+  font-size: 25px;
+}
+.set-hero > div span {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.set-hero.is-lit > div span {
+  color: var(--accent);
+}
+.set-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  margin-top: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.set-link:hover {
+  text-decoration: underline;
 }
 .set-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   font-size: 14px;
 }
 .set-field strong {
@@ -7803,9 +7901,9 @@ mark.find {
   color: var(--text-soft);
   font-size: 13px;
 }
-.set-field-line,
-.set-actions {
+.set-field-line {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 .set-field input {
@@ -7816,13 +7914,57 @@ mark.find {
   flex-shrink: 0;
 }
 .set-models {
+  display: flex;
+  flex-direction: column;
+  max-height: 190px;
+  overflow-y: auto;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--bg-deep);
-  color: var(--text);
-  font-family: var(--font-mono);
+  background: color-mix(in srgb, var(--bg-deep) 60%, transparent);
+}
+.set-models button {
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-soft);
+  font-family: var(--font-code);
   font-size: 12.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.set-models button:hover {
+  color: var(--text);
+}
+.set-models button[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.set-models > span {
+  padding: 6px 9px;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.set-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--line);
+}
+.set-actions button {
+  flex-shrink: 0;
+}
+.set-status {
+  flex: 1;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .set-danger {
   color: var(--accent-danger);
@@ -7830,28 +7972,145 @@ mark.find {
 .set-error {
   color: var(--accent-danger);
 }
+
+/* Night and daylight, each shown as a small piece of sky. */
+.set-themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.set-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.set-theme.is-on {
+  border-color: var(--accent);
+}
+.set-theme > span:last-child {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.set-sky {
+  position: relative;
+  display: block;
+  height: 108px;
+  margin-bottom: 6px;
+  border-radius: 9px;
+}
+.set-sky.is-night {
+  background: #0b0b0c;
+}
+.set-sky.is-day {
+  background: #eef0f6;
+}
+.set-sky i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffbf7a;
+  box-shadow: 0 0 16px 4px rgba(255, 170, 90, 0.45);
+}
+.set-sky.is-day i {
+  background: #bf5a12;
+  box-shadow: 0 0 12px 3px rgba(191, 90, 18, 0.22);
+}
+.set-sky i:nth-child(1) {
+  left: 22%;
+  top: 58%;
+}
+.set-sky i:nth-child(2) {
+  left: 48%;
+  top: 28%;
+}
+.set-sky i:nth-child(3) {
+  left: 73%;
+  top: 52%;
+  opacity: 0.4;
+}
+
+.set-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.set-shortcuts h4 {
+  margin-bottom: 8px;
+  font-size: 17px;
+}
 .set-key {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 8px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--line);
   font-size: 13.5px;
 }
+.set-key > span:last-child {
+  display: flex;
+  gap: 4px;
+}
 .set-key kbd {
+  min-width: 24px;
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
   color: var(--text-soft);
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: 12px;
+  text-align: center;
+}
+.set-about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 18px;
+  text-align: center;
+}
+.set-about h4 {
+  font-size: 23px;
+}
+.set-about p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+}
+.set-about .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 @media (max-width: 620px) {
-  .settings {
-    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  .set-head {
+    flex-wrap: wrap;
   }
   .set-nav {
-    flex-direction: row;
-    overflow-x: auto;
+    order: 3;
+    flex-basis: 100%;
+  }
+  .set-close {
+    margin-left: auto;
+  }
+  .set-tutor {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .set-providers {
+    max-height: 150px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+  .set-themes {
+    grid-template-columns: 1fr;
   }
 }
 
