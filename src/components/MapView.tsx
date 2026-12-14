@@ -617,7 +617,6 @@ export const MapView: React.FC<MapViewProps> = ({
                 <button
                   type="button"
                   className="notice-what"
-                  title={`Your idea: ${worst.statement}`}
                   onClick={() => {
                     setLens("shadows");
                     setSelected(worst.root_concept_id);
@@ -651,7 +650,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 >
                   <span className="notice-mark" aria-hidden="true" />
                   <span>
-                    {due.length} {due.length === 1 ? "idea" : "ideas"} fading
+                    {due.length} fading since last time
                   </span>
                 </button>
                 <button

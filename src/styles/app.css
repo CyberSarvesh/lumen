@@ -1249,6 +1249,7 @@ input[type="range"]:disabled {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  animation: rise 600ms var(--ease) 500ms both;
   gap: 8px;
 }
 

@@ -337,7 +337,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     const right = p.rightInset ?? 0;
     const x0 = 24;
     const x1 = w - right - 24;
-    const y0 = 82; // below the toolbar
+    const y0 = 92; // below the toolbar
     const y1 = h - (p.bottomInset ?? 0);
     return { x0, x1, y0, y1, ox: (x0 + x1) / 2, oy: (y0 + y1) / 2 + 10 };
   };
