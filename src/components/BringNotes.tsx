@@ -220,7 +220,10 @@ export const BringNotes: React.FC<BringNotesProps> = ({ onClose, onImported, onP
                 Back
               </button>
               <span role={error ? "alert" : "status"} className={error ? "is-error" : ""}>
-                {error ?? (total && `${plural(total.ideas, "new idea")} would be added.`)}
+                {error ??
+                  (busy && total && total.notes > 200
+                    ? "A large folder can take a minute."
+                    : total && `${plural(total.ideas, "new idea")} would be added.`)}
               </span>
               <button type="button" className="btn-primary-sm" disabled={busy || !total?.notes} onClick={bring}>
                 {busy ? "Bringing in..." : `Bring in ${plural(total?.notes ?? 0, "note")}`}

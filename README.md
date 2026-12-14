@@ -113,7 +113,7 @@ In the desktop app, choose an Obsidian vault or any folder of Markdown notes (**
 - New ideas start faint: having written about something is not the same as still knowing it. Explain one back to light it.
 - Bringing the same folder in again adds only what is new. It does not update copies you already have.
 
-No model is called to do this. Only `.md` files are read, up to 2,000 notes of 512 KB each.
+No model is called to do this. Only Markdown files (`.md`, `.markdown`) are read, up to 2,000 notes of 512 KB each.
 
 ### 🌱 Start empty, or with a sample
 Begin with a blank sky that grows as you ask, or explore a made-up learner with 63 ideas, some progress, past sessions and two open mix-ups.
