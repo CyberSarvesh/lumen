@@ -620,7 +620,8 @@ export const App: React.FC = () => {
      *  `stay`: keep the current room (e.g. asking about a vault note from the vault).
      *  `shown`: what your bubble says, when the tutor needs more than you typed. */
     async (text: string, opts?: { stay?: boolean; shown?: string; fresh?: boolean }) => {
-      const said = opts?.shown ?? text;
+      // An idea's id goes to the tutor, but is not something the learner said.
+      const said = opts?.shown ?? text.replace(/ ?\(`[^`]*`\)/g, "");
       if (!desktop) {
         if (!demoTutor) return;
         if (!opts?.stay) setView("lesson");
