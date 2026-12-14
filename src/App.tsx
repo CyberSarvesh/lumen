@@ -791,7 +791,7 @@ export const App: React.FC = () => {
       if (!desktop) {
         const cid = note.concept;
         if (!cid) throw new Error("Link this note to an idea on your map first, so there is something to light up.");
-        const r = scoreExplanation(note.body, text);
+        const r = scoreExplanation(note.body, text, note.title);
         const delta = explainDelta(r.score);
         const prev = graph?.concepts.find((c) => c.id === cid)?.mastery ?? 0;
         const next = Math.min(1, Math.max(0, prev + delta));

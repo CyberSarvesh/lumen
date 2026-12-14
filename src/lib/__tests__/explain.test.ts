@@ -39,3 +39,31 @@ describe("explain it back", () => {
     expect(explainDelta(0.1)).toBeLessThan(0);
   });
 });
+
+describe("a note that marks nothing", () => {
+  // The same note and answers as the Rust tests in agent/assessor.rs.
+  const plain =
+    "Momentum stays constant unless an external force acts on the body. The force changes momentum over time.\n![[cart.png]] https://example.org/page";
+  const title = "Conservation of Momentum";
+
+  it("is checked against its main words", () => {
+    const r = scoreExplanation(
+      plain,
+      "If no outside force acts then the total stays constant, and only an external force changes it for a body.",
+      title
+    );
+    expect(r.covered).toEqual(["force", "stays", "constant", "external", "acts"]);
+    expect(r.missed).toEqual([]);
+    expect(r.score).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("gives nothing for padding or for naming the idea", () => {
+    const r = scoreExplanation(
+      plain,
+      "I think conservation of momentum is a really interesting topic that we studied in our class last week.",
+      title
+    );
+    expect(r.covered).toEqual([]);
+    expect(r.score).toBe(0);
+  });
+});

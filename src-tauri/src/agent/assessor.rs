@@ -482,8 +482,9 @@ pub struct ExplainOutcome {
     pub check_id: String,
 }
 
-/// The rubric: what a note says matters, in the learner's own words. Links to
-/// other ideas, **bold** phrases and section headings, de-duplicated.
+/// What a note itself marks as mattering: links to other ideas, **bold**
+/// phrases and section headings, de-duplicated. Embedded pictures and files
+/// (`![[...]]`) are not ideas.
 pub fn key_points(note_body: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut push = |t: &str| {
@@ -503,11 +504,14 @@ pub fn key_points(note_body: &str) -> Vec<String> {
         }
         let mut rest = l;
         while let Some(i) = rest.find("[[") {
+            let embed = rest[..i].ends_with('!');
             let after = &rest[i + 2..];
             let Some(j) = after.find("]]") else { break };
             let inner = &after[..j];
             // `[[Target|shown words]]`: the learner would say the target's name.
-            push(inner.split(['|', '#']).next().unwrap_or(inner));
+            if !embed {
+                push(inner.split(['|', '#']).next().unwrap_or(inner));
+            }
             rest = &after[j + 2..];
         }
         let mut rest = l;
@@ -519,6 +523,53 @@ pub fn key_points(note_body: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// Words too common to say anything about a note.
+const COMMON: &[&str] = &[
+    "about", "above", "after", "again", "against", "also", "among", "another", "because", "been",
+    "before", "being", "below", "between", "both", "called", "cannot", "could", "does", "doing",
+    "done", "down", "during", "each", "either", "else", "even", "ever", "every", "example",
+    "first", "from", "further", "gets", "give", "given", "goes", "have", "having", "here",
+    "hers", "himself", "however", "into", "itself", "just", "keep", "know", "like", "made",
+    "make", "makes", "many", "mean", "means", "more", "most", "much", "must", "near",
+    "need", "needs", "never", "next", "none", "note", "notes", "once", "only", "onto",
+    "other", "ought", "ours", "over", "same", "second", "shall", "should", "since", "some",
+    "something", "such", "take", "takes", "taken", "than", "that", "their", "theirs", "them",
+    "then", "there", "these", "they", "thing", "things", "this", "those", "through", "thus",
+    "time", "times", "together", "under", "until", "upon", "used", "uses", "using", "very",
+    "want", "well", "were", "what", "when", "where", "whether", "which", "while", "whom",
+    "whose", "will", "with", "within", "without", "would", "your", "yours", "unless", "almost", "often", "always", "really", "quite",
+];
+
+/// For a note that marks nothing: the words it leans on most, up to five. The
+/// title's own words don't count, since naming the idea isn't explaining it.
+fn main_words(note_body: &str, title: &str) -> Vec<String> {
+    let stem = |w: &str| w.chars().take(5).collect::<String>();
+    let named: Vec<String> = words(title).iter().map(|w| stem(w)).collect();
+    // (stem, the word as first written, times seen), in the order first seen.
+    let mut seen: Vec<(String, String, usize)> = Vec::new();
+    let prose = crate::storage::vault::prose_only(note_body);
+    for token in prose.split_whitespace() {
+        // Web addresses, pictures and maths commands are not words.
+        if token.contains("://") || token.contains('\\') || token.contains("![") {
+            continue;
+        }
+        for word in words(token) {
+            let real = word.chars().count() >= 4 && word.chars().all(char::is_alphabetic);
+            if !real || COMMON.contains(&word.as_str()) || named.contains(&stem(&word)) {
+                continue;
+            }
+            let key = stem(&word);
+            match seen.iter_mut().find(|(k, ..)| *k == key) {
+                Some(found) => found.2 += 1,
+                None => seen.push((key, word, 1)),
+            }
+        }
+    }
+    // Stable, so words used equally often stay in the order written.
+    seen.sort_by(|a, b| b.2.cmp(&a.2));
+    seen.into_iter().take(5).map(|(_, word, _)| word).collect()
 }
 
 fn words(s: &str) -> Vec<String> {
@@ -554,8 +605,11 @@ pub fn covers(explanation: &str, point: &str) -> bool {
 }
 
 /// Score an explanation against a note: (score, covered, missed, too_short).
-pub fn score_explanation(note_body: &str, explanation: &str) -> (f64, Vec<String>, Vec<String>, bool) {
-    let points = key_points(note_body);
+pub fn score_explanation(title: &str, note_body: &str, explanation: &str) -> (f64, Vec<String>, Vec<String>, bool) {
+    let mut points = key_points(note_body);
+    if points.is_empty() {
+        points = main_words(note_body, title);
+    }
     let (covered, missed): (Vec<String>, Vec<String>) = points.into_iter().partition(|p| covers(explanation, p));
     let total = covered.len() + missed.len();
     let n_words = words(explanation).len();
@@ -600,7 +654,7 @@ pub fn assess_explanation(
 ) -> anyhow::Result<ExplainOutcome> {
     let explanation = explanation.trim();
     anyhow::ensure!(!explanation.is_empty(), "Write your explanation first.");
-    let (score, covered, missed, too_short) = score_explanation(note_body, explanation);
+    let (score, covered, missed, too_short) = score_explanation(note_title, note_body, explanation);
     let delta = explain_delta(score);
     let evidence = format!(
         "Explained {} from memory: covered {} of {} key points",
@@ -658,6 +712,20 @@ mod explain_tests {
     }
 
     #[test]
+    fn a_plain_note_is_checked_against_its_main_words() {
+        // The same note and answers as src/lib/__tests__/explain.test.ts.
+        let plain = "Momentum stays constant unless an external force acts on the body. The force changes momentum over time.\n![[cart.png]] https://example.org/page";
+        let title = "Conservation of Momentum";
+        let (score, covered, missed, _) = score_explanation(title, plain, "If no outside force acts then the total stays constant, and only an external force changes it for a body.");
+        assert_eq!(covered, ["force", "stays", "constant", "external", "acts"], "{missed:?}");
+        assert!(missed.is_empty());
+        assert!(score >= 0.75);
+        // Padding and naming the idea earn nothing.
+        let (score, covered, ..) = score_explanation(title, plain, "I think conservation of momentum is a really interesting topic that we studied in our class last week.");
+        assert_eq!((score, covered.len()), (0.0, 0));
+    }
+
+    #[test]
     fn stems_match_other_word_forms() {
         assert!(covers("you go down the loss functions", "Loss Function"));
         assert!(covers("it can stop at a local minimum or a saddle point", "Local Minima & Saddle Points"));
@@ -669,12 +737,12 @@ mod explain_tests {
         let good = "You start somewhere on the loss function and keep stepping against the gradient vector. \
                     The learning rate decides how big each step is. It can get stuck at a local minimum or a saddle point, \
                     where the gradient is zero.";
-        let (score, covered, missed, short) = score_explanation(NOTE, good);
+        let (score, covered, missed, short) = score_explanation("", NOTE, good);
         assert!(score >= 0.75, "score {score}, missed {missed:?}");
         assert!(!short);
         assert!(covered.len() >= 4);
 
-        let (score, _, _, short) = score_explanation(NOTE, "loss function gradient vector learning rate");
+        let (score, _, _, short) = score_explanation("", NOTE, "loss function gradient vector learning rate");
         assert!(short);
         assert!(score <= 0.3);
     }
