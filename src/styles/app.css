@@ -2087,6 +2087,73 @@ input[type="range"]:disabled {
   color: var(--text-soft);
 }
 
+/* What the map offers on an empty page: each row lit as brightly as the idea. */
+.start-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  transition: background var(--t-fast);
+}
+
+.start-row:hover:not(:disabled) {
+  background: var(--surface-raised);
+}
+
+.start-light {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 14px currentColor;
+}
+
+.start-row.is-mixup .start-light {
+  border: 2px solid var(--shadow);
+  background: transparent;
+  box-shadow: 0 0 14px var(--shadow);
+}
+
+.start-name {
+  font-family: var(--font-text);
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.start-why {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+.start-recent {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 40px;
+}
+
+.start-recent h2 {
+  margin: 0 0 4px;
+  color: var(--text-soft);
+  font-size: var(--fs-sm);
+  font-weight: 560;
+}
+
 .starters {
   display: flex;
   flex-wrap: wrap;

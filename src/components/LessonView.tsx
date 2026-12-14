@@ -18,6 +18,7 @@ import type {
 } from "../types/lumen";
 import { formatMicros, summariseQueries, tokenizeCypher } from "../lib/cypherView";
 import { keepOffer, keepRequest } from "../lib/keep";
+import { suggestStarts } from "../lib/starts";
 import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
@@ -75,6 +76,8 @@ interface LessonViewProps {
   /** The tutor can write vault notes (the desktop app, with a model). */
   canKeep: boolean;
   onOpenNote: (path: string) => void;
+  /** Teach an idea suggested on an empty page: its old lesson if it has one. */
+  onTeachIdea: (conceptId: string, name: string) => void;
   lessons?: LessonSummary[];
   lessonId?: string | null;
   onOpenLesson?: (id: string) => void;
@@ -96,7 +99,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     lastLen.current = len;
   }, [turns]);
 
-  const title = turns.length > 0 || focus || path ? lessonName(turns, focus?.name ?? path?.target_name, props.concepts) : "Your lesson";
+  const title = turns.length > 0 || focus || path ? lessonName(turns, focus?.name ?? path?.target_name, props.concepts) : "What next?";
   const analysis = useMemo(
     () => analyse(props.graph?.concepts ?? props.concepts, props.graph?.edges ?? []),
     [props.graph, props.concepts]
@@ -218,7 +221,17 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
             )}
           </header>
 
-          {turns.length === 0 && <EmptyLesson onSend={onSend} canTeach={canTeach} focus={focus} />}
+          {turns.length === 0 && (
+            <EmptyLesson
+              onSend={onSend}
+              canTeach={canTeach}
+              focus={focus}
+              graph={props.graph}
+              onTeachIdea={props.onTeachIdea}
+              recent={(props.lessons ?? []).filter((l) => l.session_id !== props.lessonId).slice(0, 3)}
+              onOpenLesson={props.onOpenLesson}
+            />
+          )}
 
           {turns.map((turn, i) => (
             <TurnBlock
@@ -517,28 +530,66 @@ const LightChange: React.FC<{ note: AssessorOutcome; name: string }> = ({ note, 
   );
 };
 
+/** An empty page offers what the map says is worth doing, and the lessons left open. */
 const EmptyLesson: React.FC<{
   onSend: (t: string) => void;
   canTeach: boolean;
   focus: ConceptNode | null;
-}> = ({ onSend, canTeach, focus }) => {
+  graph: FullGraphResponse | null;
+  onTeachIdea: (conceptId: string, name: string) => void;
+  recent: LessonSummary[];
+  onOpenLesson?: (id: string) => void;
+}> = ({ onSend, canTeach, focus, graph, onTeachIdea, recent, onOpenLesson }) => {
+  const starts = useMemo(() => (graph && !focus ? suggestStarts(graph) : []), [graph, focus]);
   const asks = focus
     ? [`Teach me ${focus.name}`, `What do I need before ${focus.name}?`, "Quiz me on what's fading"]
-    : ["Teach me gradient descent", "What's blocking me?", "Quiz me on what's fading"];
+    : starts.length === 0
+      ? ["Teach me gradient descent", "Teach me how vaccines work", "Teach me why the sky is blue"]
+      : [];
   return (
     <div className="lesson-empty">
       <p className="prose">
-        Lessons start from what you already understand. Ask for anything, and Lumen will trace the
-        shortest path to it through your map, open an instrument when seeing beats reading, and
-        check each step before building on it.
+        {starts.length > 0
+          ? "Pick one from your map, or ask about anything below."
+          : "Ask about anything below. Lumen starts from what you already understand."}
       </p>
-      <div className="starters">
-        {asks.map((a) => (
-          <button key={a} type="button" className="btn starter" disabled={!canTeach} onClick={() => onSend(a)}>
-            {a}
-          </button>
-        ))}
-      </div>
+      {starts.length > 0 && (
+        <ul className="start-list">
+          {starts.map((s) => (
+            <li key={s.conceptId}>
+              <button
+                type="button"
+                className={`start-row is-${s.kind}`}
+                disabled={!canTeach}
+                onClick={() => (s.kind === "ready" ? onTeachIdea(s.conceptId, s.name) : onSend(s.ask))}
+              >
+                <i className="start-light" style={{ color: masteryColor(s.mastery) }} aria-hidden="true" />
+                <span className="start-name">{s.name}</span>
+                <span className="start-why">{s.why}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {asks.length > 0 && (
+        <div className="starters">
+          {asks.map((a) => (
+            <button key={a} type="button" className="btn starter" disabled={!canTeach} onClick={() => onSend(a)}>
+              {a}
+            </button>
+          ))}
+        </div>
+      )}
+      {recent.length > 0 && (
+        <section className="start-recent" aria-labelledby="start-recent-title">
+          <h2 id="start-recent-title">Carry on where you left off</h2>
+          {recent.map((l) => (
+            <button key={l.session_id} type="button" className="link-btn" onClick={() => onOpenLesson?.(l.session_id)}>
+              {l.title}
+            </button>
+          ))}
+        </section>
+      )}
     </div>
   );
 };

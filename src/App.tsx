@@ -1087,6 +1087,7 @@ export const App: React.FC = () => {
             vault={vault}
             canKeep={desktop && canTeach}
             onOpenNote={openNote}
+            onTeachIdea={teach}
             lessons={desktop ? lessons : undefined}
             lessonId={lessonId}
             onOpenLesson={openLesson}
