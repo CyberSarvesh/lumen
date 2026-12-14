@@ -171,15 +171,28 @@ npm run tauri:dev
 The first build compiles Rust and takes a few minutes. Then:
 
 1. Choose **Explore with a sample** or **Start from scratch**, if asked.
-2. Open **Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>) and paste an API key. It is kept in your system keychain, not in a file.
+2. Open **Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>), pick a provider, and add its API key or point Lumen at a local model. Keys are kept in your system keychain, not in a file. **Load models** lists what the provider offers, so you can choose.
 
 | Provider | Environment variable (instead of Settings) | Default model |
 |---|---|---|
 | Google AI Studio | `GEMINI_API_KEY` | `gemini-3.5-flash` |
 | Anthropic | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
-| DeepSeek (experimental, not yet tried in a real lesson) | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| DeepSeek | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| OpenAI | `OPENAI_API_KEY` | choose one |
+| OpenRouter | `OPENROUTER_API_KEY` | `openrouter/auto` |
+| Groq | `GROQ_API_KEY` | choose one |
+| Mistral | `MISTRAL_API_KEY` | `mistral-large-latest` |
+| xAI | `XAI_API_KEY` | choose one |
+| Together | `TOGETHER_API_KEY` | choose one |
+| Ollama (local) | no key | choose one |
+| LM Studio (local) | no key | choose one |
+| Custom (any OpenAI-compatible server) | `LUMEN_CUSTOM_API_KEY`, if it needs one | choose one |
 
-`LUMEN_PROVIDER` picks the provider when you have more than one key, and `LUMEN_MODEL` overrides the model.
+Lumen is built and tested with Gemini. The other services share one OpenAI-style connection (Claude has its own) that has been tried against Gemini's compatible endpoint and a local Ollama model, not against each company's live API, so treat them as experimental. The model must support tool calls.
+
+A local model needs a context of about 16k tokens. Ollama's default is smaller: start it with `OLLAMA_CONTEXT_LENGTH=16384`. On a computer without a capable GPU, expect minutes per reply.
+
+`LUMEN_PROVIDER` picks the provider when you have more than one set up, and `LUMEN_MODEL` overrides the model.
 
 > [!NOTE]
 > Lumen has been built and run on **Windows**. The only installer target configured is the Windows one (NSIS). macOS and Linux have not been tested.
@@ -497,7 +510,7 @@ Add one in Settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>), or set the environment varia
 ## 🧱 What was built
 
 - **Relate layer** in Rust: single-file persistence, subject packs, parameterised openCypher tools, transactions with retry, and a mirror of the notes into the graph.
-- **Tutor and assessor:** streaming tool calls for three providers, and grading that records the answer, any mix-up and the new mastery together.
+- **Tutor and assessor:** streaming tool calls for hosted and local providers, and grading that records the answer, any mix-up and the new mastery together.
 - **Three instruments** found automatically from their manifests, and a drawing language for other topics.
 - **Map, lessons and notes** in React, with two themes, a browser preview and a start-from-empty mode.
 

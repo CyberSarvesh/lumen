@@ -143,10 +143,7 @@ export const App: React.FC = () => {
     configured: false,
     provider: "gemini",
     model: "gemini-3.5-flash",
-    source: "none",
-    gemini: { configured: false, source: "none" },
-    anthropic: { configured: false, source: "none" },
-    deepseek: { configured: false, source: "none" },
+    providers: [],
   });
   const [showSettings, setShowSettings] = useState(false);
   const [showReview, setShowReview] = useState(false);
@@ -1193,8 +1190,8 @@ export const App: React.FC = () => {
           }}
           status={apiKeyStatus}
           storePath={graph?.store_path ?? "data/learner.rl"}
-          onSave={async (provider, key) => {
-            await api.saveApiKey(provider, key);
+          onSave={async (provider, settings) => {
+            await api.saveProviderSettings(provider, settings);
             setApiKeyStatus(await api.getApiKeyStatus());
           }}
           onDelete={async (provider) => {

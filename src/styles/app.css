@@ -361,6 +361,7 @@ button.chip:active {
 input[type="text"],
 input:not([type]),
 input[type="password"],
+input[type="url"],
 textarea {
   width: 100%;
   padding: 9px 12px;
@@ -7749,6 +7750,79 @@ mark.find {
 .set-form input {
   flex: 1;
   min-width: 0;
+}
+.set-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.set-provider {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  font-weight: 560;
+  text-align: left;
+  cursor: pointer;
+}
+.set-provider:hover {
+  color: var(--text);
+}
+.set-provider.is-on {
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--elev-1);
+}
+.set-provider small {
+  min-height: 15px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 450;
+}
+.set-provider-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14px;
+}
+.set-field strong {
+  font-weight: 560;
+}
+.set-field > span:not(.set-field-line) {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.set-field-line,
+.set-actions {
+  display: flex;
+  gap: 8px;
+}
+.set-field input {
+  flex: 1;
+  min-width: 0;
+}
+.set-field-line .btn {
+  flex-shrink: 0;
+}
+.set-models {
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 }
 .set-danger {
   color: var(--accent-danger);

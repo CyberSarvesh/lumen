@@ -1,9 +1,10 @@
 pub mod assessor;
 pub mod embed;
 pub mod keychain;
+pub mod models;
 pub mod prompt;
 
-use crate::agent::keychain::LlmProvider;
+use crate::agent::keychain::{Provider, Wire};
 use crate::agent::prompt::{build_system_prompt, ComponentManifest, InteractionEvent};
 use crate::graph::GraphStore;
 use crate::storage::vault;
@@ -604,11 +605,9 @@ pub async fn run_agent_turn(
     active_components: serde_json::Map<String, JsonValue>,
     recent_events: Vec<InteractionEvent>,
 ) -> Result<Vec<ChatMessage>> {
-    let (provider, api_key) = keychain::get_active_api_key().ok_or_else(|| {
-        anyhow!("No API key configured. Add a Google AI Studio, DeepSeek or Anthropic key in Settings.")
+    let active = keychain::active().ok_or_else(|| {
+        anyhow!("No model set up yet. Choose a provider in Settings and add its key, or point Lumen at a local model.")
     })?;
-
-    let model = keychain::active_model_name(provider);
 
     messages = trim_history(messages, 20, 16);
 
@@ -621,48 +620,16 @@ pub async fn run_agent_turn(
     );
     let tools = build_tool_definitions(&manifests);
 
-    match provider {
-        LlmProvider::Gemini => {
-            run_gemini_turn(
-                app,
-                store,
-                session_id,
-                session_started_at,
-                api_key,
-                model,
-                system_prompt,
-                tools,
-                messages,
-            )
-            .await
+    let keychain::Active { provider, key, model, base_url } = active;
+    match provider.wire {
+        Wire::Gemini => {
+            run_gemini_turn(app, store, session_id, session_started_at, key, model, system_prompt, tools, messages).await
         }
-        LlmProvider::DeepSeek => {
-            run_deepseek_turn(
-                app,
-                store,
-                session_id,
-                session_started_at,
-                api_key,
-                model,
-                system_prompt,
-                tools,
-                messages,
-            )
-            .await
+        Wire::Anthropic => {
+            run_anthropic_turn(app, store, session_id, session_started_at, key, model, system_prompt, tools, messages).await
         }
-        LlmProvider::Anthropic => {
-            run_anthropic_turn(
-                app,
-                store,
-                session_id,
-                session_started_at,
-                api_key,
-                model,
-                system_prompt,
-                tools,
-                messages,
-            )
-            .await
+        Wire::OpenAi => {
+            run_openai_turn(app, store, session_id, session_started_at, provider, base_url, key, model, system_prompt, tools, messages).await
         }
     }
 }
@@ -727,6 +694,11 @@ fn to_gemini_contents(messages: &[ChatMessage]) -> Vec<JsonValue> {
 
         if parts.is_empty() {
             continue;
+        }
+        if role == "model" && !parts.iter().any(|p| p.get("thoughtSignature").is_some()) {
+            if let Some(first) = parts.iter_mut().find(|p| p.get("functionCall").is_some()) {
+                first["thoughtSignature"] = json!("skip_thought_signature_validator");
+            }
         }
         // A turn that ended quietly after a tool call leaves the history ending
         // in a "user" message (the tool results), and the learner's next message
@@ -854,7 +826,8 @@ async fn run_gemini_turn(
             .json(&body)
             .send()
             .await
-            .map_err(|e| anyhow!("Network error calling Google AI Studio: {}", e))?;
+            // The address carries the key: keep it out of the message.
+            .map_err(|e| anyhow!("Network error calling Google AI Studio: {}", e.without_url()))?;
 
         if !resp.status().is_success() {
             let status = resp.status();
@@ -875,7 +848,7 @@ async fn run_gemini_turn(
         let mut finish = String::new();
 
         while let Some(chunk_res) = stream.next().await {
-            let chunk = chunk_res.map_err(|e| anyhow!("Gemini stream read error: {}", e))?;
+            let chunk = chunk_res.map_err(|e| anyhow!("Gemini stream read error: {}", e.without_url()))?;
             sse_buf.push_str(&String::from_utf8_lossy(&chunk));
 
             // Normalize CRLF -> LF for reliable SSE framing
@@ -1268,9 +1241,10 @@ fn run_tool_calls(
     tool_results
 }
 
-/// History in the OpenAI chat format DeepSeek speaks: tool calls ride on the
-/// assistant message, and each result is its own `tool` message right after.
-fn to_openai_messages(system_prompt: &str, messages: &[ChatMessage]) -> Vec<JsonValue> {
+/// History in the OpenAI chat format: tool calls ride on the assistant
+/// message, and each result is its own `tool` message right after. `echo_extra`
+/// sends back what a server attached to a call (Gemini-compatible ones require it).
+fn to_openai_messages(system_prompt: &str, messages: &[ChatMessage], echo_extra: bool) -> Vec<JsonValue> {
     let mut out = vec![json!({ "role": "system", "content": system_prompt })];
     for m in messages {
         match &m.content {
@@ -1297,14 +1271,18 @@ fn to_openai_messages(system_prompt: &str, messages: &[ChatMessage]) -> Vec<Json
                         }
                         "tool_use" => {
                             let input = b.get("input").cloned().unwrap_or_else(|| json!({}));
-                            calls.push(json!({
+                            let mut call = json!({
                                 "id": b.get("id").and_then(|v| v.as_str()).unwrap_or(""),
                                 "type": "function",
                                 "function": {
                                     "name": b.get("name").and_then(|v| v.as_str()).unwrap_or(""),
                                     "arguments": serde_json::to_string(&input).unwrap_or_else(|_| "{}".into())
                                 }
-                            }));
+                            });
+                            if let Some(extra) = b.get("extra_content").filter(|_| echo_extra) {
+                                call["extra_content"] = extra.clone();
+                            }
+                            calls.push(call);
                         }
                         "tool_result" => {
                             let content = match b.get("content") {
@@ -1354,6 +1332,7 @@ struct OpenAiReply {
     calls: Vec<(String, String, String)>,
     finish: String,
     usage: Option<JsonValue>,
+    extra: std::collections::HashMap<usize, JsonValue>,
 }
 
 impl OpenAiReply {
@@ -1377,6 +1356,9 @@ impl OpenAiReply {
                 while self.calls.len() <= i {
                     self.calls.push(Default::default());
                 }
+                if let Some(x) = tc.get("extra_content") {
+                    self.extra.insert(i, x.clone());
+                }
                 let c = &mut self.calls[i];
                 if let Some(id) = tc.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
                     c.0 = id.to_string();
@@ -1392,6 +1374,16 @@ impl OpenAiReply {
         let t = delta.get("content").and_then(|v| v.as_str()).filter(|t| !t.is_empty())?;
         self.text.push_str(t);
         Some(t.to_string())
+    }
+
+    /// What the server attached to each finished call, in `tool_calls` order.
+    fn extras(&self) -> Vec<Option<JsonValue>> {
+        self.calls
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, name, _))| !name.is_empty())
+            .map(|(i, _)| self.extra.get(&i).cloned())
+            .collect()
     }
 
     /// The finished tool calls, with ids filled in and arguments parsed.
@@ -1416,20 +1408,38 @@ impl OpenAiReply {
     }
 }
 
-/// DeepSeek (OpenAI-compatible chat completions) streaming + tool-calling loop.
-/// Experimental: covered by unit tests, not yet tried against the live API.
-async fn run_deepseek_turn(
-    app: AppHandle,
-    store: GraphStore,
-    session_id: String,
-    session_started_at: String,
-    api_key: String,
-    model: String,
-    system_prompt: String,
-    tools: Vec<JsonValue>,
-    mut messages: Vec<ChatMessage>,
-) -> Result<Vec<ChatMessage>> {
-    let client = reqwest::Client::new();
+/// Mistral only accepts tool-call ids of exactly nine letters and digits.
+fn short_id(id: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    id.hash(&mut h);
+    format!("{:09}", h.finish() % 1_000_000_000)
+}
+
+/// The request for one round, with each service's differences applied.
+/// `no_reasoning` is set after a server refuses tools while reasoning.
+fn openai_body(
+    provider_id: &str,
+    model: &str,
+    system_prompt: &str,
+    messages: &[ChatMessage],
+    tools: &[JsonValue],
+    no_reasoning: bool,
+) -> JsonValue {
+    let mut history = to_openai_messages(system_prompt, messages, provider_id == "custom");
+    if provider_id == "mistral" {
+        for m in &mut history {
+            if let Some(id) = m.get("tool_call_id").and_then(|v| v.as_str()).map(short_id) {
+                m["tool_call_id"] = json!(id);
+            }
+            if let Some(calls) = m.get_mut("tool_calls").and_then(|v| v.as_array_mut()) {
+                for c in calls {
+                    let id = short_id(c["id"].as_str().unwrap_or(""));
+                    c["id"] = json!(id);
+                }
+            }
+        }
+    }
     let oa_tools: Vec<JsonValue> = tools
         .iter()
         .map(|t| {
@@ -1444,64 +1454,132 @@ async fn run_deepseek_turn(
             })
         })
         .collect();
+    let mut body = json!({ "model": model, "messages": history, "tools": oa_tools, "stream": true });
+    if provider_id == "openai" {
+        // Its newer models refuse `max_tokens` and any temperature but their own.
+        body["max_completion_tokens"] = json!(8192);
+    } else {
+        body["max_tokens"] = json!(8192);
+        body["temperature"] = json!(0.4);
+    }
+    // Others may refuse a field they don't know.
+    if matches!(provider_id, "openai" | "deepseek") {
+        body["stream_options"] = json!({ "include_usage": true });
+    }
+    if no_reasoning {
+        body["reasoning_effort"] = json!("none");
+    }
+    body
+}
 
-    const MAX_TOOL_ROUNDS: usize = 8;
-    for _round in 0..MAX_TOOL_ROUNDS {
-        let body = json!({
-            "model": model,
-            "messages": to_openai_messages(&system_prompt, &messages),
-            "tools": oa_tools,
-            "stream": true,
-            "stream_options": { "include_usage": true },
-            "max_tokens": 8192,
-            "temperature": 0.4
-        });
+/// What to tell the learner when a server says no.
+fn openai_error(label: &str, status: u16, detail: &str) -> anyhow::Error {
+    let detail: String = detail.chars().take(400).collect();
+    let lower = detail.to_lowercase();
+    if status == 400 && (lower.contains("context size") || lower.contains("context length") || lower.contains("context_length")) {
+        return anyhow!(
+            "This model's context is too small: a lesson needs about 16k tokens. In Ollama, start it with OLLAMA_CONTEXT_LENGTH=16384; in LM Studio, raise the context length; otherwise pick a larger model."
+        );
+    }
+    match status {
+        401 | 403 => anyhow!("{label} didn't accept the key. Check it in Settings."),
+        402 => anyhow!("Your {label} balance has run out. Top it up, or choose another provider."),
+        404 => anyhow!("{label} has no such model or address. Pick a model in Settings. ({detail})"),
+        429 => anyhow!("{label} is busy or rate-limiting this key. Wait a moment and ask again."),
+        _ => anyhow!("{label} error ({status}): {detail}"),
+    }
+}
 
-        let resp = client
-            .post("https://api.deepseek.com/chat/completions")
-            .bearer_auth(&api_key)
-            .header("content-type", "application/json")
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| anyhow!("Network error calling DeepSeek: {}", e))?;
+/// Send one request and piece the streamed reply together.
+async fn openai_round(
+    client: &reqwest::Client,
+    provider: &Provider,
+    base_url: &str,
+    key: &str,
+    body: &JsonValue,
+    mut on_text: impl FnMut(&str),
+) -> std::result::Result<OpenAiReply, (u16, anyhow::Error)> {
+    let label = provider.label;
+    let mut req = client.post(format!("{base_url}/chat/completions")).json(body);
+    if !key.is_empty() {
+        req = req.bearer_auth(key);
+    }
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| (0, anyhow!("Network error calling {label}: {}", e.without_url())))?;
+    if !resp.status().is_success() {
+        let status = resp.status().as_u16();
+        let detail = resp.text().await.unwrap_or_default();
+        return Err((status, openai_error(label, status, &detail)));
+    }
 
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let err_text = resp.text().await.unwrap_or_default();
-            return Err(match status.as_u16() {
-                401 => anyhow!("DeepSeek didn't accept the key. Check it in Settings."),
-                402 => anyhow!("Your DeepSeek balance has run out. Top it up at platform.deepseek.com."),
-                429 => anyhow!("DeepSeek is busy or rate-limiting this key. Wait a moment and ask again."),
-                _ => anyhow!("DeepSeek error ({}): {}", status, err_text),
-            });
+    let mut stream = resp.bytes_stream();
+    let mut sse_buf = String::new();
+    let mut reply = OpenAiReply::default();
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(|e| (0, anyhow!("{label} stream read error: {}", e.without_url())))?;
+        sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+        if sse_buf.contains('\r') {
+            sse_buf = sse_buf.replace("\r\n", "\n");
         }
-
-        let mut stream = resp.bytes_stream();
-        let mut sse_buf = String::new();
-        let mut reply = OpenAiReply::default();
-
-        while let Some(chunk_res) = stream.next().await {
-            let chunk = chunk_res.map_err(|e| anyhow!("DeepSeek stream read error: {}", e))?;
-            sse_buf.push_str(&String::from_utf8_lossy(&chunk));
-            if sse_buf.contains('\r') {
-                sse_buf = sse_buf.replace("\r\n", "\n");
-            }
-            while let Some(idx) = sse_buf.find("\n\n") {
-                let raw_event = sse_buf[..idx].to_string();
-                sse_buf = sse_buf[idx + 2..].to_string();
-                for line in raw_event.lines() {
-                    let Some(data) = line.strip_prefix("data:").map(|d| d.trim()) else { continue };
-                    if data == "[DONE]" {
-                        continue;
-                    }
-                    let Ok(ev) = serde_json::from_str::<JsonValue>(data) else { continue };
-                    if let Some(t) = reply.feed(&ev) {
-                        let _ = app.emit("agent:delta", json!({ "text": t }));
-                    }
+        while let Some(idx) = sse_buf.find("\n\n") {
+            let raw_event = sse_buf[..idx].to_string();
+            sse_buf = sse_buf[idx + 2..].to_string();
+            for line in raw_event.lines() {
+                let Some(data) = line.strip_prefix("data:").map(|d| d.trim()) else { continue };
+                if data == "[DONE]" {
+                    continue;
+                }
+                let Ok(ev) = serde_json::from_str::<JsonValue>(data) else { continue };
+                if let Some(t) = reply.feed(&ev) {
+                    on_text(&t);
                 }
             }
         }
+    }
+    Ok(reply)
+}
+
+/// OpenAI-style streaming + tool-calling loop, for every provider on that wire.
+async fn run_openai_turn(
+    app: AppHandle,
+    store: GraphStore,
+    session_id: String,
+    session_started_at: String,
+    provider: &'static Provider,
+    base_url: String,
+    api_key: String,
+    model: String,
+    system_prompt: String,
+    tools: Vec<JsonValue>,
+    mut messages: Vec<ChatMessage>,
+) -> Result<Vec<ChatMessage>> {
+    let client = reqwest::Client::new();
+    let done = |app: &AppHandle| {
+        let _ = app.emit("agent:done", json!({ "stop_reason": "end_turn", "provider": provider.id }));
+    };
+
+    const MAX_TOOL_ROUNDS: usize = 8;
+    let mut round = 0;
+    let mut empty_retried = false;
+    let mut no_reasoning = false;
+    while round < MAX_TOOL_ROUNDS {
+        round += 1;
+        let body = openai_body(provider.id, &model, &system_prompt, &messages, &tools, no_reasoning);
+        let reply = match openai_round(&client, provider, &base_url, &api_key, &body, |t| {
+            let _ = app.emit("agent:delta", json!({ "text": t }));
+        })
+        .await
+        {
+            Ok(r) => r,
+            Err((400, e)) if !no_reasoning && e.to_string().contains("reasoning_effort") => {
+                no_reasoning = true;
+                round -= 1;
+                continue;
+            }
+            Err((_, e)) => return Err(e),
+        };
 
         if let Some(u) = &reply.usage {
             eprintln!(
@@ -1515,21 +1593,42 @@ async fn run_deepseek_turn(
 
         let tool_calls = reply.tool_calls();
         if reply.text.trim().is_empty() && tool_calls.is_empty() {
-            let why = match reply.finish.as_str() {
-                "length" => "it ran out of room".to_string(),
-                "content_filter" => "DeepSeek filtered it".to_string(),
-                "" => "no reason given".to_string(),
-                f => f.to_string(),
-            };
-            return Err(anyhow!("{} sent an empty reply ({}). Ask again, perhaps more simply.", model, why));
+            match on_empty_reply(empty_retried, round > 1) {
+                EmptyReply::Retry => {
+                    empty_retried = true;
+                    round -= 1;
+                    continue;
+                }
+                EmptyReply::EndQuietly => {
+                    done(&app);
+                    break;
+                }
+                EmptyReply::Fail => {
+                    let why = match reply.finish.as_str() {
+                        "length" => "it ran out of room",
+                        "content_filter" => "it was filtered",
+                        "" => "no reason given",
+                        f => f,
+                    };
+                    return Err(anyhow!("{} sent an empty reply ({}). Ask again, perhaps more simply.", model, why));
+                }
+            }
         }
+        empty_retried = false;
 
         let mut content_blocks = Vec::new();
         if !reply.text.is_empty() {
             content_blocks.push(json!({ "type": "text", "text": reply.text }));
         }
-        for (id, name, input) in &tool_calls {
-            content_blocks.push(json!({ "type": "tool_use", "id": id, "name": name, "input": input }));
+        for ((id, name, input), extra) in tool_calls.iter().zip(reply.extras()) {
+            let mut blk = json!({ "type": "tool_use", "id": id, "name": name, "input": input });
+            if let Some(x) = extra {
+                if let Some(sig) = x.pointer("/google/thought_signature") {
+                    blk["thought_signature"] = sig.clone();
+                }
+                blk["extra_content"] = x;
+            }
+            content_blocks.push(blk);
         }
         messages.push(ChatMessage {
             role: "assistant".to_string(),
@@ -1537,7 +1636,7 @@ async fn run_deepseek_turn(
         });
 
         if tool_calls.is_empty() {
-            let _ = app.emit("agent:done", json!({ "stop_reason": "end_turn", "provider": "deepseek" }));
+            done(&app);
             break;
         }
 
@@ -1601,7 +1700,7 @@ mod tests {
     }
 
     #[test]
-    fn deepseek_history_pairs_each_tool_call_with_its_result() {
+    fn openai_history_pairs_each_tool_call_with_its_result() {
         let msg = |role: &str, content: JsonValue| ChatMessage { role: role.into(), content };
         let h = vec![
             msg("user", json!("What is a derivative?")),
@@ -1612,7 +1711,7 @@ mod tests {
             msg("user", json!([{ "type": "tool_result", "tool_use_id": "c1", "name": "get_concept", "content": "{\"m\":0.3}" }])),
             msg("assistant", json!([{ "type": "text", "text": "Your map shows 30%." }])),
         ];
-        let out = to_openai_messages("sys", &h);
+        let out = to_openai_messages("sys", &h, false);
         let roles: Vec<&str> = out.iter().map(|m| m["role"].as_str().unwrap()).collect();
         assert_eq!(roles, ["system", "user", "assistant", "tool", "assistant"]);
         assert_eq!(out[2]["content"], "Let me look.");
@@ -1623,7 +1722,7 @@ mod tests {
     }
 
     #[test]
-    fn deepseek_stream_pieces_together_text_and_split_tool_arguments() {
+    fn openai_stream_pieces_together_text_and_split_tool_arguments() {
         let mut r = OpenAiReply::default();
         assert_eq!(r.feed(&json!({ "choices": [{ "delta": { "content": "Hi" } }] })).as_deref(), Some("Hi"));
         r.feed(&json!({ "choices": [{ "delta": { "tool_calls": [
@@ -1642,5 +1741,83 @@ mod tests {
         assert_eq!(calls[0].0, "call_a");
         assert_eq!(calls[0].1, "get_concept");
         assert_eq!(calls[0].2, json!({ "id": "derivative" }));
+    }
+
+    #[test]
+    fn each_provider_gets_a_request_it_accepts() {
+        let h = vec![
+            ChatMessage { role: "user".into(), content: json!("hi") },
+            ChatMessage { role: "assistant".into(), content: json!([
+                { "type": "tool_use", "id": "call-1a2b3c4d", "name": "t", "input": {}, "extra_content": { "google": { "thought_signature": "s" } } }
+            ]) },
+            ChatMessage { role: "user".into(), content: json!([{ "type": "tool_result", "tool_use_id": "call-1a2b3c4d", "content": "{}" }]) },
+        ];
+        let openai = openai_body("openai", "m", "sys", &h, &[], false);
+        assert!(openai.get("max_tokens").is_none() && openai.get("temperature").is_none());
+        assert_eq!(openai["max_completion_tokens"], 8192);
+        assert!(openai.get("reasoning_effort").is_none());
+        assert_eq!(openai_body("openai", "m", "sys", &h, &[], true)["reasoning_effort"], "none");
+
+        let groq = openai_body("groq", "m", "sys", &h, &[], false);
+        assert_eq!(groq["max_tokens"], 8192);
+        assert!(groq.get("stream_options").is_none());
+        assert!(groq["messages"][2]["tool_calls"][0].get("extra_content").is_none());
+        assert!(openai_body("custom", "m", "sys", &h, &[], false)["messages"][2]["tool_calls"][0].get("extra_content").is_some());
+
+        let mistral = openai_body("mistral", "m", "sys", &h, &[], false);
+        let id = mistral["messages"][2]["tool_calls"][0]["id"].as_str().unwrap();
+        assert!(id.len() == 9 && id.chars().all(|c| c.is_ascii_digit()), "{id}");
+        assert_eq!(mistral["messages"][3]["tool_call_id"], id);
+    }
+
+    #[test]
+    fn gemini_accepts_tool_calls_made_by_another_provider() {
+        let h = vec![ChatMessage { role: "assistant".into(), content: json!([
+            { "type": "tool_use", "id": "a", "name": "t", "input": {} }
+        ]) }];
+        assert_eq!(to_gemini_contents(&h)[0]["parts"][0]["thoughtSignature"], "skip_thought_signature_validator");
+    }
+
+    #[test]
+    fn a_context_that_is_too_small_says_what_to_do() {
+        let e = openai_error("Ollama", 400, "request (8049 tokens) exceeds the available context size (4096 tokens)");
+        assert!(e.to_string().contains("OLLAMA_CONTEXT_LENGTH"), "{e}");
+        assert!(openai_error("Groq", 400, "bad tool").to_string().contains("bad tool"));
+    }
+
+    /// The OpenAI path against a real server: Gemini speaks it too, so the key
+    /// already on this computer is enough. `cargo test live_openai -- --ignored`
+    #[test]
+    #[ignore = "uses the network and the saved Gemini key"]
+    fn live_openai_wire_round_trip() {
+        let key = keychain::key_for(keychain::find("gemini").unwrap()).expect("a Gemini key");
+        let custom = keychain::find("custom").unwrap();
+        let base = "https://generativelanguage.googleapis.com/v1beta/openai";
+        let tools = vec![json!({
+            "name": "get_mastery", "description": "The learner's mastery of a concept, 0..1.",
+            "input_schema": { "type": "object", "properties": { "concept_id": { "type": "string" } }, "required": ["concept_id"] }
+        })];
+        let system = "You are a tutor. Call get_mastery before answering, then answer in one sentence.";
+        let mut h = vec![ChatMessage { role: "user".into(), content: json!("How well do I know the derivative?") }];
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let client = reqwest::Client::new();
+        rt.block_on(async {
+            let body = openai_body(custom.id, "gemini-3.5-flash", system, &h, &tools, false);
+            let first = openai_round(&client, custom, base, &key, &body, |_| {}).await.map_err(|(_, e)| e).unwrap();
+            let calls = first.tool_calls();
+            assert_eq!(calls.len(), 1, "text: {}", first.text);
+            let (id, name, input) = calls[0].clone();
+            let mut blk = json!({ "type": "tool_use", "id": id, "name": name, "input": input });
+            if let Some(x) = first.extras()[0].clone() {
+                blk["extra_content"] = x;
+            }
+            h.push(ChatMessage { role: "assistant".into(), content: json!([blk]) });
+            h.push(ChatMessage { role: "user".into(), content: json!([{ "type": "tool_result", "tool_use_id": id, "content": "{\"mastery\":0.3}" }]) });
+            let body = openai_body(custom.id, "gemini-3.5-flash", system, &h, &tools, false);
+            let mut streamed = String::new();
+            openai_round(&client, custom, base, &key, &body, |t| streamed.push_str(t)).await.map_err(|(_, e)| e).unwrap();
+            println!("tool: {name} {input}\nreply: {streamed}");
+            assert!(!streamed.trim().is_empty());
+        });
     }
 }

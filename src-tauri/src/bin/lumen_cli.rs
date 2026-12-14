@@ -38,7 +38,7 @@ fn main() -> Result<()> {
             // Embed every idea in the sample graph with Gemini and write data/embeddings.json.
             // Works on an in-memory copy, so the real store is never touched.
             use lumen_lib::agent::{embed, keychain};
-            let key = keychain::get_provider_key(keychain::LlmProvider::Gemini)
+            let key = keychain::key_for(keychain::find("gemini")?)
                 .ok_or_else(|| anyhow::anyhow!("No Gemini key: add one in Settings or set GEMINI_API_KEY"))?;
             let store = GraphStore::open_memory()?;
             store.execute_cypher_script(lumen_lib::graph::SEED_CYPHER)?;

@@ -224,21 +224,38 @@ export interface TutorTurn {
   demo?: boolean;
 }
 
-export type LlmProvider = "gemini" | "deepseek" | "anthropic";
+/** A provider id from the table in src-tauri/src/agent/keychain.rs. */
+export type LlmProvider = string;
 
-export interface ProviderKeyInfo {
+export interface ProviderInfo {
+  id: LlmProvider;
+  label: string;
+  note: string;
+  /** Ready to be the tutor: it has a model, and a key if it needs one. */
   configured: boolean;
   source: "env" | "keychain" | "none" | string;
+  /** Empty until one is chosen, for providers without a default. */
+  model: string;
+  base_url: string;
+  env: string | null;
+  takes_key: boolean;
+  needs_key: boolean;
+  custom_url: boolean;
+  key_hint: string;
 }
 
 export interface ApiKeyStatus {
   configured: boolean;
   provider: LlmProvider;
   model: string;
-  source: "env" | "keychain" | "none" | string;
-  gemini: ProviderKeyInfo;
-  anthropic: ProviderKeyInfo;
-  deepseek: ProviderKeyInfo;
+  providers: ProviderInfo[];
+}
+
+/** What to change for a provider; anything left out stays as it is. */
+export interface ProviderSettings {
+  key?: string;
+  model?: string;
+  baseUrl?: string;
 }
 
 /** Explain it back: an explanation from memory, graded against the note's key points. */

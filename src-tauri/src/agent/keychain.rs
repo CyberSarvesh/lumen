@@ -1,57 +1,218 @@
+//! Which model providers Lumen can talk to, and what the learner has set for
+//! each. Keys, model choices and server addresses live in the OS keychain.
+
 use anyhow::{anyhow, Result};
 use keyring::Entry;
-use serde::{Deserialize, Serialize};
 
 const SERVICE_NAME: &str = "ai.lumen.learninglab";
-const ANTHROPIC_ACCOUNT: &str = "anthropic_api_key";
-const GEMINI_ACCOUNT: &str = "gemini_api_key";
-const DEEPSEEK_ACCOUNT: &str = "deepseek_api_key";
 const PROVIDER_ACCOUNT: &str = "active_llm_provider";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum LlmProvider {
-    Anthropic,
+/// How a provider is spoken to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wire {
     Gemini,
-    DeepSeek,
+    Anthropic,
+    /// OpenAI-style chat completions, which most other services copy.
+    OpenAi,
 }
 
-impl LlmProvider {
-    pub fn from_str(s: &str) -> Result<Self> {
-        match s.trim().to_lowercase().as_str() {
-            "anthropic" | "claude" => Ok(Self::Anthropic),
-            "gemini" | "google" => Ok(Self::Gemini),
-            "deepseek" => Ok(Self::DeepSeek),
-            other => Err(anyhow!("Unsupported provider '{}'. Use 'gemini', 'anthropic' or 'deepseek'.", other)),
-        }
-    }
+/// One row of the provider table. Adding a provider is adding a row.
+#[derive(Debug)]
+pub struct Provider {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub note: &'static str,
+    pub wire: Wire,
+    pub base_url: &'static str,
+    /// Empty when model names change too often to guess: the learner picks one.
+    pub default_model: &'static str,
+    pub env: &'static [&'static str],
+    pub takes_key: bool,
+    pub needs_key: bool,
+    /// The learner may point this one at another address.
+    pub custom_url: bool,
+    pub key_hint: &'static str,
+}
 
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Anthropic => "anthropic",
-            Self::Gemini => "gemini",
-            Self::DeepSeek => "deepseek",
-        }
+const fn hosted(
+    id: &'static str,
+    label: &'static str,
+    note: &'static str,
+    base_url: &'static str,
+    default_model: &'static str,
+    env: &'static [&'static str],
+    key_hint: &'static str,
+) -> Provider {
+    Provider {
+        id,
+        label,
+        note,
+        wire: Wire::OpenAi,
+        base_url,
+        default_model,
+        env,
+        takes_key: true,
+        needs_key: true,
+        custom_url: false,
+        key_hint,
     }
+}
 
-    /// Every provider, in the order a missing key falls back through.
-    pub const ALL: [LlmProvider; 3] = [Self::Gemini, Self::DeepSeek, Self::Anthropic];
-
-    fn account(&self) -> &'static str {
-        match self {
-            Self::Anthropic => ANTHROPIC_ACCOUNT,
-            Self::Gemini => GEMINI_ACCOUNT,
-            Self::DeepSeek => DEEPSEEK_ACCOUNT,
-        }
+const fn local(
+    id: &'static str,
+    label: &'static str,
+    note: &'static str,
+    base_url: &'static str,
+) -> Provider {
+    Provider {
+        id,
+        label,
+        note,
+        wire: Wire::OpenAi,
+        base_url,
+        default_model: "",
+        env: &[],
+        takes_key: false,
+        needs_key: false,
+        custom_url: true,
+        key_hint: "",
     }
+}
 
-    fn env_names(&self) -> &'static [&'static str] {
-        match self {
-            Self::Anthropic => &["ANTHROPIC_API_KEY"],
-            Self::Gemini => &["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-            Self::DeepSeek => &["DEEPSEEK_API_KEY"],
-        }
-    }
+/// In the order a missing key falls back through.
+pub static PROVIDERS: [Provider; 12] = [
+    Provider {
+        id: "gemini",
+        label: "Gemini",
+        note: "A free Google AI Studio key: no card needed. The one Lumen is tested with.",
+        wire: Wire::Gemini,
+        base_url: "https://generativelanguage.googleapis.com/v1beta",
+        default_model: "gemini-3.5-flash",
+        env: &["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+        takes_key: true,
+        needs_key: true,
+        custom_url: false,
+        key_hint: "AIzaSy...",
+    },
+    hosted(
+        "deepseek",
+        "DeepSeek",
+        "Prepaid and cheap for long study sessions. From platform.deepseek.com.",
+        "https://api.deepseek.com",
+        "deepseek-chat",
+        &["DEEPSEEK_API_KEY"],
+        "sk-...",
+    ),
+    Provider {
+        id: "anthropic",
+        label: "Claude",
+        note: "An Anthropic key: a strong tutor, and among the more expensive.",
+        wire: Wire::Anthropic,
+        base_url: "https://api.anthropic.com/v1",
+        default_model: "claude-sonnet-5-5",
+        env: &["ANTHROPIC_API_KEY"],
+        takes_key: true,
+        needs_key: true,
+        custom_url: false,
+        key_hint: "sk-ant-api03-...",
+    },
+    hosted(
+        "openai",
+        "OpenAI",
+        "Some of the newest models can't use tools this way; if one refuses, pick another.",
+        "https://api.openai.com/v1",
+        "",
+        &["OPENAI_API_KEY"],
+        "sk-...",
+    ),
+    hosted(
+        "openrouter",
+        "OpenRouter",
+        "One key for many companies' models. Choose a model that supports tools.",
+        "https://openrouter.ai/api/v1",
+        "openrouter/auto",
+        &["OPENROUTER_API_KEY"],
+        "sk-or-...",
+    ),
+    hosted(
+        "groq",
+        "Groq",
+        "Very fast open models, with a free tier that has tight limits.",
+        "https://api.groq.com/openai/v1",
+        "",
+        &["GROQ_API_KEY"],
+        "gsk_...",
+    ),
+    hosted(
+        "mistral",
+        "Mistral",
+        "Mistral's own models.",
+        "https://api.mistral.ai/v1",
+        "mistral-large-latest",
+        &["MISTRAL_API_KEY"],
+        "Your Mistral key",
+    ),
+    hosted(
+        "xai",
+        "xAI",
+        "Grok models.",
+        "https://api.x.ai/v1",
+        "",
+        &["XAI_API_KEY"],
+        "xai-...",
+    ),
+    hosted(
+        "together",
+        "Together",
+        "Open models. Choose one that supports function calling.",
+        "https://api.together.ai/v1",
+        "",
+        &["TOGETHER_API_KEY"],
+        "Your Together key",
+    ),
+    local(
+        "ollama",
+        "Ollama",
+        "Runs on your computer, no key. Use a model with tool support, and start Ollama with a larger context (OLLAMA_CONTEXT_LENGTH=16384).",
+        "http://localhost:11434/v1",
+    ),
+    local(
+        "lmstudio",
+        "LM Studio",
+        "Runs on your computer, no key. Start its local server and load a model with tool support and a context of 16k or more.",
+        "http://localhost:1234/v1",
+    ),
+    Provider {
+        id: "custom",
+        label: "Custom",
+        note: "Any OpenAI-compatible server: give its address (up to /v1) and a model. A key only if it asks for one.",
+        wire: Wire::OpenAi,
+        base_url: "",
+        default_model: "",
+        env: &["LUMEN_CUSTOM_API_KEY"],
+        takes_key: true,
+        needs_key: false,
+        custom_url: true,
+        key_hint: "Key, if the server needs one",
+    },
+];
+
+pub fn find(id: &str) -> Result<&'static Provider> {
+    let id = id.trim().to_lowercase();
+    let id = match id.as_str() {
+        "claude" => "anthropic",
+        "google" => "gemini",
+        "grok" => "xai",
+        other => other,
+    };
+    PROVIDERS.iter().find(|p| p.id == id).ok_or_else(|| {
+        let known: Vec<&str> = PROVIDERS.iter().map(|p| p.id).collect();
+        anyhow!(
+            "Unsupported provider '{}'. Use one of: {}.",
+            id,
+            known.join(", ")
+        )
+    })
 }
 
 fn env_non_empty(name: &str) -> Option<String> {
@@ -70,96 +231,243 @@ fn keychain_get(account: &str) -> Option<String> {
 }
 
 fn keychain_set(account: &str, value: &str) -> Result<()> {
-    let entry = Entry::new(SERVICE_NAME, account)
-        .map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
+    let entry =
+        Entry::new(SERVICE_NAME, account).map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
     entry
         .set_password(value.trim())
         .map_err(|e| anyhow!("Failed to write OS keychain: {}", e))
 }
 
 fn keychain_delete(account: &str) -> Result<()> {
-    let entry = Entry::new(SERVICE_NAME, account)
-        .map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
+    let entry =
+        Entry::new(SERVICE_NAME, account).map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
     let _ = entry.delete_credential();
     Ok(())
 }
 
-pub fn get_provider_key(provider: LlmProvider) -> Option<String> {
-    provider
-        .env_names()
-        .iter()
-        .find_map(|n| env_non_empty(n))
-        .or_else(|| keychain_get(provider.account()))
+fn key_account(p: &Provider) -> String {
+    format!("{}_api_key", p.id)
+}
+fn model_account(p: &Provider) -> String {
+    format!("{}_model", p.id)
+}
+fn url_account(p: &Provider) -> String {
+    format!("{}_base_url", p.id)
 }
 
-pub fn provider_key_source(provider: LlmProvider) -> &'static str {
-    if provider.env_names().iter().any(|n| env_non_empty(n).is_some()) {
+pub fn key_for(p: &Provider) -> Option<String> {
+    p.env
+        .iter()
+        .find_map(|n| env_non_empty(n))
+        .or_else(|| keychain_get(&key_account(p)))
+}
+
+pub fn key_source(p: &Provider) -> &'static str {
+    if p.env.iter().any(|n| env_non_empty(n).is_some()) {
         "env"
-    } else if keychain_get(provider.account()).is_some() {
+    } else if keychain_get(&key_account(p)).is_some() {
         "keychain"
     } else {
         "none"
     }
 }
 
-/// Determine the active provider:
-/// 1. `LUMEN_PROVIDER` env var (`gemini` | `anthropic` | `deepseek`)
-/// 2. Stored preference in OS keychain
-/// 3. Auto-select whichever provider has a key configured, in `LlmProvider::ALL` order
-pub fn get_active_provider() -> LlmProvider {
-    if let Some(p) = env_non_empty("LUMEN_PROVIDER").and_then(|s| LlmProvider::from_str(&s).ok()) {
+/// The model set for this provider itself: its env var, else the saved choice.
+fn own_model(p: &Provider) -> Option<String> {
+    env_non_empty(&format!("LUMEN_{}_MODEL", p.id.to_uppercase()))
+        .or_else(|| keychain_get(&model_account(p)))
+}
+
+/// `LUMEN_MODEL`, else this provider's own choice, else its default (which may be empty).
+pub fn model_for(p: &Provider) -> String {
+    env_non_empty("LUMEN_MODEL")
+        .or_else(|| own_model(p))
+        .unwrap_or_else(|| p.default_model.to_string())
+}
+
+pub fn base_url_for(p: &Provider) -> String {
+    p.custom_url
+        .then(|| keychain_get(&url_account(p)))
+        .flatten()
+        .unwrap_or_else(|| p.base_url.to_string())
+}
+
+fn ready(p: &Provider, has_key: bool, model: &str, base_url: &str) -> bool {
+    (has_key || !p.needs_key) && !model.is_empty() && !base_url.is_empty()
+}
+
+/// Whether the tutor could use this provider as things stand.
+pub fn is_configured(p: &Provider) -> bool {
+    // A keyless provider counts only once the learner has chosen its model, so
+    // a stray LUMEN_MODEL doesn't make a server that isn't running look ready.
+    let model = if p.needs_key || env_non_empty("LUMEN_PROVIDER").as_deref() == Some(p.id) {
+        model_for(p)
+    } else {
+        own_model(p).unwrap_or_default()
+    };
+    ready(p, key_for(p).is_some(), &model, &base_url_for(p))
+}
+
+/// The provider to use: `LUMEN_PROVIDER`, else the learner's saved choice if it
+/// is set up, else the first one that is.
+pub fn get_active_provider() -> &'static Provider {
+    if let Some(p) = env_non_empty("LUMEN_PROVIDER").and_then(|s| find(&s).ok()) {
         return p;
     }
-    if let Some(p) = keychain_get(PROVIDER_ACCOUNT).and_then(|s| LlmProvider::from_str(&s).ok()) {
-        if get_provider_key(p).is_some() {
+    if let Some(p) = keychain_get(PROVIDER_ACCOUNT).and_then(|s| find(&s).ok()) {
+        if is_configured(p) {
             return p;
         }
     }
-    LlmProvider::ALL
-        .into_iter()
-        .find(|p| get_provider_key(*p).is_some())
-        .unwrap_or(LlmProvider::Gemini)
+    PROVIDERS
+        .iter()
+        .find(|p| is_configured(p))
+        .unwrap_or(&PROVIDERS[0])
 }
 
-pub fn set_active_provider(provider: LlmProvider) -> Result<()> {
-    keychain_set(PROVIDER_ACCOUNT, provider.as_str())
+pub fn set_active_provider(p: &Provider) -> Result<()> {
+    keychain_set(PROVIDER_ACCOUNT, p.id)
 }
 
-pub fn get_active_api_key() -> Option<(LlmProvider, String)> {
-    let active = get_active_provider();
-    if let Some(k) = get_provider_key(active) {
-        return Some((active, k));
+/// Everything a turn needs to reach the model.
+pub struct Active {
+    pub provider: &'static Provider,
+    /// Empty for a server that takes no key.
+    pub key: String,
+    pub model: String,
+    pub base_url: String,
+}
+
+pub fn active() -> Option<Active> {
+    let chosen = get_active_provider();
+    let p = if is_configured(chosen) {
+        chosen
+    } else {
+        PROVIDERS.iter().find(|p| is_configured(p))?
+    };
+    Some(Active {
+        provider: p,
+        key: key_for(p).unwrap_or_default(),
+        model: model_for(p),
+        base_url: base_url_for(p),
+    })
+}
+
+/// A server address the learner typed, tidied. A key is never sent unencrypted
+/// to another machine.
+pub fn check_base_url(raw: &str, has_key: bool) -> Result<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    let url = reqwest::Url::parse(trimmed)
+        .map_err(|_| anyhow!("That isn't a web address. It should look like https://host/v1"))?;
+    let loopback = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    match url.scheme() {
+        "https" => {}
+        "http" if loopback || !has_key => {}
+        "http" => {
+            return Err(anyhow!(
+                "Use https: with http your key would cross the network unencrypted."
+            ))
+        }
+        _ => return Err(anyhow!("The address must start with https:// or http://")),
     }
-    LlmProvider::ALL
-        .into_iter()
-        .find_map(|p| get_provider_key(p).map(|k| (p, k)))
+    if !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
+        return Err(anyhow!(
+            "Leave names, passwords and ?query parts out of the address."
+        ));
+    }
+    Ok(trimmed.to_string())
 }
 
-pub fn save_provider_key(provider: LlmProvider, key: &str) -> Result<()> {
-    let trimmed = key.trim();
-    if trimmed.is_empty() {
-        return Err(anyhow!("API key cannot be empty"));
+/// Save whatever was given (`None` leaves it alone, `""` forgets a model or
+/// address), and make this the tutor if that leaves it ready to use.
+pub fn save_settings(
+    p: &'static Provider,
+    key: Option<&str>,
+    model: Option<&str>,
+    base_url: Option<&str>,
+) -> Result<()> {
+    let key = key.map(str::trim).filter(|k| !k.is_empty() && p.takes_key);
+    if let Some(raw) = base_url.filter(|_| p.custom_url) {
+        let has_key = key.is_some() || key_for(p).is_some();
+        let next = if raw.trim().is_empty() {
+            String::new()
+        } else {
+            check_base_url(raw, has_key)?
+        };
+        let before = keychain_get(&url_account(p));
+        // A key saved for one server is not handed to another.
+        if key.is_none() && before.is_some() && before.as_deref() != Some(next.as_str()) {
+            keychain_delete(&key_account(p))?;
+        }
+        if next.is_empty() {
+            keychain_delete(&url_account(p))?;
+        } else {
+            keychain_set(&url_account(p), &next)?;
+        }
     }
-    keychain_set(provider.account(), trimmed)?;
-    let _ = set_active_provider(provider);
+    if let Some(k) = key {
+        keychain_set(&key_account(p), k)?;
+    }
+    if let Some(m) = model {
+        if m.trim().is_empty() {
+            keychain_delete(&model_account(p))?;
+        } else {
+            keychain_set(&model_account(p), m)?;
+        }
+    }
+    if is_configured(p) {
+        set_active_provider(p)?;
+    }
     Ok(())
 }
 
-pub fn delete_provider_key(provider: LlmProvider) -> Result<()> {
-    keychain_delete(provider.account())
+/// Forget the key; for a server that takes none, forget how to reach it.
+pub fn forget_provider(p: &Provider) -> Result<()> {
+    if p.takes_key {
+        keychain_delete(&key_account(p))
+    } else {
+        keychain_delete(&model_account(p))?;
+        keychain_delete(&url_account(p))
+    }
 }
 
-pub fn active_model_name(provider: LlmProvider) -> String {
-    if let Some(m) = env_non_empty("LUMEN_MODEL") {
-        return m;
-    }
-    match provider {
-        LlmProvider::Gemini => {
-            env_non_empty("LUMEN_GEMINI_MODEL").unwrap_or_else(|| "gemini-3.5-flash".to_string())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_provider_has_its_own_id_and_can_be_looked_up() {
+        for p in &PROVIDERS {
+            assert!(std::ptr::eq(find(p.id).unwrap(), p), "{}", p.id);
         }
-        LlmProvider::Anthropic => env_non_empty("LUMEN_ANTHROPIC_MODEL")
-            .unwrap_or_else(|| "claude-sonnet-5-5".to_string()),
-        LlmProvider::DeepSeek => env_non_empty("LUMEN_DEEPSEEK_MODEL")
-            .unwrap_or_else(|| "deepseek-chat".to_string()),
+        assert_eq!(find(" Claude ").unwrap().id, "anthropic");
+        assert_eq!(find("grok").unwrap().id, "xai");
+        assert!(find("nobody").is_err());
+    }
+
+    #[test]
+    fn ready_means_a_model_an_address_and_a_key_where_one_is_needed() {
+        let openai = find("openai").unwrap();
+        assert!(!ready(openai, false, "m", openai.base_url));
+        assert!(!ready(openai, true, "", openai.base_url));
+        assert!(ready(openai, true, "m", openai.base_url));
+        let ollama = find("ollama").unwrap();
+        assert!(ready(ollama, false, "m", ollama.base_url));
+        assert!(!ready(find("custom").unwrap(), false, "m", ""));
+    }
+
+    #[test]
+    fn a_key_never_goes_unencrypted_to_another_machine() {
+        assert_eq!(
+            check_base_url(" https://x.test/v1/ ", true).unwrap(),
+            "https://x.test/v1"
+        );
+        assert!(check_base_url("http://localhost:8000/v1", true).is_ok());
+        assert!(check_base_url("http://192.168.1.5:11434/v1", false).is_ok());
+        assert!(check_base_url("http://192.168.1.5:11434/v1", true).is_err());
+        assert!(check_base_url("http://localhost.evil.test/v1", true).is_err());
+        assert!(check_base_url("https://me:pw@x.test/v1", true).is_err());
+        assert!(check_base_url("ftp://x.test", false).is_err());
+        assert!(check_base_url("localhost:1234", false).is_err());
     }
 }

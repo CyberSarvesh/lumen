@@ -5,6 +5,7 @@ import type {
   VaultRenamed,
   ApiKeyStatus,
   LlmProvider,
+  ProviderSettings,
   StartState,
   AssessorOutcome,
   ConceptDetail,
@@ -181,14 +182,14 @@ export const api = {
 
   getApiKeyStatus: () => invoke<ApiKeyStatus>("get_api_key_status"),
 
-  saveApiKey: (provider: LlmProvider, key: string) =>
-    invoke("save_api_key", { provider, key }),
+  saveProviderSettings: (providerId: LlmProvider, settings: ProviderSettings) =>
+    invoke("save_provider_settings", { providerId, ...settings }),
 
-  deleteApiKey: (provider: LlmProvider) =>
-    invoke("delete_api_key", { provider }),
+  listProviderModels: (providerId: LlmProvider) => invoke<string[]>("list_provider_models", { providerId }),
 
-  setActiveProvider: (provider: LlmProvider) =>
-    invoke("set_active_provider", { provider }),
+  deleteApiKey: (providerId: LlmProvider) => invoke("delete_api_key", { providerId }),
+
+  setActiveProvider: (providerId: LlmProvider) => invoke("set_active_provider", { providerId }),
 
   getStartState: () => invoke<StartState>("get_start_state"),
   startLearner: (kind: "blank" | "sample") => invoke<FullGraphResponse>("start_learner", { kind }),

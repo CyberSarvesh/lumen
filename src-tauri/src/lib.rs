@@ -507,42 +507,61 @@ fn resolve_vault_suggestion(state: State<AppState>, id: String, accept: bool) ->
 #[tauri::command]
 fn get_api_key_status() -> JsonValue {
     let active = keychain::get_active_provider();
-    let gemini_src = keychain::provider_key_source(keychain::LlmProvider::Gemini);
-    let anthropic_src = keychain::provider_key_source(keychain::LlmProvider::Anthropic);
-    let deepseek_src = keychain::provider_key_source(keychain::LlmProvider::DeepSeek);
+    let providers: Vec<JsonValue> = keychain::PROVIDERS
+        .iter()
+        .map(|p| {
+            json!({
+                "id": p.id,
+                "label": p.label,
+                "note": p.note,
+                "configured": keychain::is_configured(p),
+                "source": keychain::key_source(p),
+                "model": keychain::model_for(p),
+                "base_url": keychain::base_url_for(p),
+                "env": p.env.first(),
+                "takes_key": p.takes_key,
+                "needs_key": p.needs_key,
+                "custom_url": p.custom_url,
+                "key_hint": p.key_hint,
+            })
+        })
+        .collect();
     json!({
-        "configured": keychain::get_active_api_key().is_some(),
-        "provider": active.as_str(),
-        "model": keychain::active_model_name(active),
-        "source": keychain::provider_key_source(active),
-        "gemini": { "configured": gemini_src != "none", "source": gemini_src },
-        "anthropic": { "configured": anthropic_src != "none", "source": anthropic_src },
-        "deepseek": { "configured": deepseek_src != "none", "source": deepseek_src }
+        "configured": keychain::active().is_some(),
+        "provider": active.id,
+        "model": keychain::model_for(active),
+        "providers": providers,
     })
 }
 
-#[tauri::command]
-fn save_api_key(provider: Option<String>, key: String) -> Result<(), String> {
-    let p = match provider.as_deref() {
-        Some(s) => keychain::LlmProvider::from_str(s).map_err(|e| e.to_string())?,
-        None => keychain::get_active_provider(),
-    };
-    keychain::save_provider_key(p, &key).map_err(|e| e.to_string())
+fn provider(id: &str) -> Result<&'static keychain::Provider, String> {
+    keychain::find(id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn delete_api_key(provider: Option<String>) -> Result<(), String> {
-    let p = match provider.as_deref() {
-        Some(s) => keychain::LlmProvider::from_str(s).map_err(|e| e.to_string())?,
-        None => keychain::get_active_provider(),
-    };
-    keychain::delete_provider_key(p).map_err(|e| e.to_string())
+fn save_provider_settings(
+    provider_id: String,
+    key: Option<String>,
+    model: Option<String>,
+    base_url: Option<String>,
+) -> Result<(), String> {
+    keychain::save_settings(provider(&provider_id)?, key.as_deref(), model.as_deref(), base_url.as_deref())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn set_active_provider(provider: String) -> Result<(), String> {
-    let p = keychain::LlmProvider::from_str(&provider).map_err(|e| e.to_string())?;
-    keychain::set_active_provider(p).map_err(|e| e.to_string())
+async fn list_provider_models(provider_id: String) -> Result<Vec<String>, String> {
+    agent::models::list_models(provider(&provider_id)?).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_api_key(provider_id: String) -> Result<(), String> {
+    keychain::forget_provider(provider(&provider_id)?).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_active_provider(provider_id: String) -> Result<(), String> {
+    keychain::set_active_provider(provider(&provider_id)?).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -623,7 +642,8 @@ pub fn run() {
             add_concept_from_note,
             remove_learner_concept,
             get_api_key_status,
-            save_api_key,
+            save_provider_settings,
+            list_provider_models,
             delete_api_key,
             set_active_provider,
             get_start_state,

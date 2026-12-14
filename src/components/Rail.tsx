@@ -89,7 +89,7 @@ export const Rail: React.FC<RailProps> = ({
           type="button"
           className={`rail-icon ${keyConfigured ? "" : "needs-key"}`}
           onClick={onOpenSettings}
-          title={keyConfigured ? "Settings  Ctrl+," : "Add an API key to start teaching"}
+          title={keyConfigured ? "Settings  Ctrl+," : "Set up a model to start teaching"}
           aria-label="Settings"
         >
           <Settings size={16} strokeWidth={1.6} />

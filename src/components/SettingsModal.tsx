@@ -2,7 +2,8 @@
 // look, the learner's data, the keys, and what this is.
 import React, { useEffect, useState } from "react";
 import { Bot, Database, Info, Keyboard, Palette, Trash2, X } from "lucide-react";
-import type { ApiKeyStatus, LlmProvider } from "../types/lumen";
+import type { ApiKeyStatus, LlmProvider, ProviderInfo, ProviderSettings } from "../types/lumen";
+import { api } from "../lib/tauri";
 import pkg from "../../package.json";
 
 export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
@@ -14,60 +15,13 @@ interface SettingsModalProps {
   storePath: string;
   theme: "night" | "day";
   onToggleTheme: () => void;
-  onSave: (provider: LlmProvider, key: string) => Promise<void>;
+  onSave: (provider: LlmProvider, settings: ProviderSettings) => Promise<void>;
   onDelete: (provider: LlmProvider) => Promise<void>;
   onSelectProvider: (provider: LlmProvider) => Promise<void>;
   onStartOver: () => void;
   onReplayTour: () => void;
   onClose: () => void;
 }
-
-const PROVIDERS: {
-  id: LlmProvider;
-  label: string;
-  blurb: React.ReactNode;
-  model: string;
-  env: string;
-  placeholder: string;
-}[] = [
-  {
-    id: "gemini",
-    label: "Gemini",
-    blurb: (
-      <>
-        A free <strong>Google AI Studio</strong> Gemini key: no card needed.
-      </>
-    ),
-    model: "gemini-3.5-flash",
-    env: "GEMINI_API_KEY",
-    placeholder: "AIzaSy...",
-  },
-  {
-    id: "deepseek",
-    label: "DeepSeek",
-    blurb: (
-      <>
-        <em>Experimental.</em> A <strong>DeepSeek</strong> key from platform.deepseek.com:
-        prepaid, and the cheapest for long study sessions.
-      </>
-    ),
-    model: "deepseek-chat",
-    env: "DEEPSEEK_API_KEY",
-    placeholder: "sk-...",
-  },
-  {
-    id: "anthropic",
-    label: "Claude",
-    blurb: (
-      <>
-        An <strong>Anthropic</strong> key: the strongest tutor, and the most expensive.
-      </>
-    ),
-    model: "claude-sonnet-5-5",
-    env: "ANTHROPIC_API_KEY",
-    placeholder: "sk-ant-api03-...",
-  },
-];
 
 const SECTIONS: { id: SettingsSection; label: string; Icon: typeof Bot; desktopOnly?: boolean }[] = [
   { id: "tutor", label: "Tutor", Icon: Bot, desktopOnly: true },
@@ -219,98 +173,209 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
   );
 };
 
-const TutorPanel: React.FC<SettingsModalProps> = ({ status, onSave, onDelete, onSelectProvider }) => {
-  const [provider, setProvider] = useState<LlmProvider>(status.provider || "gemini");
-  const [keyInput, setKeyInput] = useState("");
+const TutorPanel: React.FC<SettingsModalProps> = (props) => {
+  const { status, onSelectProvider } = props;
+  const [picked, setPicked] = useState<LlmProvider>(status.provider);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const info = PROVIDERS.find((p) => p.id === provider) ?? PROVIDERS[0];
-  const key = status[provider];
+  const info = status.providers.find((p) => p.id === picked) ?? status.providers[0];
 
-  /** Run a key action, showing what went wrong rather than swallowing it. */
-  const attempt = async (action: () => Promise<void>) => {
-    setBusy(true);
+  const pick = (next: ProviderInfo) => {
+    setPicked(next.id);
     setError(null);
-    try {
-      await action();
-      return true;
-    } catch (err) {
-      setError(String(err));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const pick = (next: LlmProvider) => {
-    setProvider(next);
-    setKeyInput("");
-    setError(null);
-    setSaved(false);
-    // A provider with a key already becomes the tutor straight away.
-    if (status[next]?.configured) attempt(() => onSelectProvider(next));
-  };
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!keyInput.trim()) return;
-    if (await attempt(() => onSave(provider, keyInput.trim()))) {
-      setKeyInput("");
-      setSaved(true);
-    }
+    // A provider that is ready already becomes the tutor straight away.
+    if (next.configured) onSelectProvider(next.id).catch((err) => setError(String(err)));
   };
 
   return (
     <>
       <h4>Tutor</h4>
-      <div className="nav-tabs" role="group" aria-label="Model provider">
-        {PROVIDERS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`nav-tab ${provider === p.id ? "active" : ""}`}
-            onClick={() => pick(p.id)}
-          >
-            {p.label} {status[p.id]?.configured ? "✓" : ""}
-          </button>
-        ))}
+      <div className="set-providers" role="group" aria-label="Model provider">
+        {status.providers.map((p) => {
+          const inUse = status.configured && status.provider === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`set-provider ${info?.id === p.id ? "is-on" : ""}`}
+              aria-pressed={info?.id === p.id}
+              onClick={() => pick(p)}
+            >
+              <span>{p.label}</span>
+              <small>{inUse ? "In use" : p.configured ? "Ready" : p.takes_key ? "" : "Local"}</small>
+            </button>
+          );
+        })}
       </div>
-      <p className="set-note">{info.blurb}</p>
-      <Row title="Model" hint={<code className="mono">{status.provider === provider && status.configured ? status.model : info.model}</code>} />
-      <Row
-        title="API key"
-        hint={
-          key?.configured
-            ? key.source === "env"
-              ? `Read from ${info.env}.`
-              : "Saved in your system keychain."
-            : `Not set. It goes in your system keychain, or in ${info.env}.`
-        }
-      >
-        {key?.source === "keychain" && (
-          <button type="button" className="btn btn-sm set-danger" disabled={busy} onClick={() => attempt(() => onDelete(provider))}>
-            <Trash2 size={12} /> Remove
+      {error && <p className="set-note set-error" role="alert">{error}</p>}
+      {info && <ProviderForm key={info.id} info={info} {...props} />}
+    </>
+  );
+};
+
+/** One provider's address, key and model. Remounted for each, so nothing typed
+ *  for one is ever saved to another. */
+const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo }> = ({ info, onSave, onDelete }) => {
+  const [keyInput, setKeyInput] = useState("");
+  const [model, setModel] = useState(info.model);
+  const [baseUrl, setBaseUrl] = useState(info.base_url);
+  const [models, setModels] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Forget and Remove change what is saved underneath the fields: follow it.
+  useEffect(() => setModel(info.model), [info.model]);
+  useEffect(() => setBaseUrl(info.base_url), [info.base_url]);
+
+  const changes: ProviderSettings = {
+    ...(keyInput.trim() && { key: keyInput.trim() }),
+    ...(model.trim() !== info.model && { model: model.trim() }),
+    ...(info.custom_url && baseUrl.trim() !== info.base_url && { baseUrl: baseUrl.trim() }),
+  };
+  const dirty = Object.keys(changes).length > 0;
+
+  /** Run an action, showing what went wrong rather than swallowing it. */
+  const attempt = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadModels = async () => {
+    const found = await api.listProviderModels(info.id);
+    setModels(found);
+    setNote(`${found.length} ${found.length === 1 ? "model" : "models"} found. Pick one, then Save.`);
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dirty) return;
+    attempt(async () => {
+      await onSave(info.id, changes);
+      setKeyInput("");
+      // Still no model: show what there is to choose from.
+      if (!model.trim()) await loadModels();
+      else setNote("Saved.");
+    });
+  };
+
+  /** Save what was typed first, so the list comes from the right place. */
+  const refresh = () =>
+    attempt(async () => {
+      if (dirty) {
+        await onSave(info.id, changes);
+        setKeyInput("");
+      }
+      await loadModels();
+    });
+
+  const keyHint = !info.takes_key
+    ? ""
+    : info.source === "env"
+      ? `Read from ${info.env}.`
+      : info.source === "keychain"
+        ? "Saved in your system keychain."
+        : `${info.needs_key ? "Not set. It" : "Optional. It"} goes in your system keychain, or in ${info.env}.`;
+
+  return (
+    <form className="set-provider-form" onSubmit={save}>
+      <p className="set-note">
+        {info.needs_key && !["gemini", "anthropic"].includes(info.id) && (
+          <>
+            <em>Experimental:</em> not yet tried against {info.label}'s live service.{" "}
+          </>
+        )}
+        {info.note}
+      </p>
+
+      {info.custom_url && (
+        <label className="set-field">
+          <strong>Server address</strong>
+          <input
+            type="url"
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+            placeholder="https://your-server/v1"
+            spellCheck={false}
+          />
+        </label>
+      )}
+
+      {info.takes_key && (
+        <label className="set-field">
+          <strong>API key</strong>
+          <input
+            type="password"
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            placeholder={info.source === "none" ? info.key_hint : "Paste a new key to replace it"}
+            autoComplete="off"
+          />
+          <span>{keyHint}</span>
+        </label>
+      )}
+
+      <label className="set-field">
+        <strong>Model</strong>
+        <span className="set-field-line">
+          <input
+            list={`models-${info.id}`}
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder="Load the list, or type a model name"
+            spellCheck={false}
+          />
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={refresh}>
+            Load models
+          </button>
+        </span>
+        <datalist id={`models-${info.id}`}>
+          {models.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+      </label>
+
+      {models.length > 0 && (
+        <select
+          className="set-models"
+          aria-label="Models this provider offers"
+          size={Math.min(6, Math.max(2, models.length))}
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+        >
+          {models.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      )}
+
+      <div className="set-actions">
+        <button type="submit" className="btn-primary-sm" disabled={busy || !dirty}>
+          {busy ? "Working..." : "Save"}
+        </button>
+        {(info.takes_key ? info.source === "keychain" : info.configured) && (
+          <button
+            type="button"
+            className="btn btn-sm set-danger"
+            disabled={busy}
+            onClick={() => attempt(() => onDelete(info.id))}
+          >
+            <Trash2 size={12} /> {info.takes_key ? "Remove key" : "Forget"}
           </button>
         )}
-      </Row>
-      <form className="set-form" onSubmit={save}>
-        <input
-          type="password"
-          value={keyInput}
-          onChange={(e) => {
-            setKeyInput(e.target.value);
-            setSaved(false);
-          }}
-          placeholder={key?.configured ? "Paste a new key to replace it" : info.placeholder}
-          aria-label={`${info.label} API key`}
-        />
-        <button type="submit" className="btn-primary-sm" disabled={busy || !keyInput.trim()}>
-          {busy ? "Saving..." : "Save"}
-        </button>
-      </form>
-      {saved && <p className="set-note" role="status">Saved. {info.label} is your tutor now.</p>}
+      </div>
+      {note && <p className="set-note" role="status">{note}</p>}
       {error && <p className="set-note set-error" role="alert">{error}</p>}
-    </>
+    </form>
   );
 };
