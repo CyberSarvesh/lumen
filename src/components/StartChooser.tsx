@@ -5,6 +5,7 @@ interface StartChooserProps {
   again: boolean;
   onChoose: (kind: "blank" | "sample") => Promise<void>;
   onClose: () => void;
+  onBringNotes?: () => Promise<void>;
 }
 
 const CHOICES = [
@@ -20,15 +21,15 @@ const CHOICES = [
   },
 ];
 
-export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose }) => {
+export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose, onBringNotes }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const choose = async (kind: "blank" | "sample") => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      await onChoose(kind);
+      await action();
     } catch (err) {
       setError(String(err));
       setBusy(false);
@@ -45,11 +46,17 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onC
           </p>
         )}
         {CHOICES.map((c) => (
-          <button key={c.kind} type="button" className="start-choice" disabled={busy} onClick={() => choose(c.kind)}>
+          <button key={c.kind} type="button" className="start-choice" disabled={busy} onClick={() => run(() => onChoose(c.kind))}>
             <strong>{c.title}</strong>
             <span>{c.body}</span>
           </button>
         ))}
+        {onBringNotes && (
+          <button type="button" className="start-choice" disabled={busy} onClick={() => run(onBringNotes)}>
+            <strong>Start from your notes</strong>
+            <span>Bring an Obsidian vault or a folder of Markdown notes, and build your map from them.</span>
+          </button>
+        )}
         {error && <p className="start-warn">{error}</p>}
         {again && (
           <button type="button" className="btn-ghost-sm" onClick={onClose} disabled={busy}>

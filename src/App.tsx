@@ -1111,13 +1111,13 @@ export const App: React.FC = () => {
             onRemoveIdea={removeIdea}
             canAsk={desktop}
             busy={isStreaming}
-            tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}
+            tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} onBring={desktop ? () => setBringingNotes(true) : undefined} />}
           />
         )}
 
         {view === "notes" && notesTab === "sessions" && (
           <NotesView
-            tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} />}
+            tabs={<NotesTabs tab={notesTab} onTab={setNotesTab} pending={suggestions.length} onBring={desktop ? () => setBringingNotes(true) : undefined} />}
             notes={notes}
             onRefresh={refreshNotes}
             desktop={desktop}
@@ -1134,7 +1134,13 @@ export const App: React.FC = () => {
       )}
 
       {(startState === "pending" || startingOver) && !showSettings && (
-        <StartChooser again={startingOver} onChoose={begin} onClose={() => setStartingOver(false)} />
+        <StartChooser
+          again={startingOver}
+          onChoose={begin}
+          onClose={() => setStartingOver(false)}
+          // Their notes come first: an empty map, then the folder.
+          onBringNotes={desktop ? () => begin("blank").then(() => setBringingNotes(true)) : undefined}
+        />
       )}
 
       {showReview && graph && (
@@ -1238,10 +1244,17 @@ function norm(s: string) {
 }
 
 /** Ideas (the vault) or Sessions (lesson write-ups), at the top of the Notes shelf. */
-const NotesTabs: React.FC<{ tab: "vault" | "sessions"; onTab: (t: "vault" | "sessions") => void; pending: number }> = ({
+const NotesTabs: React.FC<{
+  tab: "vault" | "sessions";
+  onTab: (t: "vault" | "sessions") => void;
+  pending: number;
+  /** Desktop: bring in a folder of notes. */
+  onBring?: () => void;
+}> = ({
   tab,
   onTab,
   pending,
+  onBring,
 }) => (
   <div className="notes-tabs" role="tablist" aria-label="Notes">
     <button type="button" role="tab" aria-selected={tab === "vault"} className={tab === "vault" ? "is-on" : ""} onClick={() => onTab("vault")}>
@@ -1250,5 +1263,10 @@ const NotesTabs: React.FC<{ tab: "vault" | "sessions"; onTab: (t: "vault" | "ses
     <button type="button" role="tab" aria-selected={tab === "sessions"} className={tab === "sessions" ? "is-on" : ""} onClick={() => onTab("sessions")}>
       Sessions
     </button>
+    {onBring && (
+      <button type="button" className="notes-bring" onClick={onBring} title="Add notes from a folder or Obsidian vault">
+        Bring notes
+      </button>
+    )}
   </div>
 );

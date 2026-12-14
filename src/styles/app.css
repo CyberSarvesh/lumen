@@ -8351,3 +8351,7 @@ mark.find {
 .bring-actions button {
   flex-shrink: 0;
 }
+.notes-tabs .notes-bring {
+  margin-left: auto;
+  color: var(--accent);
+}
