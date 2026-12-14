@@ -23,7 +23,7 @@ import type {
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
 import { MapView } from "./components/MapView";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
 import { normalizeCheckCard } from "./lib/checkCard";
 import { TitleBar } from "./components/TitleBar";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
@@ -48,14 +48,12 @@ const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ def
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
-import { applyChoice, savedChoice, type Choice } from "./lib/themes";
+import { applyTheme, CUSTOM_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
 import { BringNotes } from "./components/BringNotes";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
 
-type Theme = "night" | "day";
-const THEME_KEY = "lumen.theme";
 
 /**
  * Run a state change as a View Transition where the webview supports it, so
@@ -96,23 +94,16 @@ export const App: React.FC = () => {
     withTransition(() => setViewRaw(v));
   }, []);
   const [showPalette, setShowPalette] = useState(false);
+  const [settingsStart, setSettingsStart] = useState<SettingsSection>();
   const [mapSelect, setMapSelect] = useState<{ id: string; n: number } | null>(null);
-  const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem(THEME_KEY);
-    const t: Theme =
-      saved === "night" || saved === "day"
-        ? saved
-        : window.matchMedia("(prefers-color-scheme: light)").matches
-          ? "day"
-          : "night";
-    // Set it before the first render: the map canvas reads its colours from the
-    // CSS variables on mount, and an effect here runs after the child's, which
-    // painted daylight with night's near-white labels.
-    document.documentElement.setAttribute("data-theme", t);
-    applyChoice(savedChoice());
-    return t;
+  // Put on before the first render: the map canvas reads its colours from the
+  // CSS variables on mount, and an effect here would run after the child's.
+  const [choice, setChoice] = useState<Choice>(() => {
+    const saved = savedChoice();
+    applyTheme(saved);
+    return saved;
   });
-  const [nightColours, setNightColours] = useState<Choice>(savedChoice);
+  const theme = modeOf(themeOf(choice));
   const [graph, setGraph] = useState<FullGraphResponse | null>(null);
   const [history, setHistory] = useState<MasteryPoint[]>([]);
   const [recall, setRecall] = useState<StartupRecall | null>(null);
@@ -170,21 +161,18 @@ export const App: React.FC = () => {
   const graphRef = useRef<FullGraphResponse | null>(null);
   graphRef.current = graph;
 
-  const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
+  const chooseTheme = useCallback((next: Choice, origin?: { x: number; y: number }) => {
     const root = document.documentElement;
-    root.style.setProperty("--vt-x", `${origin?.x ?? 40}px`);
-    root.style.setProperty("--vt-y", `${origin?.y ?? window.innerHeight - 80}px`);
-    withTransition(
-      () =>
-        setTheme((t) => {
-          const next = t === "night" ? "day" : "night";
-          // Set it now, not after render, so canvases redraw in the new light
-          // before the transition takes its snapshot.
-          root.setAttribute("data-theme", next);
-          return next;
-        }),
-      "theme"
-    );
+    root.style.setProperty("--vt-x", `${origin?.x ?? window.innerWidth / 2}px`);
+    root.style.setProperty("--vt-y", `${origin?.y ?? window.innerHeight / 2}px`);
+    const apply = () => {
+      // Now, not after render, so canvases redraw before the transition's snapshot.
+      applyTheme(next);
+      setChoice(next);
+    };
+    // Dragging in a colour picker changes the same theme many times a second.
+    if (next.id === root.getAttribute("data-palette")?.split("-")[0]) apply();
+    else withTransition(apply, "theme");
   }, []);
 
   // Keyboard: Ctrl+K finds an idea or note, Ctrl+N starts a note, Ctrl+1/2/3
@@ -228,11 +216,6 @@ export const App: React.FC = () => {
     if (saved.path) setPath(saved.path);
     setActions(replayActions(saved.turns, saved.anchors ?? {}));
   }, []);
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem(THEME_KEY, theme);
-  }, [theme]);
 
   useEffect(() => {
     focusRef.current = focusId;
@@ -328,7 +311,7 @@ export const App: React.FC = () => {
    * (every `lumen.` key) except the theme and the welcome-tour flag. The menu asks first.
    */
   const startBlank = useCallback(() => {
-    const keep = new Set([THEME_KEY, TOURED_KEY]);
+    const keep = new Set(["lumen.theme", CUSTOM_KEY, TOURED_KEY]);
     for (const k of Object.keys(localStorage)) if (k.startsWith("lumen.") && !keep.has(k)) localStorage.removeItem(k);
     setNotesTab("vault");
     setDemoTutor(true);
@@ -964,11 +947,7 @@ export const App: React.FC = () => {
           setView("notes");
         },
       },
-      {
-        id: "theme",
-        label: theme === "night" ? "Switch to daylight" : "Switch to night",
-        run: () => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 3 }),
-      },
+      ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.name}`, run: () => chooseTheme({ ...choice, id: t.id }) })),
       ...lessons.map((l) => ({ id: `lesson-${l.session_id}`, label: `Lesson: ${l.title}`, run: () => void openLesson(l.session_id) })),
       { id: "review", label: "Review what's fading", run: () => setShowReview(true) },
       {
@@ -982,7 +961,7 @@ export const App: React.FC = () => {
       ...(desktop ? [{ id: "bring-notes", label: "Bring your notes from a folder", run: () => setBringingNotes(true) }] : []),
       { id: "settings", label: desktop ? "Settings: model, API key, data" : "Settings", run: () => setShowSettings(true) },
     ],
-    [theme, desktop, setView, toggleTheme, lessons, openLesson, startLesson]
+    [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson]
   );
 
   const windowTitle =
@@ -996,10 +975,9 @@ export const App: React.FC = () => {
         onView={setView}
         onNewLesson={() => void startLesson()}
         busy={isStreaming}
-        theme={theme}
-        onToggleTheme={() => {
-          const btn = document.querySelector(".theme-toggle")?.getBoundingClientRect();
-          toggleTheme(btn ? { x: btn.left + btn.width / 2, y: btn.top + btn.height / 2 } : undefined);
+        onOpenThemes={() => {
+          setSettingsStart("appearance");
+          setShowSettings(true);
         }}
         onOpenPalette={() => setShowPalette(true)}
         preview={!desktop}
@@ -1234,16 +1212,9 @@ export const App: React.FC = () => {
       {showSettings && (
         <SettingsModal
           desktop={desktop}
-          theme={theme}
-          onToggleTheme={() => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 })}
-          nightColours={nightColours}
-          onNightColours={(c) => {
-            // Set it now, so the map redraws in the new colours.
-            applyChoice(c);
-            setNightColours(c);
-            // Night colours picked in daylight would change nothing, so go to night.
-            if (theme === "day") toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-          }}
+          start={settingsStart}
+          choice={choice}
+          onTheme={chooseTheme}
           onBringNotes={() => {
             setShowSettings(false);
             setBringingNotes(true);
@@ -1271,7 +1242,10 @@ export const App: React.FC = () => {
             await api.setActiveProvider(provider);
             setApiKeyStatus(await api.getApiKeyStatus());
           }}
-          onClose={() => setShowSettings(false)}
+          onClose={() => {
+            setShowSettings(false);
+            setSettingsStart(undefined);
+          }}
         />
       )}
     </div>

@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, Moon, NotebookPen, Orbit, Plus, Search, Sun, Settings } from "lucide-react";
+import { BookOpen, NotebookPen, Orbit, Palette, Plus, Search, Settings } from "lucide-react";
 
 export type View = "map" | "lesson" | "notes";
 
@@ -9,8 +9,7 @@ interface RailProps {
   onNewLesson: () => void;
   /** The tutor is writing, so a new lesson has to wait. */
   busy: boolean;
-  theme: "night" | "day";
-  onToggleTheme: () => void;
+  onOpenThemes: () => void;
   onOpenSettings: () => void;
   onOpenPalette: () => void;
   keyConfigured: boolean;
@@ -32,8 +31,7 @@ export const Rail: React.FC<RailProps> = ({
   onView,
   onNewLesson,
   busy,
-  theme,
-  onToggleTheme,
+  onOpenThemes,
   onOpenSettings,
   onOpenPalette,
   keyConfigured,
@@ -91,15 +89,8 @@ export const Rail: React.FC<RailProps> = ({
         >
           <Search size={16} strokeWidth={1.6} />
         </button>
-        <button
-          type="button"
-          className="rail-icon theme-toggle"
-          onClick={onToggleTheme}
-          title={theme === "night" ? "Switch to daylight" : "Switch to night"}
-          aria-label={theme === "night" ? "Switch to daylight" : "Switch to night"}
-        >
-          <Sun size={16} strokeWidth={1.6} className="tt-sun" />
-          <Moon size={16} strokeWidth={1.6} className="tt-moon" />
+        <button type="button" className="rail-icon" onClick={onOpenThemes} title="Themes" aria-label="Themes">
+          <Palette size={16} strokeWidth={1.6} />
         </button>
         <button
           type="button"

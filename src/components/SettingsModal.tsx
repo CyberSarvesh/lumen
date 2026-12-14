@@ -7,7 +7,7 @@ import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
 import { LumenMark } from "./Rail";
-import { CUSTOM_ID, THEMES, tame, type Choice } from "../lib/themes";
+import { CUSTOM_ID, THEMES, tokens, type Choice } from "../lib/themes";
 
 export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
 
@@ -17,10 +17,10 @@ interface SettingsModalProps {
   desktop: boolean;
   status: ApiKeyStatus;
   storePath: string;
-  theme: "night" | "day";
-  onToggleTheme: () => void;
-  nightColours: Choice;
-  onNightColours: (choice: Choice) => void;
+  /** Which section to open on. */
+  start?: SettingsSection;
+  choice: Choice;
+  onTheme: (choice: Choice) => void;
   onSave: (provider: LlmProvider, settings: ProviderSettings) => Promise<void>;
   onDelete: (provider: LlmProvider) => Promise<void>;
   onSelectProvider: (provider: LlmProvider) => Promise<void>;
@@ -78,9 +78,9 @@ const Row: React.FC<{ title: string; hint?: React.ReactNode; children?: React.Re
 );
 
 export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
-  const { desktop, status, storePath, theme, onClose } = props;
+  const { desktop, status, storePath, onClose } = props;
   const sections = SECTIONS.filter((s) => desktop || !s.desktopOnly);
-  const [section, setSection] = useState<SettingsSection>(sections[0].id);
+  const [section, setSection] = useState<SettingsSection>(props.start ?? sections[0].id);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -126,26 +126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
           <section className="set-body">
             {section === "appearance" && (
               <>
-                <div className="set-themes" role="group" aria-label="Light">
-                  {(["night", "day"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className={`set-theme ${theme === t ? "is-on" : ""}`}
-                      aria-pressed={theme === t}
-                      onClick={() => theme !== t && props.onToggleTheme()}
-                    >
-                      <span className={`set-sky is-${t}`} aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      <strong>{t === "night" ? "Night" : "Daylight"}</strong>
-                      <span>{t === "night" ? "The map at its best." : "Easier in a bright room."}</span>
-                    </button>
-                  ))}
-                </div>
-                <ThemePicker choice={props.nightColours} onChoose={props.onNightColours} />
+                <ThemePicker choice={props.choice} onChoose={props.onTheme} />
                 <Row title="Welcome tour" hint="Five short stops around the map.">
                   <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
                     Take the tour
@@ -476,16 +457,16 @@ const SHARES = [
   { key: "accent", label: "Buttons and links", share: "10%" },
 ] as const;
 
-/** Night themes, each shown as its three colours in the proportions they are used. */
+/** Every theme, each shown as its three colours in the shares they are used. */
 const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> = ({ choice, onChoose }) => {
   const cards = [...THEMES, { id: CUSTOM_ID, name: "Your own", ...choice.custom }];
   return (
     <div className="set-palettes">
-      <h3>Night colours</h3>
+      <h3>Theme</h3>
       <p>Each is three colours. The lights on the map keep their own.</p>
-      <div className="set-palette-grid" role="group" aria-label="Night colours">
+      <div className="set-palette-grid" role="group" aria-label="Theme">
         {cards.map((t) => {
-          const shown = tame(t);
+          const shown = tokens(t);
           return (
             <button
               key={t.id}
@@ -495,9 +476,9 @@ const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> =
               onClick={() => onChoose({ ...choice, id: t.id })}
             >
               <span aria-hidden="true">
-                {SHARES.map(({ key }) => (
-                  <i key={key} style={{ background: shown[key] }} />
-                ))}
+                <i style={{ background: shown["--bg"], color: shown["--text"] }}>Aa</i>
+                <i style={{ background: shown["--surface-raised"] }} />
+                <i style={{ background: shown["--accent"] }} />
               </span>
               {t.name}
             </button>
@@ -517,7 +498,7 @@ const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> =
               <small>{share}</small>
             </label>
           ))}
-          <p>Colours too bright for night are toned down so the text stays readable.</p>
+          <p>A light background makes a light theme. Colours are adjusted if text would be hard to read.</p>
         </div>
       )}
     </div>
