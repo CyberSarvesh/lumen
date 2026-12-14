@@ -287,3 +287,37 @@ export interface SimilarIdea {
   /** Links between the two ideas on the map; null when not joined within four. */
   hops: number | null;
 }
+
+/** Bringing in a folder of the learner's own notes (graph/import.rs). */
+export type NoteStatus = "new" | "on_map" | "imported" | "title_taken";
+
+export interface PlanNote {
+  rel: string;
+  title: string;
+  words: number;
+  status: NoteStatus;
+  concept_id: string | null;
+  /** A guess from its tags and folders. */
+  subject: string | null;
+  links: number;
+}
+
+export interface ImportPlan {
+  folder: string;
+  notes: PlanNote[];
+  too_large: number;
+  truncated: boolean;
+}
+
+export interface ImportPick {
+  rel: string;
+  /** The subject of its idea; null brings the note in without one. */
+  subject: string | null;
+}
+
+export interface ImportResult {
+  notes: number;
+  ideas: string[];
+  ties: number;
+  skipped: string[];
+}

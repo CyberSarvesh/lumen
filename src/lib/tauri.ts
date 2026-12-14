@@ -6,6 +6,9 @@ import type {
   ApiKeyStatus,
   LlmProvider,
   ProviderSettings,
+  ImportPlan,
+  ImportPick,
+  ImportResult,
   StartState,
   AssessorOutcome,
   ConceptDetail,
@@ -190,6 +193,10 @@ export const api = {
   deleteApiKey: (providerId: LlmProvider) => invoke("delete_api_key", { providerId }),
 
   setActiveProvider: (providerId: LlmProvider) => invoke("set_active_provider", { providerId }),
+
+  /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
+  previewNotesImport: (folder: string) => invoke<ImportPlan>("preview_notes_import", { folder }),
+  importNotes: (folder: string, picks: ImportPick[]) => invoke<ImportResult>("import_notes", { folder, picks }),
 
   getStartState: () => invoke<StartState>("get_start_state"),
   startLearner: (kind: "blank" | "sample") => invoke<FullGraphResponse>("start_learner", { kind }),

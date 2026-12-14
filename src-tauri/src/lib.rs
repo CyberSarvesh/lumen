@@ -5,6 +5,7 @@ pub mod storage;
 
 use crate::agent::assessor::{assess_explanation, assess_submission, AssessorOutcome, CheckSubmission, ExplainOutcome};
 use crate::agent::keychain;
+use crate::graph::import::{ImportPlan, ImportResult, Pick};
 use crate::agent::prompt::{ComponentManifest, InteractionEvent};
 use crate::agent::{run_agent_turn, ChatMessage};
 use crate::graph::types::*;
@@ -422,6 +423,38 @@ fn remove_learner_concept(
     state.store.get_full_graph(None).map_err(|e| e.to_string())
 }
 
+fn scan_notes(folder: &str) -> Result<storage::import::Scan, String> {
+    storage::import::scan(&storage::import::tidy_path(folder), &paths::data_root()).map_err(|e| e.to_string())
+}
+
+/// What importing a folder of notes would do. Async, so a large folder doesn't
+/// freeze the window.
+#[tauri::command]
+async fn preview_notes_import(state: State<'_, AppState>, folder: String) -> Result<ImportPlan, String> {
+    state
+        .store
+        .plan_import(&scan_notes(&folder)?, &vault::vault_dir())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn import_notes(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    folder: String,
+    picks: Vec<Pick>,
+) -> Result<ImportResult, String> {
+    let dir = vault::vault_dir();
+    let done = state
+        .store
+        .apply_import(&scan_notes(&folder)?, &dir, &picks)
+        .map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&dir);
+    let _ = app.emit("graph:updated", json!({ "reason": "notes_imported" }));
+    let _ = app.emit("vault:updated", json!({ "reason": "imported" }));
+    Ok(done)
+}
+
 #[tauri::command]
 fn list_notes() -> Result<Vec<NotebookPage>, String> {
     list_notebook_pages().map_err(|e| e.to_string())
@@ -633,6 +666,8 @@ pub fn run() {
             submit_check_answer,
             list_notes,
             list_vault_notes,
+            preview_notes_import,
+            import_notes,
             save_vault_note,
             create_vault_note,
             list_vault_suggestions,
