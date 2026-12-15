@@ -137,7 +137,7 @@ pub static PROVIDERS: [Provider; 13] = [
     hosted(
         "vercel",
         "Vercel AI Gateway",
-        "One key for models from many companies, billed through Vercel. Pick a model that supports tools; names look like anthropic/claude-sonnet-5.",
+        "One key for models from many companies, billed through Vercel. Lumen asks it for the cheapest provider of your model. Pick a model that supports tools; names look like anthropic/claude-sonnet-5.",
         "https://ai-gateway.vercel.sh/v1",
         "",
         &["AI_GATEWAY_API_KEY"],

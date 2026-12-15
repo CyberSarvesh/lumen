@@ -1466,6 +1466,11 @@ fn openai_body(
     if matches!(provider_id, "openai" | "deepseek") {
         body["stream_options"] = json!({ "include_usage": true });
     }
+    if provider_id == "vercel" {
+        // Left alone the gateway picks by uptime and speed; the same model can
+        // cost several times more at one company than another.
+        body["providerOptions"] = json!({ "gateway": { "sort": "cost" } });
+    }
     if no_reasoning {
         body["reasoning_effort"] = json!("none");
     }
@@ -1763,6 +1768,10 @@ mod tests {
         assert!(groq.get("stream_options").is_none());
         assert!(groq["messages"][2]["tool_calls"][0].get("extra_content").is_none());
         assert!(openai_body("custom", "m", "sys", &h, &[], false)["messages"][2]["tool_calls"][0].get("extra_content").is_some());
+
+        let vercel = openai_body("vercel", "deepseek/deepseek-v4.1-flash", "sys", &h, &[], false);
+        assert_eq!(vercel["providerOptions"]["gateway"]["sort"], "cost");
+        assert!(groq.get("providerOptions").is_none() && openai.get("providerOptions").is_none());
 
         let mistral = openai_body("mistral", "m", "sys", &h, &[], false);
         let id = mistral["messages"][2]["tool_calls"][0]["id"].as_str().unwrap();
