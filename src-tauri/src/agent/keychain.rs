@@ -80,7 +80,7 @@ const fn local(
 }
 
 /// In the order a missing key falls back through.
-pub static PROVIDERS: [Provider; 12] = [
+pub static PROVIDERS: [Provider; 13] = [
     Provider {
         id: "gemini",
         label: "Gemini",
@@ -133,6 +133,15 @@ pub static PROVIDERS: [Provider; 12] = [
         "openrouter/auto",
         &["OPENROUTER_API_KEY"],
         "sk-or-...",
+    ),
+    hosted(
+        "vercel",
+        "Vercel AI Gateway",
+        "One key for models from many companies, billed through Vercel. Pick a model that supports tools; names look like anthropic/claude-sonnet-5.",
+        "https://ai-gateway.vercel.sh/v1",
+        "",
+        &["AI_GATEWAY_API_KEY"],
+        "Your AI Gateway key",
     ),
     hosted(
         "groq",
@@ -203,6 +212,7 @@ pub fn find(id: &str) -> Result<&'static Provider> {
         "claude" => "anthropic",
         "google" => "gemini",
         "grok" => "xai",
+        "ai-gateway" | "aigateway" | "vercel-ai-gateway" => "vercel",
         other => other,
     };
     PROVIDERS.iter().find(|p| p.id == id).ok_or_else(|| {
@@ -442,6 +452,8 @@ mod tests {
         }
         assert_eq!(find(" Claude ").unwrap().id, "anthropic");
         assert_eq!(find("grok").unwrap().id, "xai");
+        assert_eq!(find("AI-Gateway").unwrap().id, "vercel");
+        assert_eq!(find("vercel").unwrap().base_url, "https://ai-gateway.vercel.sh/v1");
         assert!(find("nobody").is_err());
     }
 

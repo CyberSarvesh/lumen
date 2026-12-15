@@ -71,6 +71,18 @@ fn model_ids(body: &JsonValue) -> Vec<String> {
                 .map(|a| a.iter().any(|x| x == "generateContent"))
                 .unwrap_or(true)
         })
+        // Some lists (Vercel's, Together's) say what each model is for; the
+        // ones that make pictures, speech or embeddings can't hold a lesson.
+        .filter(|m| {
+            !matches!(
+                m.get("type").and_then(|v| v.as_str()),
+                Some(
+                    "image" | "video" | "speech" | "embedding" | "embeddings" | "evaluation"
+                        | "transcription" | "realtime" | "reranking" | "rerank" | "extraction"
+                        | "audio" | "moderation"
+                )
+            )
+        })
         .filter_map(|m| {
             m.get("id")
                 .or_else(|| m.get("name"))
@@ -103,5 +115,19 @@ mod tests {
             ["chat"]
         );
         assert!(model_ids(&json!({ "error": "no" })).is_empty());
+    }
+
+    #[test]
+    fn leaves_out_models_that_say_they_are_not_for_chat() {
+        assert_eq!(
+            model_ids(&json!({ "data": [
+                { "id": "openai/gpt-5", "type": "language" },
+                { "id": "alibaba/happywan", "type": "video" },
+                { "id": "openai/text-embedding-3-small", "type": "embedding" },
+                { "id": "meta/llama", "type": "chat" },
+                { "id": "plain" }
+            ] })),
+            ["meta/llama", "openai/gpt-5", "plain"]
+        );
     }
 }

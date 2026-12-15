@@ -190,6 +190,7 @@ The first build compiles Rust and takes a few minutes. Then:
 | DeepSeek | `DEEPSEEK_API_KEY` | `deepseek-chat` |
 | OpenAI | `OPENAI_API_KEY` | choose one |
 | OpenRouter | `OPENROUTER_API_KEY` | `openrouter/auto` |
+| Vercel AI Gateway | `AI_GATEWAY_API_KEY` | choose one |
 | Groq | `GROQ_API_KEY` | choose one |
 | Mistral | `MISTRAL_API_KEY` | `mistral-large-latest` |
 | xAI | `XAI_API_KEY` | choose one |
