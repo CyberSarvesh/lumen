@@ -17,6 +17,7 @@ export const PROVIDER_LINKS: Record<string, string> = {
   openai: "https://platform.openai.com/api-keys",
   openrouter: "https://openrouter.ai/keys",
   vercel: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys",
+  opencode: "https://opencode.ai/auth",
   groq: "https://console.groq.com/keys",
   mistral: "https://console.mistral.ai/api-keys",
   xai: "https://console.x.ai",

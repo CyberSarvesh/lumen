@@ -83,6 +83,15 @@ fn model_ids(body: &JsonValue) -> Vec<String> {
                 )
             )
         })
+        // OpenCode says which API each model speaks (Lumen needs chat
+        // completions), and gives its free ones only to its own tool.
+        .filter(|m| {
+            m.get("api")
+                .and_then(|v| v.as_object())
+                .map(|a| a.contains_key("chat-completions"))
+                .unwrap_or(true)
+        })
+        .filter(|m| m.pointer("/cost/text/input/price").and_then(|v| v.as_f64()) != Some(0.0))
         .filter_map(|m| {
             m.get("id")
                 .or_else(|| m.get("name"))
@@ -115,6 +124,17 @@ mod tests {
             ["chat"]
         );
         assert!(model_ids(&json!({ "error": "no" })).is_empty());
+    }
+
+    #[test]
+    fn leaves_out_models_lumen_cannot_call() {
+        let body = json!({ "data": [
+            { "id": "paid", "type": "chat", "api": { "chat-completions": {} }, "cost": { "text": { "input": { "price": 0.15 } } } },
+            { "id": "free", "type": "chat", "api": { "chat-completions": {} }, "cost": { "text": { "input": { "price": 0 } } } },
+            { "id": "messages-only", "type": "chat", "api": { "messages": {} } },
+            { "id": "plain" }
+        ] });
+        assert_eq!(model_ids(&body), vec!["paid", "plain"]);
     }
 
     #[test]

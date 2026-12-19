@@ -20,6 +20,6 @@ describe("provider logos and links", () => {
       expect(providerLogo(id), id).toContain("<svg");
       expect(url.startsWith("https://"), id).toBe(true);
     }
-    expect(Object.keys(PROVIDER_LINKS)).toHaveLength(12);
+    expect(Object.keys(PROVIDER_LINKS)).toHaveLength(13);
   });
 });

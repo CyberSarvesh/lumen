@@ -80,7 +80,7 @@ const fn local(
 }
 
 /// In the order a missing key falls back through.
-pub static PROVIDERS: [Provider; 13] = [
+pub static PROVIDERS: [Provider; 14] = [
     Provider {
         id: "gemini",
         label: "Gemini",
@@ -142,6 +142,15 @@ pub static PROVIDERS: [Provider; 13] = [
         "",
         &["AI_GATEWAY_API_KEY"],
         "Your AI Gateway key",
+    ),
+    hosted(
+        "opencode",
+        "OpenCode",
+        "Pay as you go, from your OpenCode balance. OpenCode keeps its Go plan and free models for coding tools, so they don't work here.",
+        "https://opencode.ai/inference/openai/v1",
+        "",
+        &["OPENCODE_API_KEY"],
+        "Your OpenCode API key",
     ),
     hosted(
         "groq",
@@ -213,6 +222,7 @@ pub fn find(id: &str) -> Result<&'static Provider> {
         "google" => "gemini",
         "grok" => "xai",
         "ai-gateway" | "aigateway" | "vercel-ai-gateway" => "vercel",
+        "opencode-zen" | "zen" => "opencode",
         other => other,
     };
     PROVIDERS.iter().find(|p| p.id == id).ok_or_else(|| {
@@ -454,6 +464,7 @@ mod tests {
         assert_eq!(find("grok").unwrap().id, "xai");
         assert_eq!(find("AI-Gateway").unwrap().id, "vercel");
         assert_eq!(find("vercel").unwrap().base_url, "https://ai-gateway.vercel.sh/v1");
+        assert_eq!(find("Zen").unwrap().base_url, "https://opencode.ai/inference/openai/v1");
         assert!(find("nobody").is_err());
     }
 
