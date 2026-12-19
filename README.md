@@ -36,7 +36,7 @@ Say how sure you are and why. A separate assessor grades the answer, and the ide
 
 ## 🎛️ Instruments, not paragraphs
 
-Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent and reaction kinetics are built in, and the tutor can drive them.
+Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent, reaction kinetics, cell explorer and cell explorer are built in, and the tutor can drive them.
 
 **Maths: slope and tangent**
 
@@ -51,6 +51,12 @@ Ask to see something move and the tutor builds a running simulation inside its r
 **Chemistry: reaction rate and equilibrium**
 
 <img src="docs/media/kinetics.webp" alt="Reaction kinetics with particles and concentration curves" width="100%">
+
+**Biology: the cell**
+
+Click a part of an animal or plant cell to see what it does, light up what only one of them has, or be asked to find a part. It is a schematic, not to scale.
+
+<p align="center"><img src="docs/media/cell.webp" alt="Plant cell with its chloroplasts highlighted and a note on what they do" width="70%"></p>
 
 **AI: gradient descent**
 
@@ -193,7 +199,7 @@ npm run tauri:build  # build the installer
 <br>
 
 ```text
-components/            instruments: function plotter, gradient descent, reaction kinetics
+components/            instruments: function plotter, gradient descent, reaction kinetics, cell explorer
 data/                  learner.rl, seed.cypher, subject packs
 src/                   React front end: map, lesson, notes, drawings
 src-tauri/src/

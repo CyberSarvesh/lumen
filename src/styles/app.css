@@ -8447,3 +8447,16 @@ mark.find {
   padding-inline: 8px;
   color: var(--accent);
 }
+
+/* Cell explorer */
+.cx-stage { padding: 8px 12px; background: var(--canvas-bg); }
+.cx-svg { display: block; width: 100%; height: auto; max-height: min(52vh, 440px); }
+.cx-part { cursor: pointer; outline: none; transition: opacity 0.2s ease, filter 0.2s ease; }
+.cx-svg.has-lit .cx-part:not(.is-lit) { opacity: 0.38; }
+.cx-part:hover, .cx-part:focus-visible { filter: brightness(1.25) drop-shadow(0 0 6px var(--k3500)); }
+.cx-part.is-lit { filter: drop-shadow(0 0 7px var(--k3500)); }
+.cx-label { fill: var(--text); stroke: var(--canvas-bg); stroke-width: 5px; paint-order: stroke; font: 600 17px var(--font-ui, sans-serif); pointer-events: none; }
+.cx-info { display: block; }
+.cx-info p { margin: 0 0 10px; line-height: 1.55; min-height: 3.1em; }
+.cx-note { color: var(--text-soft); }
+.cx-list { display: flex; flex-wrap: wrap; gap: 6px; }
