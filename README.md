@@ -10,7 +10,7 @@ teaches it with live instruments, and lights your map up as you learn.
 [![Built on Relate](https://img.shields.io/badge/built%20on-Relate%20by%20Neo4j-018bff?style=flat-square&logo=neo4j&logoColor=white)](docs/relate.md)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 
-[Quick start](#-quick-start) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md)
+[Quick start](#-quick-start) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
