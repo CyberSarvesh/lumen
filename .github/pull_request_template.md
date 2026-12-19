@@ -17,7 +17,3 @@ Closes #  (the issue assigned to you)
 
 **Limits:**
 <!-- What it does not do, or what you could not test. -->
-
-- [ ] `npm test`, `npm run build` and `npm run test:rust` pass, or I say above which I could not run
-- [ ] No API keys, and nothing from my own `data/learner.rl`, `vault/` or `notebooks/`
-- [ ] ⭐ I starred the repo (not required, but please do)
