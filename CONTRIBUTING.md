@@ -2,6 +2,14 @@
 
 Lumen is an AI tutor that keeps a map of what you understand. Help is welcome, and you do not need to know Rust for much of it.
 
+## ⭐ First, star the repo
+
+**Please [star Lumen](https://github.com/CyberSarvesh/lumen) before you start. It really matters to us.** Stars help other learners and contributors find the project, and they tell us the work is worth continuing. If you like Lumen even a little, hit that star.
+
+## Ask to be assigned first
+
+Before you write any code, comment on the issue asking for it to be assigned to you, for example: "Can I take this? Please assign it to me." Wait until it is assigned, so two people don't do the same work. If there is no issue for your idea yet, open one and ask in it. If you can no longer work on it, say so, and it goes back to being free.
+
 ## Ways in
 
 | You want to | You edit | You need |
@@ -13,7 +21,7 @@ Lumen is an AI tutor that keeps a map of what you understand. Help is welcome, a
 
 A wrong fact or a wrong "you need this before that" is a real bug. Please report it even if you do not want to fix it.
 
-For anything large, open an issue before writing it, so we can agree on the shape first.
+For anything large, agree on the shape in the issue before writing it.
 
 ## Set up
 
