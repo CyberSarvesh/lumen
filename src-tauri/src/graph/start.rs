@@ -1,6 +1,7 @@
 //! How a learner began: with an empty map the tutor grows with them, or with the
 //! sample learner. The choice is a `Learner` node in the graph.
 
+use super::vector::EMBEDDINGS_JSON;
 use crate::graph::{v_str, val_i64, val_str, GraphStore, SEED_CYPHER};
 use anyhow::{anyhow, Result};
 use std::collections::BTreeMap;
@@ -22,9 +23,17 @@ impl GraphStore {
             PENDING | BLANK => {}
             _ => {
                 store.apply_subject_packs();
+                store.apply_sample_embeddings();
             }
         }
         Ok(store)
+    }
+
+    /// Vectors are an extra: if they cannot be applied the map still works.
+    fn apply_sample_embeddings(&self) {
+        if let Err(e) = self.apply_embeddings_json(EMBEDDINGS_JSON) {
+            eprintln!("[lumen] could not apply idea embeddings: {e}");
+        }
     }
 
     /// `pending`, `blank` or `sample`. A store from before the choice existed
@@ -55,6 +64,7 @@ impl GraphStore {
         if kind == SAMPLE {
             self.execute_cypher_script(&data.join("\n"))?;
             self.add_missing_subjects()?;
+            self.apply_sample_embeddings();
         }
         let mut p = BTreeMap::new();
         p.insert("k".to_string(), v_str(kind));
@@ -89,6 +99,27 @@ mod tests {
             assert_eq!(count(&s), 63);
             s.start_learner(BLANK).unwrap();
             assert_eq!(count(&s), 0);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_sample_can_be_searched_by_meaning_however_it_was_loaded() {
+        let dir = std::env::temp_dir().join(format!("lumen-start-{}", uuid::Uuid::new_v4()));
+        let file = dir.join("learner.rl");
+        {
+            let s = GraphStore::open_for_app(&file).unwrap();
+            s.start_learner(SAMPLE).unwrap();
+            assert!(!s.similar_ideas("chain-rule", 5, true).unwrap().is_empty());
+        }
+        {
+            // A sample store saved before this had no vectors: opening it adds them.
+            let s = GraphStore::open_for_app(&file).unwrap();
+            s.query("MATCH (c:Concept) REMOVE c.embedding").unwrap();
+        }
+        {
+            let s = GraphStore::open_for_app(&file).unwrap();
+            assert!(!s.similar_ideas("chain-rule", 5, true).unwrap().is_empty());
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
