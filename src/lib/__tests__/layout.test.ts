@@ -187,6 +187,12 @@ describe("subject sectors", () => {
     expect(centre(l.sectors[2])).toBeCloseTo((5 * Math.PI) / 6);
   });
 
+  it("seats biology between AI and chemistry", () => {
+    const l = layoutConcepts(["maths", "physics", "chemistry", "biology", "ai"].map((s) => idea(s, s)), []);
+    expect(l.sectors.map((s) => s.subject)).toEqual(["maths", "ai", "biology", "chemistry", "physics"]);
+    expect(l.sectors[2].label).toBe("Biology");
+  });
+
   it("gives chemistry its own quarter, below, between AI and physics", () => {
     const l = layoutConcepts([idea("a", "maths"), idea("b", "physics"), idea("c", "ai"), idea("d", "chemistry")], []);
     expect(l.sectors.map((s) => s.subject)).toEqual(["maths", "ai", "chemistry", "physics"]);

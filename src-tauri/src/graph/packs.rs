@@ -12,10 +12,14 @@ use std::collections::BTreeMap;
 
 /// Every subject Lumen teaches, in the order the app lists them.
 /// Keep in step with `src/lib/subjects.ts`.
-pub const SUBJECTS: &[&str] = &["maths", "physics", "chemistry", "ai"];
+pub const SUBJECTS: &[&str] = &["maths", "physics", "chemistry", "biology", "ai"];
 
 /// The packs built into the app. A new file in `data/packs` needs a line here.
-const PACKS: &[(&str, &str)] = &[("chemistry", include_str!("../../../data/packs/chemistry.cypher"))];
+const PACKS: &[(&str, &str)] = &[
+    ("chemistry", include_str!("../../../data/packs/chemistry.cypher")),
+    // After chemistry: some of its ties start there.
+    ("biology", include_str!("../../../data/packs/biology.cypher")),
+];
 
 impl GraphStore {
     /// Apply every built-in pack whose subject has no idea in the graph yet.
@@ -79,11 +83,11 @@ mod tests {
     fn chemistry_arrives_once_tied_into_maths_and_physics() {
         let s = seeded();
         let before = s.get_full_graph(None).unwrap().concepts.len();
-        assert_eq!(s.add_missing_subjects().unwrap(), vec!["chemistry"]);
+        assert_eq!(s.add_missing_subjects().unwrap(), vec!["chemistry", "biology"]);
         let g = s.get_full_graph(None).unwrap();
         let chem: Vec<_> = g.concepts.iter().filter(|c| c.subject == "chemistry").collect();
         assert_eq!(chem.len(), 15);
-        assert_eq!(g.concepts.len(), before + 15);
+        assert_eq!(g.concepts.len(), before + 30);
         // Dates were filled in, and nothing arrives already due.
         let today = Utc::now().format("%Y-%m-%d").to_string();
         assert!(chem.iter().all(|c| c.next_review.as_str() > today.as_str()));
@@ -100,7 +104,24 @@ mod tests {
         assert!(rests("enthalpy").contains(&"conservation-of-energy".to_string()));
         // A second pass adds nothing.
         assert!(s.add_missing_subjects().unwrap().is_empty());
-        assert_eq!(s.get_full_graph(None).unwrap().concepts.len(), before + 15);
+        assert_eq!(s.get_full_graph(None).unwrap().concepts.len(), before + 30);
+    }
+
+    #[test]
+    fn biology_is_tied_into_the_other_subjects() {
+        let s = seeded();
+        s.add_missing_subjects().unwrap();
+        let g = s.get_full_graph(None).unwrap();
+        let bio: Vec<_> = g.concepts.iter().filter(|c| c.subject == "biology").collect();
+        assert_eq!(bio.len(), 15);
+        let tied = |from: &str, to: &str| g.edges.iter().any(|e| e.source == from && e.target == to);
+        assert!(tied("concentration", "diffusion"));
+        assert!(tied("reaction-rate", "enzymes"));
+        assert!(tied("probability", "mendelian-genetics"));
+        assert!(tied("derivative", "population-growth"));
+        assert!(tied("neuron", "perceptron"));
+        // Nothing arrives on its own, away from the rest of biology.
+        assert!(bio.iter().all(|c| g.edges.iter().any(|e| e.source == c.id || e.target == c.id)));
     }
 
     #[test]

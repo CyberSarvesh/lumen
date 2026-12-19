@@ -165,6 +165,20 @@ const SUBJECT_WORDS: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "biology",
+        &[
+            "biology",
+            "bio",
+            "genetics",
+            "anatomy",
+            "physiology",
+            "ecology",
+            "botany",
+            "zoology",
+            "neuroscience",
+        ],
+    ),
+    (
         "ai",
         &[
             "ai",

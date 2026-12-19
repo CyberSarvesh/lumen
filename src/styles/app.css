@@ -2891,6 +2891,13 @@ input[type="range"]:disabled {
   background: color-mix(in srgb, var(--c) 13%, transparent);
 }
 
+/* Biology: rose, apart from the mastery ambers and the misconception violet. */
+.subject-biology {
+  --c: color-mix(in srgb, #e0568f 65%, var(--text));
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+
 .subject-ai {
   color: var(--k2500);
   background: color-mix(in srgb, var(--k2500) 13%, transparent);

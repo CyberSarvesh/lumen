@@ -21,7 +21,7 @@ export const PACKS: DemoPack[] = [
   {
     id: "seeded",
     name: "Seeded learner",
-    blurb: "63 ideas across maths, physics, chemistry and AI, with sessions, notes and open misconceptions.",
+    blurb: "78 ideas across maths, physics, chemistry, biology and AI, with sessions, notes and open misconceptions.",
     url: "/demo/lumen-demo.json",
     vault: () => true,
     sampleLesson: true,

@@ -15,6 +15,7 @@ export const SUBJECTS: readonly Subject[] = [
   { id: "maths", label: "Mathematics", short: "Maths" },
   { id: "physics", label: "Physics", short: "Physics" },
   { id: "chemistry", label: "Chemistry", short: "Chemistry" },
+  { id: "biology", label: "Biology", short: "Biology" },
   { id: "ai", label: "AI & ML", short: "AI" },
 ];
 
@@ -22,10 +23,11 @@ export const SUBJECT_IDS: readonly string[] = SUBJECTS.map((s) => s.id);
 
 /**
  * Clockwise round the radial map, from the top. Neighbours share the most:
- * maths sits between physics and AI, chemistry between physics and AI below.
+ * maths sits between physics and AI; below, chemistry sits between physics and
+ * biology, and biology between chemistry and AI.
  * With three subjects present this is the old maths / AI / physics dial.
  */
-export const RING_ORDER: readonly string[] = ["maths", "ai", "chemistry", "physics"];
+export const RING_ORDER: readonly string[] = ["maths", "ai", "biology", "chemistry", "physics"];
 
 const byId = new Map(SUBJECTS.map((s) => [s.id, s]));
 

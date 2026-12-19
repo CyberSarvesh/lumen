@@ -17,7 +17,7 @@ const CHOICES = [
   {
     kind: "sample" as const,
     title: "Explore with a sample",
-    body: "A made-up learner: 63 ideas in maths, physics, chemistry and AI, with some progress, mix-ups and notes.",
+    body: "A made-up learner: 78 ideas in maths, physics, chemistry, biology and AI, with some progress, mix-ups and notes.",
   },
 ];
 

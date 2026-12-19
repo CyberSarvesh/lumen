@@ -16,15 +16,15 @@ teaches it with live instruments, and lights your map up as you learn.
 
 ## 🌌 Your knowledge as a night sky
 
-Every idea is a star. Brightness is how well you understand it, and lines are what rests on what, across maths, physics, chemistry and AI.
+Every idea is a star. Brightness is how well you understand it, and lines are what rests on what, across maths, physics, chemistry, biology and AI.
 
-<img src="docs/media/map.webp" alt="The map: 24 of 63 ideas lit, grouped by subject" width="100%">
+<img src="docs/media/map.webp" alt="The map: 24 of 78 ideas lit, grouped by subject" width="100%">
 
 ## 🌘 See what is really holding you back
 
 Chatbots answer the question you asked. They don't know what you have misunderstood.
 
-Say you are stuck on **gradient descent**. The real cause may be older: you believe a derivative is the *height* of a curve, not its *slope*. Lumen stores that wrong belief as a thing of its own, and it casts a violet shadow over everything built on the idea. In the sample learner it sits underneath **13 other ideas**.
+Say you are stuck on **gradient descent**. The real cause may be older: you believe a derivative is the *height* of a curve, not its *slope*. Lumen stores that wrong belief as a thing of its own, and it casts a violet shadow over everything built on the idea. In the sample learner it sits underneath **16 other ideas**.
 
 <img src="docs/media/shadow.webp" alt="Derivative selected: its mix-up shades the ideas built on it, with the side panel explaining why" width="100%">
 
@@ -71,7 +71,7 @@ Markdown notes with `[[links]]` and KaTeX. The tutor can suggest edits; you acce
 **Bring the notes you already have.** In the desktop app, choose an Obsidian vault or any folder of Markdown notes (**Settings → Your data**, <kbd>Ctrl</kbd>+<kbd>K</kbd>, or **Start from your notes** on a new map). Lumen shows what it would add before adding anything:
 
 - Each note you tick is copied into Lumen's vault. Your folder is only read.
-- A note given one of the four subjects becomes an idea on your map, and `[[links]]` between notes become ties. A note can also come in as a note only.
+- A note given one of the five subjects becomes an idea on your map, and `[[links]]` between notes become ties. A note can also come in as a note only.
 - New ideas start faint: having written about something is not the same as still knowing it. Explain one back to light it.
 - Bringing the same folder in again adds only what is new. It does not update copies you already have.
 
@@ -141,7 +141,7 @@ A local model needs a context of about 16k tokens. Ollama's default is smaller: 
 
 ## ⏱️ A five-minute tour
 
-In the desktop app, choose **Explore with a sample** (a made-up learner with 63 ideas and two open mix-ups) and add a key:
+In the desktop app, choose **Explore with a sample** (a made-up learner with 78 ideas and two open mix-ups) and add a key:
 
 1. **See the shadow.** On the map, press **Mix-up on Derivative**.
 2. **Clear it up.** Press **Clear it up**. The tutor reads your map, plots a curve and draws the tangent.
@@ -169,7 +169,7 @@ A model writes the lessons, so wording and steps differ from run to run.
 | `notebooks/` | session summaries |
 | `sessions/` | logs of what the tutor, the assessor and you did |
 
-The committed [`data/learner.rl`](data/learner.rl) is the starting sample for maths, physics and AI. Chemistry comes from [`data/packs/chemistry.cypher`](data/packs/chemistry.cypher) and is added when the app first opens the store, which makes **63 ideas with 94 links** between them.
+The committed [`data/learner.rl`](data/learner.rl) is the starting sample for maths, physics and AI. Chemistry and biology come from [`data/packs`](data/packs) and are added when the app first opens the store, which makes **78 ideas with 124 links** between them.
 
 **What leaves your machine:** your messages, and the parts of your graph and notes that a lesson needs, go to the model provider you chose.
 

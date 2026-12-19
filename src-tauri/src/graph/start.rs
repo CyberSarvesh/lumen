@@ -96,7 +96,7 @@ mod tests {
             assert_eq!(s.start_state().unwrap(), BLANK);
             assert_eq!(count(&s), 0, "no subject pack may arrive uninvited");
             s.start_learner(SAMPLE).unwrap();
-            assert_eq!(count(&s), 63);
+            assert_eq!(count(&s), 78);
             s.start_learner(BLANK).unwrap();
             assert_eq!(count(&s), 0);
         }
