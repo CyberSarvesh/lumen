@@ -36,19 +36,25 @@ Say how sure you are and why. A separate assessor grades the answer, and the ide
 
 ## 🎛️ Instruments, not paragraphs
 
-The tutor can drive these inside a lesson, and you can drag every slider yourself. For other topics it draws graphs, geometry, circuits, fields and small simulations in the reply.
+Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent and reaction kinetics are built in, and the tutor can drive them.
+
+**Maths: slope and tangent**
 
 <img src="docs/media/plotter.webp" alt="Function plotter with a tangent line at x = 2" width="100%">
 
-<img src="docs/media/descent.webp" alt="Gradient descent stepping down a loss curve" width="100%">
+**Physics: projectile motion**
+
+Ask to see something move and the tutor builds a running simulation inside its reply. This one came from asking for a projectile: the ball, its velocity arrow, graphs of height and vertical speed over time, and sliders for speed, angle and gravity. It also draws graphs, geometry, circuits and fields this way.
+
+<p align="center"><img src="docs/media/physics.webp" alt="A projectile mid-flight with its velocity arrow and path, graphs of height and vertical speed, and sliders" width="70%"></p>
+
+**Chemistry: reaction rate and equilibrium**
 
 <img src="docs/media/kinetics.webp" alt="Reaction kinetics with particles and concentration curves" width="100%">
 
-## 🚀 Physics that moves
+**AI: gradient descent**
 
-Ask to see something happen and the tutor builds a running simulation inside its reply. This one came from asking for a projectile: the ball, its velocity arrow, graphs of height and vertical speed over time, and sliders for speed, angle and gravity.
-
-<p align="center"><img src="docs/media/physics.webp" alt="A projectile mid-flight with its velocity arrow and path, graphs of height and vertical speed, and sliders" width="70%"></p>
+<img src="docs/media/descent.webp" alt="Gradient descent stepping down a loss curve" width="100%">
 
 ## 🔗 Links you haven't made yet
 
