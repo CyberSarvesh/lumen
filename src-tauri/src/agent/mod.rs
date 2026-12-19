@@ -1490,7 +1490,7 @@ fn openai_error(label: &str, status: u16, detail: &str) -> anyhow::Error {
         401 | 403 => anyhow!("{label} didn't accept the key. Check it in Settings."),
         402 => anyhow!("Your {label} balance has run out. Top it up, or choose another provider."),
         404 => anyhow!("{label} has no such model or address. Pick a model in Settings. ({detail})"),
-        429 => anyhow!("{label} is busy or rate-limiting this key. Wait a moment and ask again."),
+        429 => anyhow!("{label} is busy or rate-limiting this key. Wait a moment and ask again. ({detail})"),
         _ => anyhow!("{label} error ({status}): {detail}"),
     }
 }
@@ -1792,6 +1792,8 @@ mod tests {
         let e = openai_error("Ollama", 400, "request (8049 tokens) exceeds the available context size (4096 tokens)");
         assert!(e.to_string().contains("OLLAMA_CONTEXT_LENGTH"), "{e}");
         assert!(openai_error("Groq", 400, "bad tool").to_string().contains("bad tool"));
+        // A 429 can be a plan's refusal as much as a rate limit: keep its words.
+        assert!(openai_error("OpenCode", 429, "free models need our tool").to_string().contains("need our tool"));
     }
 
     /// The OpenAI path against a real server: Gemini speaks it too, so the key
