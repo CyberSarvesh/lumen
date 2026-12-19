@@ -76,6 +76,18 @@ A folder in `components/` is picked up automatically. `components/projectile_lab
 
 Keep **one** `.tsx` file directly in the folder, since that is the one loaded; put others in `drawing/`. Test the model (see `src/lib/__tests__/projectileLab.test.ts`), use theme colours so it reads in light and dark, and say in the instrument what it simplifies.
 
+## No API key? Simulating is fine
+
+You do not need a paid key to contribute. A simulated result is accepted **if you say it is simulated and show how you got it**. Never present one as a real tutor reply.
+
+| Way | What it shows | What it cannot show |
+|---|---|---|
+| `npm run dev` | the app with sample data and a scripted tutor | anything from a real model or from Relate |
+| A local model in [Ollama or LM Studio](README.md#-quick-start) | real replies, free, though slow on many computers | how hosted models behave |
+| A test that sends the tutor's actions to your `model.ts` | that each action does the right thing | that a model chooses them well |
+
+Valid proof is something a reviewer can check: the command you ran and its output, the test you added, or a screenshot or short clip with the steps to repeat it. A maintainer will try changes that need a real tutor before merging.
+
 ## Before you open a pull request
 
 ```bash
@@ -85,6 +97,26 @@ npm run test:rust
 ```
 
 The same checks run on every pull request. Keep a pull request to one change, and include a screenshot if it changes what people see.
+
+## What to put in a pull request
+
+A new pull request starts with [a template](.github/pull_request_template.md). Here is a filled one, as an example (the issue number and results are made up):
+
+> **Punnett square lab** (title)
+>
+> Closes #12, which is assigned to me.
+>
+> **What changed:** a new instrument in `components/punnett_lab/`. Pick two parents' genes and see the expected ratios.
+>
+> **Why:** nothing in Lumen draws inheritance.
+>
+> **How I checked it:** `npm test` and `npm run build` pass. I added 6 tests for the ratios, including a cross of two carriers giving 1 : 2 : 1.
+>
+> **Tutor behaviour:** simulated. I have no API key, so a test sends `set_parents` and `breed` to the model. I have not seen a real model use it.
+>
+> **Screenshots:** light and dark theme, attached.
+>
+> **Limits:** one gene at a time.
 
 Never put an API key in code, an issue or a screenshot.
 
