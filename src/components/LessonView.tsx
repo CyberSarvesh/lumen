@@ -17,6 +17,8 @@ import type {
   VaultNote,
 } from "../types/lumen";
 import { formatMicros, summariseQueries, tokenizeCypher } from "../lib/cypherView";
+import { reportUrl } from "../lib/report";
+import { api } from "../lib/tauri";
 import { keepOffer, keepRequest } from "../lib/keep";
 import { suggestStarts } from "../lib/starts";
 import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
@@ -414,8 +416,41 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
       {turn.assessorNote && (
         <LightChange note={turn.assessorNote} name={nameOf(concepts, turn.assessorNote.concept_id)} />
       )}
+
+      {!live && !turn.demo && (turn.text || turn.checkCard) && (
+        <ReportReply text={[turn.text, turn.checkCard?.prompt, ...(turn.checkCard?.options ?? [])].filter(Boolean).join("\n\n")} />
+      )}
     </section>
     </LessonInstrumentsContext.Provider>
+  );
+};
+
+/** A way to tell the developer about an inappropriate or wrong AI reply. */
+const ReportReply: React.FC<{ text: string }> = ({ text }) => {
+  const [asking, setAsking] = useState(false);
+  if (!asking)
+    return (
+      <button type="button" className="report-link" onClick={() => setAsking(true)}>
+        Report this reply
+      </button>
+    );
+  return (
+    <div className="report-ask" role="group" aria-label="Report this reply">
+      <p>This opens a new issue on GitHub with the reply filled in. Issues are public, and nothing is posted until you do it there.</p>
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() => {
+          void api.openExternal(reportUrl(text));
+          setAsking(false);
+        }}
+      >
+        Open GitHub
+      </button>
+      <button type="button" className="btn-quiet btn-sm btn" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </div>
   );
 };
 

@@ -1,0 +1,42 @@
+# Lumen privacy policy
+
+Last updated: 19 December 2026
+
+Lumen is a free, open-source desktop tutor published by CyberSarvesh. There is no Lumen account and no Lumen server. The developer does not receive, collect or sell any of your data, and the app has no analytics or advertising.
+
+## What stays on your computer
+
+- Your learning map: ideas, how well you know them, misconceptions, checks and lessons.
+- Your notes and session summaries.
+- Your settings and themes.
+- Any API key you enter, held in the Windows Credential Manager.
+
+## What is sent to the AI provider you choose
+
+The tutor needs an AI model. You choose the provider, and Lumen connects to it directly. When you use the tutor, that provider receives:
+
+- what you type, your answers to checks, and the recent messages of the lesson;
+- the parts of your learning map the tutor reads to answer, such as idea names, scores, misconceptions and past checks;
+- the text of notes the tutor reads, or that you ask it to check or explain;
+- what you do with the on-screen instruments;
+- your API key, to identify you to that provider.
+
+What the provider does with this is covered by its own terms and privacy policy. If you use a model that runs on your own computer, such as through Ollama or LM Studio, none of this leaves your computer unless you have set the server address to another machine.
+
+## Other connections
+
+- Loading a provider's list of models contacts that provider.
+- Links you open go to your web browser. A picture from the web in a note or a reply is loaded from the site that hosts it.
+- **Report this reply** opens a new, public GitHub issue in your browser with the reply filled in. Opening the page sends that text to GitHub, but it is not published unless you post it.
+
+## Removing your data
+
+Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
+
+## Children
+
+Lumen does not collect data from anyone. The AI provider you choose may set its own minimum age.
+
+## Questions
+
+Open an issue at https://github.com/CyberSarvesh/lumen/issues.

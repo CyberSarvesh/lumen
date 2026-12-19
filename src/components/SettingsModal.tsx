@@ -191,6 +191,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                   <button type="button" className="btn btn-sm" onClick={() => api.openExternal("https://github.com/CyberSarvesh/lumen")}>
                     Source on GitHub <ArrowUpRight size={13} />
                   </button>
+                  <button type="button" className="btn btn-sm" onClick={() => api.openExternal("https://github.com/CyberSarvesh/lumen/issues/new")}>
+                    Report a problem <ArrowUpRight size={13} />
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => api.openExternal("https://github.com/CyberSarvesh/lumen/blob/main/PRIVACY.md")}>
+                    Privacy policy <ArrowUpRight size={13} />
+                  </button>
                 </div>
                 <Row title="Built on" hint="Relate by Neo4j, Tauri and React. MIT license." />
                 {desktop && <Row title="Active model" hint={status.configured ? status.model : "No model set up yet"} />}

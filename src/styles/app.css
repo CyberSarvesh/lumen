@@ -1684,6 +1684,38 @@ input[type="range"]:disabled {
   margin: 0 0 40px;
 }
 
+.report-link {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.report-link:hover,
+.report-link:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.report-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: 14px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.report-ask p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .scholarly-prose,
 .prose {
   font-family: var(--font-text);
