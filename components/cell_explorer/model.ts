@@ -54,6 +54,9 @@ export const start = (): State => ({ cell: "animal", selected: null, lit: [], ta
 /** The cell to show so that `part` is in it. */
 const cellWith = (part: Part, now: CellKind): CellKind => (part.cells.includes(now) ? now : part.cells[0]);
 
+/** A reopened lesson shows the part it had asked for; the learner is not quizzed again. */
+export const asReplayed = (action: string): string => (action === "ask_to_find" ? "select_part" : action);
+
 export function act(s: State, action: string, args: Record<string, unknown>): State {
   if (action === "set_cell") {
     const cell = args.cell;

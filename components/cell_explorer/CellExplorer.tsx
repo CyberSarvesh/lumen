@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "../types";
 import { CellDiagram } from "./drawing/CellDiagram";
-import { act, findPart, partsIn, start, type State } from "./model";
+import { act, asReplayed, findPart, partsIn, start, type State } from "./model";
 
 const CellExplorer: React.FC<ComponentProps> = ({ manifest, pendingAction, onActionHandled, onStateChange, onEmitEvent }) => {
   const [state, setState] = useState<State>(start);
@@ -17,11 +17,11 @@ const CellExplorer: React.FC<ComponentProps> = ({ manifest, pendingAction, onAct
   useEffect(() => {
     if (!pendingAction || pendingAction.componentId !== manifest.id) return;
     const { action, args, id } = pendingAction;
-    const next = act(stateRef.current, action, args);
+    const next = act(stateRef.current, pendingAction.replay ? asReplayed(action) : action, args);
     if (next !== stateRef.current) {
       stateRef.current = next;
       setState(next);
-      setTutorCursor(action === "ask_to_find" ? "Tutor asked you to find a part" : `Tutor: ${action.replace(/_/g, " ")}`);
+      if (!pendingAction.replay) setTutorCursor(action === "ask_to_find" ? "Tutor asked you to find a part" : `Tutor: ${action.replace(/_/g, " ")}`);
       setTimeout(() => setTutorCursor(null), 1800);
     }
     onActionHandled(id);

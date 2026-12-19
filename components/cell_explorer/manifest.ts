@@ -13,7 +13,7 @@ export const manifest: ComponentManifest = {
     select_part: { args: { part: "string" }, desc: "Highlight a part by name and show what it does, switching cell if needed" },
     show_differences: { args: {}, desc: "Light up the parts only the cell on screen has" },
     ask_to_find: { args: { part: "string" }, desc: "Ask the learner to click this part; names are hidden until they try. Do not give away where it is" },
-    annotate: { args: { text: "string" }, desc: "Show a short explanatory callout under the cell" },
+    annotate: { args: { text: "string" }, desc: "Show a short callout under the cell. A selected part already shows what it does, so add a link to the lesson or a question instead of repeating it" },
   },
   events: ["part_picked", "guess_made"],
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { act, findPart, partsIn, start, type CellKind } from "../../../components/cell_explorer/model";
+import { act, asReplayed, findPart, partsIn, start, type CellKind } from "../../../components/cell_explorer/model";
 import { CellDiagram } from "../../../components/cell_explorer/drawing/CellDiagram";
 import { manifest } from "../../../components/cell_explorer/manifest";
 
@@ -66,6 +66,12 @@ describe("cell explorer: what the tutor and learner can do", () => {
     expect(s).toMatchObject({ result: "wrong", target: "mitochondrion", selected: "nucleus" });
     s = act(s, "guess", { part: "mitochondrion" });
     expect(s).toMatchObject({ result: "right", target: null });
+  });
+
+  it("does not ask the question again when a lesson is reopened", () => {
+    const s = act(start(), asReplayed("ask_to_find"), { part: "nucleus" });
+    expect(s).toMatchObject({ target: null, selected: "nucleus" });
+    expect(asReplayed("set_cell")).toBe("set_cell");
   });
 
   it("ignores nonsense", () => {
