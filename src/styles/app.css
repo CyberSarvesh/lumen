@@ -8460,3 +8460,20 @@ mark.find {
 .cx-info p { margin: 0 0 10px; line-height: 1.55; min-height: 3.1em; }
 .cx-note { color: var(--text-soft); }
 .cx-list { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Motion lab */
+.mx-stage { padding: 8px 12px; background: var(--canvas-bg); }
+.mx-scene, .mx-graph { display: block; width: 100%; height: auto; }
+.mx-scene { max-height: min(46vh, 340px); }
+.mx-graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mx-ground { stroke: var(--canvas-axis); stroke-width: 1.5; }
+.mx-cliff { fill: var(--canvas-grid); stroke: var(--canvas-axis); }
+.mx-path, .mx-ghost { fill: none; stroke: var(--canvas-curve); stroke-width: 2.4; }
+.mx-ghost { stroke: var(--text-faint); stroke-dasharray: 5 5; }
+.mx-ball { fill: var(--canvas-tangent); }
+.mx-vx, .mx-vy { fill: none; stroke: var(--canvas-height); stroke-width: 2.4; }
+.mx-v { stroke: var(--canvas-tangent); stroke-width: 3; }
+.mx-text { fill: var(--text-soft); font: 500 12px var(--font-ui); }
+.mx-foot, .mx-note { width: 100%; margin: 0; font-size: 0.85rem; color: var(--text-soft); }
+.mx-note { color: var(--text); }
+.instrument .component-controls > .mx-readouts { flex-basis: 100%; }

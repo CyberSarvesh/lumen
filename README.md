@@ -36,7 +36,7 @@ Say how sure you are and why. A separate assessor grades the answer, and the ide
 
 ## 🎛️ Instruments, not paragraphs
 
-Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent, reaction kinetics, cell explorer and cell explorer are built in, and the tutor can drive them.
+Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent, reaction kinetics, cell explorer and motion lab are built in, and the tutor can drive them.
 
 **Maths: slope and tangent**
 
@@ -44,9 +44,11 @@ Lessons come with things you can play with, and you can drag every slider yourse
 
 **Physics: projectile motion**
 
-Ask to see something move and the tutor builds a running simulation inside its reply. This one came from asking for a projectile: the ball, its velocity arrow, graphs of height and vertical speed over time, and sliders for speed, angle and gravity. It also draws graphs, geometry, circuits and fields this way.
+Launch a ball, change its speed, angle, height and gravity, and watch the two parts of its velocity: the sideways one stays put while the vertical one runs down and turns round. Keep one shot on screen to compare it with the next.
 
-<p align="center"><img src="docs/media/physics.webp" alt="A projectile mid-flight with its velocity arrow and path, graphs of height and vertical speed, and sliders" width="70%"></p>
+<p align="center"><img src="docs/media/motion.webp" alt="A ball rising with its velocity arrows, a fainter second path for comparison, and graphs of height and vertical speed" width="70%"></p>
+
+For topics without a built-in instrument, the tutor can build a running simulation, graph, geometry, circuit or field inside its reply.
 
 **Chemistry: reaction rate and equilibrium**
 
@@ -199,7 +201,7 @@ npm run tauri:build  # build the installer
 <br>
 
 ```text
-components/            instruments: function plotter, gradient descent, reaction kinetics, cell explorer
+components/            instruments: function plotter, gradient descent, reaction kinetics, cell explorer, motion lab
 data/                  learner.rl, seed.cypher, subject packs
 src/                   React front end: map, lesson, notes, drawings
 src-tauri/src/
