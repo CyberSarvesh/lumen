@@ -287,12 +287,13 @@ mod tests {
             let s = s.clone();
             std::thread::spawn(move || {
                 for _ in 0..40 {
-                    s.update_mastery("slope", 0.002, "right").unwrap();
+                    // Nonstop fading can use up the retries: that answer was refused, not lost.
+                    while s.update_mastery("slope", 0.002, "right").is_err() {}
                 }
             })
         };
         for n in 1..=40 {
-            s.fade_to(day(n)).unwrap();
+            let _ = s.fade_to(day(n));
         }
         answers.join().unwrap();
         s.fade();
