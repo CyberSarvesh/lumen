@@ -152,6 +152,8 @@ fn save_lesson(state: State<AppState>, id: String, title: String, screen: JsonVa
 
 #[tauri::command]
 fn get_full_graph(state: State<AppState>, subject: Option<String>) -> Result<FullGraphResponse, String> {
+    // The app may have been open since yesterday.
+    state.store.fade();
     state
         .store
         .get_full_graph(subject.as_deref())

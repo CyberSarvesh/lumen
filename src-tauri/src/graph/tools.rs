@@ -1,3 +1,4 @@
+use crate::graph::fading::{self, SET_MEMORY};
 use crate::graph::types::*;
 use crate::graph::{v_list, v_str, val_bool, val_f64, val_i64, val_str, val_str_list, GraphStore, TracedConn};
 use anyhow::{anyhow, Result};
@@ -30,13 +31,15 @@ impl GraphStore {
             "MATCH (c:Concept {subject: $subject})
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count, c.origin
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count, c.origin,
+                    coalesce(c.learned, c.mastery), coalesce(c.stability, 0.0)
              ORDER BY c.subject, c.name"
         } else {
             "MATCH (c:Concept)
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count, c.origin
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m) AS m_count, c.origin,
+                    coalesce(c.learned, c.mastery), coalesce(c.stability, 0.0)
              ORDER BY c.subject, c.name"
         };
 
@@ -45,22 +48,8 @@ impl GraphStore {
         let mut concepts = Vec::with_capacity(c_res.rows.len());
         for row in &c_res.rows {
             let id = val_str(&row[0]);
-            let next_review = val_str(&row[8]);
-            concept_ids.insert(id.clone());
-            concepts.push(ConceptNode {
-                id,
-                name: val_str(&row[1]),
-                subject: val_str(&row[2]),
-                description: val_str(&row[3]),
-                mastery: val_f64(&row[4]),
-                confidence: val_f64(&row[5]),
-                importance: val_f64(&row[6]),
-                last_reviewed: val_str(&row[7]),
-                due_for_review: is_due(&next_review),
-                next_review,
-                unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
-                learner_added: val_str(&row[10]) == "learner",
-            });
+            concept_ids.insert(id);
+            concepts.push(concept_from_row(row));
         }
 
         let m_res = self.query(
@@ -146,7 +135,8 @@ impl GraphStore {
              WITH DISTINCT c
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {{resolved: false}})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin"
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin,
+                    coalesce(c.learned, c.mastery), coalesce(c.stability, 0.0)"
         );
         let c_res = self.query_params(&cypher, params)?;
         let mut ids = HashSet::new();
@@ -156,22 +146,8 @@ impl GraphStore {
             if id.is_empty() {
                 continue;
             }
-            let next_review = val_str(&row[8]);
-            ids.insert(id.clone());
-            concepts.push(ConceptNode {
-                id,
-                name: val_str(&row[1]),
-                subject: val_str(&row[2]),
-                description: val_str(&row[3]),
-                mastery: val_f64(&row[4]),
-                confidence: val_f64(&row[5]),
-                importance: val_f64(&row[6]),
-                last_reviewed: val_str(&row[7]),
-                due_for_review: is_due(&next_review),
-                next_review,
-                unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
-                learner_added: val_str(&row[10]) == "learner",
-            });
+            ids.insert(id);
+            concepts.push(concept_from_row(row));
         }
 
         if concepts.is_empty() {
@@ -365,7 +341,7 @@ impl GraphStore {
         delta: f64,
         evidence: &str,
     ) -> Result<ConceptNode> {
-        self.with_transaction(|conn| tx_update_mastery(conn, concept_id, delta, evidence, "tutor"))
+        self.with_transaction(|conn| Ok(tx_update_mastery(conn, concept_id, delta, evidence, "tutor")?.0))
     }
 
     /// `record_misconception(concept_id, statement)` — creates or links a Misconception node.
@@ -429,7 +405,7 @@ impl GraphStore {
                 )
                 .map_err(|e| anyhow!("{}", e))?;
             }
-            let concept = if correct.is_some() {
+            let (concept, change) = if correct.is_some() {
                 let source = match kind {
                     "review" => "review",
                     "explain" => "explain",
@@ -437,12 +413,13 @@ impl GraphStore {
                 };
                 tx_update_mastery(conn, concept_id, mastery_delta, evidence, source)?
             } else {
-                tx_read_concept(conn, concept_id)?
+                (tx_read_concept(conn, concept_id)?, 0.0)
             };
             Ok(AssessedCheck {
                 check,
                 misconception,
                 concept,
+                change,
             })
         })
     }
@@ -544,6 +521,8 @@ impl GraphStore {
             next_review: next_rev,
             unresolved_misconception_count: 0,
             learner_added: true,
+            learned: mastery.clamp(0.0, 1.0),
+            stability: fading::first_stability(mastery),
         })
     }
 
@@ -764,28 +743,15 @@ impl GraphStore {
             "MATCH (c:Concept {id: $id})
              OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
              RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin",
+                    c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin,
+                    coalesce(c.learned, c.mastery), coalesce(c.stability, 0.0)",
             p.clone(),
         )?;
         if c_res.rows.is_empty() {
             return Err(anyhow!("Concept '{}' not found", concept_id));
         }
         let row = &c_res.rows[0];
-        let next_review = val_str(&row[8]);
-        let concept = ConceptNode {
-            id: val_str(&row[0]),
-            name: val_str(&row[1]),
-            subject: val_str(&row[2]),
-            description: val_str(&row[3]),
-            mastery: val_f64(&row[4]),
-            confidence: val_f64(&row[5]),
-            importance: val_f64(&row[6]),
-            last_reviewed: val_str(&row[7]),
-            due_for_review: is_due(&next_review),
-            next_review,
-            unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
-            learner_added: val_str(&row[10]) == "learner",
-        };
+        let concept = concept_from_row(row);
 
         let m_res = self.query_params(
             "MATCH (c:Concept {id: $id})-[:HAS_MISCONCEPTION]->(m:Misconception)
@@ -1018,11 +984,13 @@ impl GraphStore {
 // ---------------------------------------------------------------------------
 
 /// Columns: id, name, subject, description, mastery, confidence, importance,
-/// last_reviewed, next_review, unresolved misconception count, origin.
+/// last_reviewed, next_review, unresolved misconception count, origin,
+/// learned, stability.
 const CONCEPT_RETURN: &str = "WITH c
      OPTIONAL MATCH (c)-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
      RETURN c.id, c.name, c.subject, c.description, c.mastery, c.confidence,
-            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin";
+            c.importance, c.last_reviewed, c.next_review, count(DISTINCT m), c.origin,
+                    coalesce(c.learned, c.mastery), coalesce(c.stability, 0.0)";
 
 fn concept_from_row(row: &[Value]) -> ConceptNode {
     let nr = val_str(&row[8]);
@@ -1039,6 +1007,8 @@ fn concept_from_row(row: &[Value]) -> ConceptNode {
         next_review: nr,
         unresolved_misconception_count: val_i64(&row[9]).max(0) as usize,
         learner_added: val_str(&row[10]) == "learner",
+        learned: val_f64(&row[11]),
+        stability: val_f64(&row[12]),
     }
 }
 
@@ -1055,43 +1025,39 @@ pub(crate) fn tx_read_concept(conn: &mut relate::Connection, concept_id: &str) -
     Ok(concept_from_row(row))
 }
 
+/// Change mastery by `delta` (see `Memory::after`). Returns the idea and how far
+/// it really moved, which is more than `delta` when a faded idea is recalled.
 pub(crate) fn tx_update_mastery(
     conn: &mut relate::Connection,
     concept_id: &str,
     delta: f64,
     evidence: &str,
     source: &str,
-) -> Result<ConceptNode> {
+) -> Result<(ConceptNode, f64)> {
     let mut p = BTreeMap::new();
     p.insert("id".to_string(), v_str(concept_id));
     let cur = conn
         .traced_with_params(
-            "MATCH (c:Concept {id: $id}) RETURN c.mastery, c.confidence",
+            "MATCH (c:Concept {id: $id}) RETURN c.confidence",
             p,
         )
         .map_err(|e| anyhow!("{}", e))?;
     if cur.rows.is_empty() {
         return Err(anyhow!("Concept '{}' not found", concept_id));
     }
-    let old_mastery = val_f64(&cur.rows[0][0]);
-    let old_conf = val_f64(&cur.rows[0][1]);
-    let new_mastery = (old_mastery + delta).clamp(0.0, 1.0);
+    let day = fading::today();
+    let before = fading::read_memory(conn, concept_id, day)?;
+    let old_mastery = before.left(day);
+    let memory = before.after(delta, day);
+    let new_mastery = memory.left(day);
+    let old_conf = val_f64(&cur.rows[0][0]);
     let new_conf = (old_conf + delta.abs() * 0.35).clamp(0.1, 1.0);
-    let days_until_review = if new_mastery >= 0.8 {
-        14
-    } else if new_mastery >= 0.6 {
-        7
-    } else {
-        2
-    };
     let today = today_iso();
-    let next_rev = (Utc::now() + Duration::days(days_until_review))
-        .format("%Y-%m-%d")
-        .to_string();
+    let next_rev = memory.next_review();
 
     let mut up = BTreeMap::new();
     up.insert("id".to_string(), v_str(concept_id));
-    up.insert("mastery".to_string(), Value::Float(new_mastery));
+    memory.params(&mut up, day);
     up.insert("confidence".to_string(), Value::Float(new_conf));
     up.insert("last_reviewed".to_string(), v_str(today.as_str()));
     up.insert("next_review".to_string(), v_str(next_rev.as_str()));
@@ -1101,7 +1067,7 @@ pub(crate) fn tx_update_mastery(
         .traced_with_params(
             &format!(
                 "MATCH (c:Concept {{id: $id}})
-                 SET c.mastery = $mastery,
+                 SET {SET_MEMORY},
                      c.confidence = $confidence,
                      c.last_reviewed = $last_reviewed,
                      c.next_review = $next_review,
@@ -1140,7 +1106,7 @@ pub(crate) fn tx_update_mastery(
         hp,
     )
     .map_err(|e| anyhow!("{}", e))?;
-    Ok(concept)
+    Ok((concept, new_mastery - old_mastery))
 }
 
 fn point_from_row(r: &[Value]) -> MasteryPoint {

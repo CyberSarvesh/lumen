@@ -26,6 +26,7 @@ impl GraphStore {
                 store.apply_sample_embeddings();
             }
         }
+        store.fade();
         Ok(store)
     }
 
@@ -69,6 +70,7 @@ impl GraphStore {
         let mut p = BTreeMap::new();
         p.insert("k".to_string(), v_str(kind));
         self.query_params("CREATE (:Learner {start: $k})", p)?;
+        self.fade();
         Ok(())
     }
 }

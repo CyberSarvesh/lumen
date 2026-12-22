@@ -108,9 +108,9 @@ pub fn build_system_prompt(
             let due_list: Vec<String> = recall
                 .due_concepts
                 .iter()
-                .map(|c| format!("{} ({:.2})", c.id, c.mastery))
+                .map(|c| format!("{} ({:.2}, was {:.2})", c.id, c.mastery, c.learned))
                 .collect();
-            graph_ctx.push_str(&format!("- **Due for review:** {}\n", due_list.join(", ")));
+            graph_ctx.push_str(&format!("- **Due for review** (mastery fades with time; if it was high before, ask for a quick recall instead of teaching it again): {}\n", due_list.join(", ")));
         }
         sections.push(graph_ctx);
     }

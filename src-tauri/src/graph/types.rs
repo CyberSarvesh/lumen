@@ -16,6 +16,12 @@ pub struct ConceptNode {
     /// Added by the learner from their notes, so theirs to remove.
     #[serde(default)]
     pub learner_added: bool,
+    /// Mastery right after the last answer; `mastery` is what is left of it.
+    #[serde(default)]
+    pub learned: f64,
+    /// Days until recall falls to 90% (see `graph::fading`).
+    #[serde(default)]
+    pub stability: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,6 +71,8 @@ pub struct AssessedCheck {
     pub check: CheckNode,
     pub misconception: Option<MisconceptionNode>,
     pub concept: ConceptNode,
+    /// How far mastery really moved, from what was left of it.
+    pub change: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
