@@ -13,7 +13,7 @@
 use crate::graph::{v_str, val_f64, val_str, GraphStore};
 use anyhow::{anyhow, Result};
 use chrono::{Duration, NaiveDate, Utc};
-use relate::Value;
+use relate::{QueryResult, Value};
 use std::collections::BTreeMap;
 
 const MIN_STABILITY: f64 = 2.0;
@@ -124,35 +124,48 @@ pub fn read_memory(conn: &mut relate::Connection, concept_id: &str, day: NaiveDa
     Ok(Memory::read(row, day).0)
 }
 
+const ALL_MEMORIES: &str =
+    "MATCH (c:Concept) RETURN c.mastery, c.learned, c.stability, c.fades_from, c.id";
+
+/// Ideas whose stored mastery is out of date on `day`, or that have no memory yet.
+fn faded(res: &QueryResult, day: NaiveDate) -> Vec<(String, Memory, bool)> {
+    res.rows
+        .iter()
+        .filter_map(|row| {
+            let (memory, known) = Memory::read(row, day);
+            let moved = (memory.left(day) - val_f64(&row[0])).abs() > 1e-6;
+            (!known || moved).then(|| (val_str(&row[4]), memory, known))
+        })
+        .collect()
+}
+
 impl GraphStore {
     /// Bring every idea's mastery up to `day`. Returns how many changed.
     pub fn fade_to(&self, day: NaiveDate) -> Result<usize> {
-        let res = self.query(
-            "MATCH (c:Concept) RETURN c.mastery, c.learned, c.stability, c.fades_from, c.id",
-        )?;
-        let stale: Vec<(String, Memory)> = res
-            .rows
-            .iter()
-            .filter_map(|row| {
-                let (memory, known) = Memory::read(row, day);
-                let moved = (memory.left(day) - val_f64(&row[0])).abs() > 1e-6;
-                (!known || moved).then(|| (val_str(&row[4]), memory))
-            })
-            .collect();
-        if stale.is_empty() {
+        // Most calls find nothing to do, and need no write transaction.
+        if faded(&self.query(ALL_MEMORIES)?, day).is_empty() {
             return Ok(0);
         }
+        // Read again inside the transaction, so an answer saved in between is kept.
         self.with_transaction(|conn| {
-            for (id, memory) in &stale {
+            let res = conn.query(ALL_MEMORIES).map_err(|e| anyhow!("{}", e))?;
+            let stale = faded(&res, day);
+            for (id, memory, known) in &stale {
                 let mut p = BTreeMap::new();
                 p.insert("id".to_string(), v_str(id));
-                memory.params(&mut p, day);
-                conn.query_with_params(&format!("MATCH (c:Concept {{id: $id}}) SET {SET_MEMORY}"), p)
+                // An idea already being tracked keeps its memory: only an answer changes that.
+                let set = if *known {
+                    p.insert("mastery".to_string(), Value::Float(memory.left(day)));
+                    "c.mastery = $mastery"
+                } else {
+                    memory.params(&mut p, day);
+                    SET_MEMORY
+                };
+                conn.query_with_params(&format!("MATCH (c:Concept {{id: $id}}) SET {set}"), p)
                     .map_err(|e| anyhow!("{}", e))?;
             }
-            Ok(())
-        })?;
-        Ok(stale.len())
+            Ok(stale.len())
+        })
     }
 
     /// Bring the map up to today. If that fails, it opens as it was left.
@@ -264,5 +277,26 @@ mod tests {
         let c = s.update_mastery("slope", 0.0, "ungraded").unwrap();
         assert!((c.mastery - faded.mastery).abs() < 1e-6);
         assert_eq!(c.learned, faded.learned);
+    }
+
+    #[test]
+    fn an_answer_saved_while_the_map_fades_is_kept() {
+        let s = std::sync::Arc::new(sample());
+        s.fade();
+        let answers = {
+            let s = s.clone();
+            std::thread::spawn(move || {
+                for _ in 0..40 {
+                    s.update_mastery("slope", 0.002, "right").unwrap();
+                }
+            })
+        };
+        for n in 1..=40 {
+            s.fade_to(day(n)).unwrap();
+        }
+        answers.join().unwrap();
+        s.fade();
+        // 40 answers of 0.002 on top of where it began.
+        assert!((mastery(&s, "slope") - 0.90).abs() < 1e-6, "{}", mastery(&s, "slope"));
     }
 }

@@ -963,7 +963,7 @@ impl GraphStore {
         let due_concepts = full
             .concepts
             .into_iter()
-            .filter(|c| c.due_for_review && c.mastery < 0.75)
+            .filter(|c| c.due_for_review)
             .take(5)
             .collect();
 
