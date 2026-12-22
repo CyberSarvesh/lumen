@@ -12,6 +12,10 @@ export interface ConceptNode {
   unresolved_misconception_count: number;
   /** Added by the learner from their notes, so theirs to remove. */
   learner_added?: boolean;
+  /** Mastery right after the last answer; `mastery` is what is left of it. */
+  learned?: number;
+  /** Days until recall falls to 90%. */
+  stability?: number;
 }
 
 export interface MisconceptionNode {

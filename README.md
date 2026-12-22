@@ -20,6 +20,8 @@ Every idea is a star. Brightness is how well you understand it, and lines are wh
 
 <img src="docs/media/map.webp" alt="The map: 24 of 78 ideas lit, grouped by subject" width="100%">
 
+Ideas also **fade**. One you leave alone dims a little each day, and recalling it brings it back. The longer it had been, the more slowly it fades next time.
+
 ## 🌘 See what is really holding you back
 
 Chatbots answer the question you asked. They don't know what you have misunderstood.

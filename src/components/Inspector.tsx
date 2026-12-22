@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Check, FlaskConical, Route, Waypoints, X } from "lucide-react";
 import type { ConceptDetail, MasteryPoint, SimilarIdea } from "../types/lumen";
 import { api, isTauriRuntime } from "../lib/tauri";
+import { fadedNote, wasLearned } from "../lib/fading";
 import { masteryColor, masteryWord } from "../lib/light";
 import { MathText } from "../lib/mathText";
 import { LIT, simulate, walk, weakestLink, type Analysis } from "../lib/graphMath";
@@ -80,7 +81,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   const liveC = analysis.byId.get(conceptId);
   const c = detail
     ? liveC
-      ? { ...detail.concept, mastery: liveC.mastery, due_for_review: liveC.due_for_review }
+      ? { ...detail.concept, mastery: liveC.mastery, learned: liveC.learned, due_for_review: liveC.due_for_review }
       : detail.concept
     : liveC ?? null;
   const open = detail?.misconceptions.filter((m) => !m.resolved) ?? [];
@@ -89,10 +90,11 @@ export const Inspector: React.FC<InspectorProps> = ({
   const ready = analysis.frontier.has(conceptId);
   const readyIfMastered = new Set(derived.sim.newlyReady);
 
+  // Compared with the last answer: forgetting since then is not overconfidence.
   const calibration = c
-    ? c.confidence - c.mastery > 0.2
+    ? c.confidence - wasLearned(c) > 0.2
       ? "You feel surer than your answers show."
-      : c.mastery - c.confidence > 0.2
+      : wasLearned(c) - c.confidence > 0.2
         ? "You understand this better than you think."
         : "Your confidence matches your answers."
     : "";
@@ -115,6 +117,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               <p className="gauge-sub">
                 {Math.round(c.confidence * 100)}% self-rated confidence. {calibration}
               </p>
+              {fadedNote(c) && <p className="gauge-sub">{fadedNote(c)}</p>}
             </div>
           </div>
 

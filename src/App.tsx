@@ -236,6 +236,19 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  // Ideas fade by the (UTC) day, so a window left open overnight catches up when used.
+  useEffect(() => {
+    let day = new Date().toISOString().slice(0, 10);
+    const onFocus = () => {
+      const now = new Date().toISOString().slice(0, 10);
+      if (now === day) return;
+      day = now;
+      refreshGraph();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refreshGraph]);
+
   const refreshNotes = useCallback(async () => {
     try {
       setNotes(await api.listNotes());
