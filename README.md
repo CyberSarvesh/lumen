@@ -127,7 +127,7 @@ The first build compiles Rust and takes a few minutes. Then:
 |---|---|---|
 | Google AI Studio | `GEMINI_API_KEY` | `gemini-3.5-flash` |
 | Anthropic | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
-| DeepSeek | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| DeepSeek | `DEEPSEEK_API_KEY` | `deepseek-flash` |
 | OpenAI | `OPENAI_API_KEY` | choose one |
 | OpenRouter | `OPENROUTER_API_KEY` | `openrouter/auto` |
 | Vercel AI Gateway | `AI_GATEWAY_API_KEY` | choose one |

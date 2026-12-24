@@ -1471,6 +1471,11 @@ fn openai_body(
     if matches!(provider_id, "openai" | "deepseek") {
         body["stream_options"] = json!({ "include_usage": true });
     }
+    if provider_id == "deepseek" {
+        // It thinks unless told not to, and then refuses a history that doesn't
+        // send the thinking back, which Lumen doesn't keep.
+        body["thinking"] = json!({ "type": "disabled" });
+    }
     if provider_id == "vercel" {
         // Left alone the gateway picks by uptime and speed; the same model can
         // cost several times more at one company than another.
@@ -1773,6 +1778,10 @@ mod tests {
         assert!(groq.get("stream_options").is_none());
         assert!(groq["messages"][2]["tool_calls"][0].get("extra_content").is_none());
         assert!(openai_body("custom", "m", "sys", &h, &[], false)["messages"][2]["tool_calls"][0].get("extra_content").is_some());
+
+        let deepseek = openai_body("deepseek", "deepseek-flash", "sys", &h, &[], false);
+        assert_eq!(deepseek["thinking"]["type"], "disabled");
+        assert!(groq.get("thinking").is_none(), "others may refuse a field they don't know");
 
         let vercel = openai_body("vercel", "deepseek/deepseek-v4.1-flash", "sys", &h, &[], false);
         assert_eq!(vercel["providerOptions"]["gateway"]["sort"], "cost");

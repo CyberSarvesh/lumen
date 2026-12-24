@@ -99,7 +99,7 @@ pub static PROVIDERS: [Provider; 14] = [
         "DeepSeek",
         "Prepaid and cheap for long study sessions. From platform.deepseek.com.",
         "https://api.deepseek.com",
-        "deepseek-chat",
+        "deepseek-flash",
         &["DEEPSEEK_API_KEY"],
         "sk-...",
     ),
@@ -296,6 +296,13 @@ pub fn key_source(p: &Provider) -> &'static str {
 fn own_model(p: &Provider) -> Option<String> {
     env_non_empty(&format!("LUMEN_{}_MODEL", p.id.to_uppercase()))
         .or_else(|| keychain_get(&model_account(p)))
+        .filter(|m| !is_retired(p, m))
+}
+
+/// Names DeepSeek switched off in July 2026. One saved before then would fail
+/// every lesson, so the default takes over.
+fn is_retired(p: &Provider, model: &str) -> bool {
+    p.id == "deepseek" && matches!(model, "deepseek-chat" | "deepseek-reasoner")
 }
 
 /// `LUMEN_MODEL`, else this provider's own choice, else its default (which may be empty).
@@ -477,6 +484,15 @@ mod tests {
         let ollama = find("ollama").unwrap();
         assert!(ready(ollama, false, "m", ollama.base_url));
         assert!(!ready(find("custom").unwrap(), false, "m", ""));
+    }
+
+    #[test]
+    fn a_retired_model_name_gives_way_to_the_default() {
+        let deepseek = find("deepseek").unwrap();
+        assert!(is_retired(deepseek, "deepseek-chat"));
+        assert!(!is_retired(deepseek, deepseek.default_model));
+        assert!(!is_retired(deepseek, "deepseek-v4-pro"));
+        assert!(!is_retired(find("custom").unwrap(), "deepseek-chat"));
     }
 
     #[test]
