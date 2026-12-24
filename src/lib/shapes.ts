@@ -4,6 +4,7 @@
 //                       draggable points and live measurements
 
 import { parseExprWith, type Params } from "./expr";
+import { num } from "./looseJson";
 
 export interface CurveSlider {
   name: string;
@@ -43,7 +44,6 @@ export interface GeometrySpec {
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 const range2 = (v: unknown): [number, number] | null => {
   if (!Array.isArray(v) || v.length !== 2) return null;

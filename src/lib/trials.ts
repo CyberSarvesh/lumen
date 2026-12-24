@@ -5,6 +5,7 @@
 
 import { parseExprWith } from "./expr";
 import { makeRng, normal, type Rng } from "./rng";
+import { num } from "./looseJson";
 
 export type Experiment = "coin" | "dice" | "mean" | "walk" | "birthday" | "monty" | "pi" | "custom";
 const ALIAS: Record<string, Experiment> = {
@@ -43,7 +44,6 @@ export interface TrialsSpec {
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 
 export function normalizeTrials(raw: Loose, title?: string): TrialsSpec {

@@ -1,6 +1,7 @@
 import React from "react";
 import { Visual } from "../components/Visual";
 import { normalize, VISUAL_TYPES } from "./visual";
+import { readLoose } from "./looseJson";
 import { EmbeddedInstrument } from "../components/EmbeddedInstrument";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { api } from "./tauri";
@@ -123,7 +124,10 @@ const MAYBE_VISUAL_LANGS = new Set(["", "json", "json5", "js", "javascript"]);
 function isVisualFence(lang: string, body: string, closed: boolean): boolean {
   if (VISUAL_LANGS.has(lang) || (VISUAL_TYPES.has(lang) && !INSTRUMENT_LANGS.has(lang))) return true;
   if (!closed || !MAYBE_VISUAL_LANGS.has(lang) || !body.trim().startsWith("{")) return false;
-  return normalize(body).ok;
+  if (!normalize(body).ok) return false;
+  // Code that merely looks like a drawing, such as {nodes: [], edges: []}, stays code.
+  const { value, repaired } = readLoose(body);
+  return !repaired || VISUAL_TYPES.has(String((value as { type?: unknown }).type).toLowerCase());
 }
 
 /** Lightweight scholarly Markdown + KaTeX renderer, with drawings and simulations. */

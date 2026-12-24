@@ -7,6 +7,7 @@
 // turns it into a strict spec or a readable error.
 
 import { parseExprWith, type Params } from "./expr";
+import { num, readLoose } from "./looseJson";
 import { normalizeSim, type SimSpec } from "./sim";
 import { normalizeCircuit, type CircuitSpec } from "./circuit";
 import { normalizeSteps, type StepsSpec } from "./steps";
@@ -74,7 +75,6 @@ export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: st
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 const range = (v: unknown): [number, number] | null => {
   if (!Array.isArray(v) || v.length !== 2) return null;
@@ -145,7 +145,7 @@ export function normalize(input: string | unknown, hint = ""): Normalized {
   let raw: unknown = input;
   if (typeof input === "string") {
     try {
-      raw = JSON.parse(input);
+      raw = readLoose(input).value;
     } catch (e) {
       return { ok: false, error: `This isn't valid JSON: ${(e as Error).message}` };
     }

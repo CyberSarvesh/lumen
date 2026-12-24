@@ -9,6 +9,7 @@
 //   sliders [{name: temperature|gravity|drag|pull, min, max, value}]
 
 import { makeRng, type Rng } from "./rng";
+import { num } from "./looseJson";
 
 export interface ParticleGroup {
   n: number;
@@ -48,7 +49,6 @@ export interface ParticleSpec {
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 
 export const PARTICLE_LIMITS = { total: 300, pullTotal: 120, groups: 4, sliders: 4 };

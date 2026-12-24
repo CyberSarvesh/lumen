@@ -12,6 +12,7 @@
 // A battery's + terminal is its "a" end.
 
 import { parseExprWith } from "./expr";
+import { num } from "./looseJson";
 
 export type PartKind = "battery" | "resistor" | "bulb" | "switch" | "capacitor" | "wire";
 type Fn = (env: Record<string, number>) => number;
@@ -39,7 +40,6 @@ export interface CircuitSpec {
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 
 export const CIRCUIT_LIMITS = { parts: 24, nodes: 20, params: 5 };

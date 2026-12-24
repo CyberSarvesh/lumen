@@ -6,6 +6,7 @@
 // passing numbers forward, long division, a protocol...).
 
 import { makeRng } from "./rng";
+import { num } from "./looseJson";
 
 export type Mark = "compare" | "swap" | "pivot" | "done" | "found" | "range" | "write";
 export type NodeState = "current" | "visited" | "frontier" | "path" | "goal";
@@ -31,7 +32,6 @@ export interface StepsSpec {
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 
 export const STEP_LIMITS = { values: 40, frames: 2500, nodes: 24, edges: 60 };

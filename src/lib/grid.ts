@@ -4,6 +4,7 @@
 // fire, start a sickness, bring a cell to life).
 
 import { makeRng, type Rng } from "./rng";
+import { num } from "./looseJson";
 
 export type GridRule = "life" | "heat" | "wave" | "fire" | "epidemic";
 
@@ -65,7 +66,6 @@ export interface GridSpec {
 
 type Loose = Record<string, unknown>;
 const isObj = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
 
 export const GRID_LIMITS = { cols: 120, rows: 80 };
