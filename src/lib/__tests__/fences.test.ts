@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RichMarkdown } from "../markdown";
-import { failedDrawings, replacementFor, splitFences } from "../fences";
+import { failedDrawings, replacementFor, splitFences, swapDrawing } from "../fences";
 
 const html = (md: string) => renderToStaticMarkup(React.createElement(RichMarkdown, { content: md }));
 
@@ -94,9 +94,13 @@ describe("drawings that need the model to try again", () => {
     const [f] = failedDrawings(text);
     expect(f.closed).toBe(false);
     expect(renderToStaticMarkup(React.createElement(RichMarkdown, { content: text, writing: false }))).toContain("the reply ended");
-    const fixed = text.split(f.body).join(replacementFor(f, good)!);
+    const fixed = swapDrawing(text, f.body, replacementFor(f, good)!);
     expect(failedDrawings(fixed)).toEqual([]);
     expect(html(fixed)).toContain("<path");
+  });
+
+  it("replaces the drawing and not the same characters elsewhere", () => {
+    expect(swapDrawing(`$^{}C$\n${F}visual\n{}\n${F}\n{}`, "{}", good)).toBe(`$^{}C$\n${F}visual\n${good}\n${F}\n{}`);
   });
 
   it("doesn't call a drawing broken until the reply is finished", () => {

@@ -53,7 +53,7 @@ import { BringNotes } from "./components/BringNotes";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
-import { failedDrawings, replacementFor } from "./lib/fences";
+import { failedDrawings, replacementFor, swapDrawing } from "./lib/fences";
 import { RedrawingContext } from "./components/Visual";
 
 
@@ -680,7 +680,7 @@ export const App: React.FC = () => {
         try {
           const after = replacementFor(f, await api.redrawDrawing(f.body, f.error));
           if (after) {
-            setTurns((ts) => ts.map((t) => (t.id === unchecked.id ? { ...t, text: t.text.split(f.body).join(after) } : t)));
+            setTurns((ts) => ts.map((t) => (t.id === unchecked.id ? { ...t, text: swapDrawing(t.text, f.body, after) } : t)));
             await api.swapDrawing(id, f.body, after);
           }
         } catch (err) {

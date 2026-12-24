@@ -44,6 +44,8 @@ describe("drawings with small mistakes in them", () => {
   it("leaves correct JSON exactly as it was", () => {
     const ok = { type: "steps", note: "C:\\new\\table // not a comment\n\tdone", q: 'say "hi"', n: [1e-3, -2, true, null] };
     expect(readLoose(JSON.stringify(ok))).toEqual({ value: ok, repaired: false });
+    expect(read(`{"note":"Let\\nu = x^2"}`)).toEqual({ note: "Let\nu = x^2" });
+    expect(read(raw`{"note":"E = h\\nu"}`)).toEqual({ note: "E = hν" });
   });
 
   it("gives up rather than guess", () => {

@@ -75,6 +75,17 @@ export function failedDrawings(text: string): FailedDrawing[] {
   });
 }
 
+/** `text` with the drawing `before` replaced, and nothing outside a fence touched. Mirrors `swap` in agent/redraw.rs. */
+export function swapDrawing(text: string, before: string, after: string): string {
+  const parts = text.split(before);
+  return parts.slice(1).reduce((out, part) => {
+    const label = /(?:^|\n)[ \t]*```([^\n]*)\n$/.exec(out)?.[1];
+    // Up to its closing ```, or to the end of a reply that was cut off.
+    const whole = label !== undefined && (/^\s*```/.test(part) || (part === "" && label.trim() !== ""));
+    return out + (whole ? after : before) + part;
+  }, parts[0]);
+}
+
 /** The text to put in place of a failed drawing, from a model's answer, or null if that can't be drawn either. */
 export function replacementFor(failed: FailedDrawing, answer: string): string | null {
   const fence = splitFences(answer).find((s): s is Fence => s.kind === "fence" && s.body.includes("{"));

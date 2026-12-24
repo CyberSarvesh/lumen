@@ -22,7 +22,8 @@ const bracket = (s: string) => (/[\s+-]/.test(s.trim()) ? `(${s})` : s);
  */
 const symbols = (src: string) =>
   src
-    .replace(LATEX, (_, name: string) => SYMBOLS[name])
+    // "Let\nu = 2" is a new line and a u, not a ν.
+    .replace(LATEX, (all, name: string) => (all === "\\nu" ? all : SYMBOLS[name]))
     .replace(/\\{1,2}(sin|cos|tan|ln|log|exp)(?![A-Za-z])/g, "$1")
     .replace(/\\{1,2}(?:text|mathrm|mathbf|vec|hat)\{([^{}"]*)\}/g, "$1")
     .replace(/\\{1,2}sqrt\{([^{}"]*)\}/g, "sqrt($1)")

@@ -107,10 +107,28 @@ fn texts(parts: &Value) -> String {
         .collect()
 }
 
-/// Replace `before` with `after` in every piece of text inside `v`.
+/// `text` with the drawing `before` replaced: only where it opens a fence, so
+/// a short one can't match something else. Mirrors `swapDrawing` in lib/fences.ts.
+fn swap_text(text: &str, before: &str, after: &str) -> String {
+    let mut parts = text.split(before);
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let label = out
+            .strip_suffix('\n')
+            .and_then(|o| o.rsplit('\n').next())
+            .and_then(|line| line.trim_start().strip_prefix("```"));
+        // Up to its closing ```, or to the end of a reply that was cut off.
+        let whole = label.is_some_and(|l| part.trim_start().starts_with("```") || (part.is_empty() && !l.trim().is_empty()));
+        out.push_str(if whole { after } else { before });
+        out.push_str(part);
+    }
+    out
+}
+
+/// Replace the drawing `before` with `after` in every piece of text inside `v`.
 pub fn swap(v: &mut Value, before: &str, after: &str) {
     match v {
-        Value::String(s) if s.contains(before) => *s = s.replace(before, after),
+        Value::String(s) if s.contains(before) => *s = swap_text(s, before, after),
         Value::Array(a) => a.iter_mut().for_each(|x| swap(x, before, after)),
         Value::Object(o) => o.values_mut().for_each(|x| swap(x, before, after)),
         _ => {}
@@ -143,8 +161,8 @@ mod tests {
 
     #[test]
     fn a_corrected_drawing_takes_the_broken_ones_place() {
-        let mut v = json!([{ "type": "text", "text": "Look:\n{bad}\nSee?" }, { "type": "tool_use", "input": { "n": 1 } }]);
-        swap(&mut v, "{bad}", "{good}");
-        assert_eq!(v, json!([{ "type": "text", "text": "Look:\n{good}\nSee?" }, { "type": "tool_use", "input": { "n": 1 } }]));
+        let mut v = json!([{ "type": "text", "text": "$^{}C$\n```visual\n{}\n```\n{}" }, { "type": "tool_use", "input": { "n": 1 } }]);
+        swap(&mut v, "{}", "{good}");
+        assert_eq!(v, json!([{ "type": "text", "text": "$^{}C$\n```visual\n{good}\n```\n{}" }, { "type": "tool_use", "input": { "n": 1 } }]));
     }
 }

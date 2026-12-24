@@ -23,6 +23,10 @@ pub struct AppState {
     /// (session id, started at) of the lesson in progress; a new lesson replaces it.
     pub session: Mutex<(String, String)>,
     pub conversation: Mutex<Vec<ChatMessage>>,
+    /// Drawings corrected while a reply was being written, as (session, before,
+    /// after): that reply ends with an older copy of the conversation. Only
+    /// touched while `conversation` is held.
+    pub swaps: Mutex<Vec<(String, String, String)>>,
     pub manifests: Mutex<Vec<ComponentManifest>>,
     pub active_components: Mutex<serde_json::Map<String, JsonValue>>,
     pub recent_events: Mutex<Vec<InteractionEvent>>,
@@ -292,6 +296,8 @@ async fn send_tutor_message(
             role: "user".to_string(),
             content: JsonValue::String(message),
         });
+        // This copy already has them.
+        state.swaps.lock().map_err(|e| e.to_string())?.clear();
         conv.clone()
     };
 
@@ -323,7 +329,13 @@ async fn send_tutor_message(
     .await;
 
     match updated {
-        Ok(new_history) => {
+        Ok(mut new_history) => {
+            let mut conv = state.conversation.lock().map_err(|e| e.to_string())?;
+            for (sid, before, after) in state.swaps.lock().map_err(|e| e.to_string())?.drain(..) {
+                if sid == asked_in {
+                    swap_in(&mut new_history, &before, &after);
+                }
+            }
             let new = storage::lessons::SavedLesson {
                 session_id: asked_in.clone(),
                 started_at: asked_at,
@@ -331,9 +343,7 @@ async fn send_tutor_message(
             };
             let _ = storage::lessons().update(new, |l| l.conversation = new_history.clone());
             if state.sid() == asked_in {
-                if let Ok(mut conv) = state.conversation.lock() {
-                    *conv = new_history;
-                }
+                *conv = new_history;
             }
             Ok(())
         }
@@ -351,6 +361,12 @@ async fn redraw_drawing(source: String, error: String) -> Result<String, String>
     agent::redraw::redraw(&source, &error).await.map_err(|e| e.to_string())
 }
 
+fn swap_in(conversation: &mut [ChatMessage], before: &str, after: &str) {
+    for m in conversation.iter_mut().filter(|m| m.role == "assistant") {
+        agent::redraw::swap(&mut m.content, before, after);
+    }
+}
+
 /// Put a corrected drawing where the broken one was, so the tutor doesn't
 /// learn from its own mistake and the lesson reopens with the good one.
 #[tauri::command]
@@ -358,19 +374,16 @@ fn swap_drawing(state: State<AppState>, session_id: String, before: String, afte
     if before.trim().is_empty() {
         return Ok(());
     }
+    let mut conv = state.conversation.lock().map_err(|e| e.to_string())?;
     if state.sid() == session_id {
-        let mut conv = state.conversation.lock().map_err(|e| e.to_string())?;
-        for m in conv.iter_mut().filter(|m| m.role == "assistant") {
-            agent::redraw::swap(&mut m.content, &before, &after);
-        }
+        swap_in(&mut conv, &before, &after);
     }
+    state.swaps.lock().map_err(|e| e.to_string())?.push((session_id.clone(), before.clone(), after.clone()));
     // Deleted meanwhile: nothing to correct.
     let Some(lesson) = storage::lessons().load(&session_id) else { return Ok(()) };
     storage::lessons()
         .update(lesson, |l| {
-            for m in l.conversation.iter_mut().filter(|m| m.role == "assistant") {
-                agent::redraw::swap(&mut m.content, &before, &after);
-            }
+            swap_in(&mut l.conversation, &before, &after);
             agent::redraw::swap(&mut l.screen, &before, &after);
         })
         .map_err(|e| e.to_string())
@@ -679,6 +692,7 @@ pub fn run() {
         store,
         session: Mutex::new(session),
         conversation: Mutex::new(conversation),
+        swaps: Mutex::new(Vec::new()),
         manifests: Mutex::new(Vec::new()),
         active_components: Mutex::new(serde_json::Map::new()),
         recent_events: Mutex::new(Vec::new()),
