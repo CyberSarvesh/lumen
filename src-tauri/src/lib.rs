@@ -344,6 +344,38 @@ async fn send_tutor_message(
     }
 }
 
+/// The model's corrected version of a drawing the screen couldn't read. The
+/// screen checks it before using it.
+#[tauri::command]
+async fn redraw_drawing(source: String, error: String) -> Result<String, String> {
+    agent::redraw::redraw(&source, &error).await.map_err(|e| e.to_string())
+}
+
+/// Put a corrected drawing where the broken one was, so the tutor doesn't
+/// learn from its own mistake and the lesson reopens with the good one.
+#[tauri::command]
+fn swap_drawing(state: State<AppState>, session_id: String, before: String, after: String) -> Result<(), String> {
+    if before.trim().is_empty() {
+        return Ok(());
+    }
+    if state.sid() == session_id {
+        let mut conv = state.conversation.lock().map_err(|e| e.to_string())?;
+        for m in conv.iter_mut().filter(|m| m.role == "assistant") {
+            agent::redraw::swap(&mut m.content, &before, &after);
+        }
+    }
+    // Deleted meanwhile: nothing to correct.
+    let Some(lesson) = storage::lessons().load(&session_id) else { return Ok(()) };
+    storage::lessons()
+        .update(lesson, |l| {
+            for m in l.conversation.iter_mut().filter(|m| m.role == "assistant") {
+                agent::redraw::swap(&mut m.content, &before, &after);
+            }
+            agent::redraw::swap(&mut l.screen, &before, &after);
+        })
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn submit_check_answer(
     app: AppHandle,
@@ -675,6 +707,8 @@ pub fn run() {
             report_component_state,
             report_interaction_event,
             send_tutor_message,
+            redraw_drawing,
+            swap_drawing,
             submit_check_answer,
             list_notes,
             list_vault_notes,

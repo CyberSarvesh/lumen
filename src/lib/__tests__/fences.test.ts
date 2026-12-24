@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RichMarkdown, splitFences } from "../markdown";
+import { RichMarkdown } from "../markdown";
+import { failedDrawings, replacementFor, splitFences } from "../fences";
 
 const html = (md: string) => renderToStaticMarkup(React.createElement(RichMarkdown, { content: md }));
 
@@ -67,5 +68,49 @@ describe("forgiving drawings", () => {
   it("keeps ordinary JSON and code as code", () => {
     expect(html('```json\n{"name": "lumen", "version": 1}\n```')).toContain('class="code-block"');
     expect(html("```\nplain text\n```")).toContain('class="code-block"');
+  });
+});
+
+describe("drawings that need the model to try again", () => {
+  const F = "```";
+  const good = '{"type":"function","functions":["x^2"]}';
+
+  it("finds only drawings that can't be drawn", () => {
+    const reply = `A\n${F}visual\n${good}\n${F}\nB\n${F}visual\n{"type":"pie"}\n${F}\n${F}json\n{"a":}\n${F}\n${F}py\nx = {\n${F}\n${F}sim\n{"type":"simulation"\n${F}\n${F}instrument\ncell_explorer\n${F}`;
+    expect(failedDrawings(reply).map((f) => f.lang)).toEqual(["visual", "sim"]);
+    expect(failedDrawings(reply)[0].error).toContain("pie");
+  });
+
+  it("closes a whole drawing whose fence was forgotten, and keeps the prose after it", () => {
+    const text = `${F}visual\n${good}\nNow look at $x=1$.`;
+    expect(failedDrawings(text)).toEqual([]);
+    expect(html(text)).toContain("<path");
+    expect(html(text)).toContain("Now look at");
+    expect(html(`${F}visual\n${good}${F}\nAfter`)).toContain("<path");
+  });
+
+  it("reports a drawing the reply stopped in the middle of, and stops saying it is being drawn", () => {
+    const text = `Look:\n${F}visual\n{"type":"chart","series":[{"data":[1,2`;
+    const [f] = failedDrawings(text);
+    expect(f.closed).toBe(false);
+    expect(renderToStaticMarkup(React.createElement(RichMarkdown, { content: text, writing: false }))).toContain("the reply ended");
+    const fixed = text.split(f.body).join(replacementFor(f, good)!);
+    expect(failedDrawings(fixed)).toEqual([]);
+    expect(html(fixed)).toContain("<path");
+  });
+
+  it("doesn't call a drawing broken until the reply is finished", () => {
+    const at = (writing?: boolean) => renderToStaticMarkup(React.createElement(RichMarkdown, { content: `${F}visual\n{"type":"pie"}\n${F}`, writing }));
+    expect(at(true)).toContain("Drawing…");
+    expect(at(false)).toContain("draw this");
+    expect(at()).toContain("draw this");
+  });
+
+  it("takes the corrected drawing from the answer, and nothing that still fails", () => {
+    const [f] = failedDrawings(`${F}visual\n{"type":"pie"}\n${F}`);
+    expect(replacementFor(f, `Sure!\n${F}visual\n${good}\n${F}\nFixed.`)).toBe(good);
+    expect(replacementFor(f, good)).toBe(good);
+    expect(replacementFor(f, `${F}visual\n{"type":"pie"}\n${F}`)).toBeNull();
+    expect(replacementFor(f, "I can't.")).toBeNull();
   });
 });

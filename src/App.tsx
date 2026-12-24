@@ -53,6 +53,8 @@ import { BringNotes } from "./components/BringNotes";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
+import { failedDrawings, replacementFor } from "./lib/fences";
+import { RedrawingContext } from "./components/Visual";
 
 
 /**
@@ -72,6 +74,8 @@ function withTransition(update: () => void, kind: "view" | "theme" = "view") {
 }
 
 const LESSON_KEY = "lumen.lesson";
+/** Broken drawings sent back per reply; each one is a request to the model. */
+const MAX_REDRAWS = 3;
 
 /** The screen's copy of the last lesson, if any. */
 function readSavedLesson(): { sessionId: string; turns: TutorTurn[]; anchors: Record<string, string>; focusId: string | null; path?: LearningPathResponse | null } | null {
@@ -203,6 +207,9 @@ export const App: React.FC = () => {
   }, [setView]);
   const turnsRef = useRef<TutorTurn[]>([]);
   turnsRef.current = turns;
+  /** The latest reply, until it has ended and its drawings have been checked. */
+  const [unchecked, setUnchecked] = useState<{ id: string; saved: boolean } | null>(null);
+  const [redrawing, setRedrawing] = useState<ReadonlySet<string>>(new Set());
   const streamingRef = useRef(false);
   streamingRef.current = isStreaming;
   const lessonIdRef = useRef<string | null>(null);
@@ -637,22 +644,52 @@ export const App: React.FC = () => {
         await newLesson();
       }
       const now = new Date().toISOString();
+      const replyId = `a-${Date.now() + 1}`;
       if (!opts?.stay) setView("lesson");
       setTurns((prev) => [
         ...prev,
         { id: `u-${Date.now()}`, role: "user", text: said, tools: [], timestamp: now },
-        { id: `a-${Date.now() + 1}`, role: "assistant", text: "", tools: [], timestamp: now },
+        { id: replyId, role: "assistant", text: "", tools: [], timestamp: now },
       ]);
       setIsStreaming(true);
+      setUnchecked({ id: replyId, saved: false });
       try {
         await api.sendTutorMessage(text, focusRef.current);
+        setUnchecked({ id: replyId, saved: true });
       } catch (err) {
         setIsStreaming(false);
+        setUnchecked(null);
         console.error(err);
       }
     },
     [desktop, apiKeyStatus.configured, demoTutor, playDemo, newLesson]
   );
+
+  // A finished reply's broken drawings go back to the model, once each, and the
+  // corrected ones take their place. Waits for both the last words on screen
+  // and the saved conversation, which arrive separately.
+  useEffect(() => {
+    const id = lessonIdRef.current;
+    if (!unchecked?.saved || isStreaming || !id) return;
+    setUnchecked(null);
+    const failed = failedDrawings(turnsRef.current.find((t) => t.id === unchecked.id)?.text ?? "").slice(0, MAX_REDRAWS);
+    if (failed.length === 0) return;
+    setRedrawing(new Set(failed.map((f) => f.body)));
+    void (async () => {
+      for (const f of failed) {
+        try {
+          const after = replacementFor(f, await api.redrawDrawing(f.body, f.error));
+          if (after) {
+            setTurns((ts) => ts.map((t) => (t.id === unchecked.id ? { ...t, text: t.text.split(f.body).join(after) } : t)));
+            await api.swapDrawing(id, f.body, after);
+          }
+        } catch (err) {
+          console.error("Could not redraw:", err);
+        }
+        setRedrawing((s) => new Set([...s].filter((b) => b !== f.body)));
+      }
+    })();
+  }, [unchecked, isStreaming]);
 
   /** Teach an idea picked off the map: back to its lesson if it has one, else a new one. */
   const teach = useCallback(
@@ -1061,33 +1098,36 @@ export const App: React.FC = () => {
         )}
 
         {view === "lesson" && (
-          <LessonView
-            turns={turns}
-            isStreaming={isStreaming}
-            canTeach={canTeach}
-            demoTutor={!desktop && demoTutor}
-            focus={focus}
-            path={path}
-            concepts={graph?.concepts ?? []}
-            graph={graph}
-            onOpenConcept={openOnMap}
-            instrumentAnchors={anchors}
-            pendingAction={actions[0] ?? null}
-            onActionHandled={actionHandled}
-            onStateChange={(id, s) => desktop && api.reportComponentState(id, s).catch(() => {})}
-            onEmitEvent={(id, ev, payload) => desktop && api.reportInteractionEvent(id, ev, payload).catch(() => {})}
-            onOpenInstrument={(id) => anchorInstrument(id)}
-            onSend={send}
-            onSubmitCheck={submitCheck}
-            vault={vault}
-            canKeep={desktop && canTeach}
-            onOpenNote={openNote}
-            onTeachIdea={teach}
-            lessons={desktop ? lessons : undefined}
-            lessonId={lessonId}
-            onOpenLesson={openLesson}
-            onDeleteLesson={deleteLesson}
-          />
+          <RedrawingContext.Provider value={redrawing}>
+            <LessonView
+              turns={turns}
+              isStreaming={isStreaming}
+              uncheckedId={unchecked?.id ?? null}
+              canTeach={canTeach}
+              demoTutor={!desktop && demoTutor}
+              focus={focus}
+              path={path}
+              concepts={graph?.concepts ?? []}
+              graph={graph}
+              onOpenConcept={openOnMap}
+              instrumentAnchors={anchors}
+              pendingAction={actions[0] ?? null}
+              onActionHandled={actionHandled}
+              onStateChange={(id, s) => desktop && api.reportComponentState(id, s).catch(() => {})}
+              onEmitEvent={(id, ev, payload) => desktop && api.reportInteractionEvent(id, ev, payload).catch(() => {})}
+              onOpenInstrument={(id) => anchorInstrument(id)}
+              onSend={send}
+              onSubmitCheck={submitCheck}
+              vault={vault}
+              canKeep={desktop && canTeach}
+              onOpenNote={openNote}
+              onTeachIdea={teach}
+              lessons={desktop ? lessons : undefined}
+              lessonId={lessonId}
+              onOpenLesson={openLesson}
+              onDeleteLesson={deleteLesson}
+            />
+          </RedrawingContext.Provider>
         )}
 
         {view === "notes" && notesTab === "vault" && (

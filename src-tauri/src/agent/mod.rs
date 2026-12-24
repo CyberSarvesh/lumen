@@ -3,6 +3,7 @@ pub mod embed;
 pub mod keychain;
 pub mod models;
 pub mod prompt;
+pub mod redraw;
 
 use crate::agent::keychain::{Provider, Wire};
 use crate::agent::prompt::{build_system_prompt, ComponentManifest, InteractionEvent};
@@ -1454,7 +1455,11 @@ fn openai_body(
             })
         })
         .collect();
-    let mut body = json!({ "model": model, "messages": history, "tools": oa_tools, "stream": true });
+    let mut body = json!({ "model": model, "messages": history, "stream": true });
+    // Some servers refuse an empty list.
+    if !oa_tools.is_empty() {
+        body["tools"] = json!(oa_tools);
+    }
     if provider_id == "openai" {
         // Its newer models refuse `max_tokens` and any temperature but their own.
         body["max_completion_tokens"] = json!(8192);

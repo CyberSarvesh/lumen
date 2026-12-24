@@ -59,11 +59,25 @@ export function readLoose(input: string): { value: unknown; repaired: boolean } 
   }
 }
 
+/** Where the drawing at the start of `src` ends, or null if it isn't whole. */
+export function drawingEnd(src: string): number | null {
+  if (!src.trimStart().startsWith("{")) return null;
+  try {
+    const r = new Reader(src);
+    r.read();
+    return r.cut ? null : r.i;
+  } catch {
+    return null;
+  }
+}
+
 const QUOTES: Record<string, string> = { '"': '"', "'": "'", "“": "”", "‘": "’" };
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
 
 class Reader {
-  private i = 0;
+  i = 0;
+  /** The text ran out with brackets still open. */
+  cut = false;
   /** The brackets still open, innermost last. */
   private open: string[] = [];
   constructor(private s: string) {}
@@ -87,7 +101,8 @@ class Reader {
     this.space();
     const c = this.s[this.i];
     if (c === close) this.i++;
-    else if (c !== undefined && !((c === "]" || c === "}") && this.open.slice(0, -1).includes(c))) return false;
+    else if (c === undefined) this.cut = true;
+    else if (!((c === "]" || c === "}") && this.open.slice(0, -1).includes(c))) return false;
     this.open.pop();
     return true;
   }

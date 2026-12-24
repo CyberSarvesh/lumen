@@ -86,9 +86,11 @@ function recolour(root: HTMLElement, m: Matcher) {
 interface LiveProseProps {
   content: string;
   matcher: Matcher | null;
+  /** More of it may still come. */
+  writing?: boolean;
 }
 
-export const LiveProse: React.FC<LiveProseProps> = ({ content, matcher }) => {
+export const LiveProse: React.FC<LiveProseProps> = ({ content, matcher, writing }) => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (ref.current && matcher) linkify(ref.current, matcher);
@@ -98,7 +100,7 @@ export const LiveProse: React.FC<LiveProseProps> = ({ content, matcher }) => {
   }, [matcher]);
   return (
     <div ref={ref} className="live-prose">
-      <RichMarkdown content={content} className="prose" />
+      <RichMarkdown content={content} className="prose" writing={writing} />
     </div>
   );
 };

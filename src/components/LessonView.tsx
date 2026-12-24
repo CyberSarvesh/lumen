@@ -57,6 +57,8 @@ const WRAP_UP = {
 interface LessonViewProps {
   turns: TutorTurn[];
   isStreaming: boolean;
+  /** The reply whose drawings may still be sent back, so none is called broken yet. */
+  uncheckedId: string | null;
   canTeach: boolean;
   /** Browser preview: the scripted demo tutor is answering, not a model. */
   demoTutor?: boolean;
@@ -386,7 +388,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
       )}
       {turn.tools.length > 0 && <ToolTrace tools={turn.tools} />}
       {turn.text ? (
-        <LiveProse content={turn.text} matcher={matcher} />
+        <LiveProse content={turn.text} matcher={matcher} writing={live || turn.id === p.uncheckedId} />
       ) : (
         live && (
           <p className="thinking">

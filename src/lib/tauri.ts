@@ -99,6 +99,13 @@ export const api = {
   sendTutorMessage: (message: string, focusConcept?: string | null) =>
     invoke("send_tutor_message", { message, focusConcept: focusConcept ?? null }),
 
+  /** Ask the model to correct one drawing, on its own: no tools, no lesson history. */
+  redrawDrawing: (source: string, error: string): Promise<string> => invoke("redraw_drawing", { source, error }),
+
+  /** Put the corrected drawing where the broken one was, in the tutor's memory and the saved lesson. */
+  swapDrawing: (sessionId: string, before: string, after: string): Promise<void> =>
+    invoke("swap_drawing", { sessionId, before, after }),
+
   submitCheckAnswer: (submission: {
     concept_id: string;
     prompt: string;

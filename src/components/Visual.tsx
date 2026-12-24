@@ -1,7 +1,7 @@
 // Draws a ```visual block: function plots, charts, vectors and diagrams, all
 // interactive. The spec language lives in lib/visual.ts.
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { createContext, useContext, useMemo, useRef, useState } from "react";
 import { layoutDiagram, niceTicks, normalize, type ChartSpec, type DiagramSpec, type FunctionSpec, type VectorsSpec, type VisualSpec } from "../lib/visual";
 import type { Params } from "../lib/expr";
 
@@ -18,20 +18,28 @@ import { InViewContext, useOnScreen } from "./simKit";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
 
+/** Sources of the broken drawings a model is correcting right now. */
+export const RedrawingContext = createContext<ReadonlySet<string>>(new Set());
+
+export const CantDraw: React.FC<{ source: string; error: string }> = ({ source, error }) =>
+  useContext(RedrawingContext).has(source) ? (
+    <div className="lumen-visual is-pending" role="status">
+      That drawing had a mistake in it. Redrawing…
+    </div>
+  ) : (
+    <figure className="lumen-visual is-error" role="note">
+      <figcaption>Couldn't draw this: {error}</figcaption>
+      <details>
+        <summary>Show the source</summary>
+        <pre>{source}</pre>
+      </details>
+    </figure>
+  );
+
 /** A ```visual block's source → a drawing, or a gentle note saying what's wrong. */
 export const Visual: React.FC<{ source: string; hint?: string }> = ({ source, hint = "" }) => {
   const parsed = useMemo(() => normalize(source, hint), [source, hint]);
-  if (!parsed.ok) {
-    return (
-      <figure className="lumen-visual is-error" role="note">
-        <figcaption>Couldn't draw this: {parsed.error}</figcaption>
-        <details>
-          <summary>Show the source</summary>
-          <pre>{source}</pre>
-        </details>
-      </figure>
-    );
-  }
+  if (!parsed.ok) return <CantDraw source={source} error={parsed.error} />;
   return <Drawn spec={parsed.spec} />;
 };
 
