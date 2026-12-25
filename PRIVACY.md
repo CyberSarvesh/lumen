@@ -25,6 +25,10 @@ When you map a syllabus or PDF, the file is read on your computer. The text of t
 
 What the provider does with this is covered by its own terms and privacy policy. If you use a model that runs on your own computer, such as through Ollama or LM Studio, none of this leaves your computer unless you have set the server address to another machine.
 
+## Searches the tutor asks to make
+
+The tutor can ask to search Wikipedia, arXiv or Europe PMC. Lumen shows you the site and the exact words, and sends nothing until you press the search button. Only those words are sent, straight from your computer to that site, which can see your internet address as with any visit. The short extracts that come back go to your model provider as part of the lesson. If you don't answer, the search isn't made.
+
 ## AI apps you connect
 
 Lumen can let another AI app on your computer, such as Claude, use your learning map. This is off until you turn it on in Settings, works only while Lumen is open, and can be turned off at any time. While it is on, an app you connect can:

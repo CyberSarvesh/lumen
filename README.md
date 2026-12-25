@@ -76,6 +76,10 @@ Select an idea and Lumen lists ideas from other subjects that are close in meani
 
 <img src="docs/media/similar.webp" alt="Chain Rule selected, with dashed lines to ideas close in meaning in physics and AI" width="100%">
 
+## 🔎 Look it up, when you say so
+
+The tutor can check Wikipedia, arXiv or Europe PMC (short extracts, not whole papers, and not the wider web). It shows you the exact search first, and nothing is sent until you allow it. The pages it read are listed under the reply. While a reply holds text from outside, the tutor can't change your map, so a web page can't use it to add or erase anything there.
+
 ## 📝 Notes that live on the map
 
 Markdown notes with `[[links]]` and KaTeX. The tutor can suggest edits; you accept or reject them.
