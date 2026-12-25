@@ -338,12 +338,6 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                     {concept.name} <span className="concept-chip-pct">{Math.round(concept.mastery * 100)}%</span>
                   </button>
                 )}
-                {note.tags.map((t) => (
-                  <span key={t} className="vault-tag">
-                    #{t}
-                  </span>
-                ))}
-                <span className="vault-file">{note.path}</span>
               </div>
               <div className="vault-actions">
               {/* Kept in place in every mode (hidden, not removed) so the tabs never jump. */}
@@ -450,6 +444,14 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
             ) : (
               <>
                 <h1 className="vault-title">{note.title}</h1>
+                <p className="vault-meta">
+                  {note.tags.map((t) => (
+                    <span key={t} className="vault-tag">
+                      #{t}
+                    </span>
+                  ))}
+                  <span className="vault-file">{note.path}</span>
+                </p>
                 {note.body.trim() ? (
                   <WikiProse
                     body={note.body}
@@ -606,8 +608,8 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
                   return (
                     <li key={l}>
                       <button type="button" className={has ? "" : "is-missing"} onClick={() => follow(l)} title={has ? `Open ${l}` : `Create a note for ${l}`}>
-                        <Link2 size={12} />
-                        <span style={c ? { color: masteryColor(c.mastery) } : undefined}>{l}</span>
+                        <Link2 size={14} style={c ? { color: masteryColor(c.mastery) } : undefined} />
+                        <span>{l}</span>
                         {!has && <em>new</em>}
                       </button>
                     </li>
@@ -1600,6 +1602,9 @@ const LocalGraph: React.FC<{
   const [hover, setHover] = useState<string | null>(null);
   if (g.nodes.length < 2) return null;
   const at = new Map(g.nodes.map((n) => [n.key, n]));
+  // Only as tall as the stars in it, with room for their names.
+  const top = Math.min(...g.nodes.map((n) => n.y)) - 24;
+  const tall = Math.max(...g.nodes.map((n) => n.y)) + 24 - top;
   const colorOf = (key: string, title: string) => {
     const c = key === g.nodes[0].key ? concept ?? conceptByName.get(key) : conceptByName.get(lc(title));
     return c ? masteryColor(c.mastery) : "var(--text-faint)";
@@ -1608,7 +1613,7 @@ const LocalGraph: React.FC<{
   return (
     <section className="lgraph">
       <h2 className="rail-title">Neighbourhood</h2>
-      <svg viewBox={`0 0 ${LG_W} ${LG_H}`} className="lgraph-svg" role="group" aria-label={`Notes linked with ${note.title}`}>
+      <svg viewBox={`0 ${top} ${LG_W} ${tall}`} className="lgraph-svg" role="group" aria-label={`Notes linked with ${note.title}`}>
         {g.edges.map(([a, b]) => {
           const p = at.get(a)!;
           const q = at.get(b)!;
