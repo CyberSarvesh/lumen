@@ -6717,10 +6717,6 @@ mark.find {
 
 /* ================================================== vault: explain it back */
 
-.vault-mode.seg-group {
-  --n: 3;
-}
-
 .explain {
   margin-top: 26px;
   animation: fade-up 320ms var(--ease) both;

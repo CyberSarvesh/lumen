@@ -364,7 +364,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
     return (
       <section className="aside-you">
         <p className="aside-you-head">
-          You <time dateTime={turn.timestamp}>{clock(turn.timestamp)}</time>
+          You {turn.timestamp && <time dateTime={turn.timestamp}>{clock(turn.timestamp)}</time>}
         </p>
         <div className="aside-you-text">{turn.text}</div>
       </section>
