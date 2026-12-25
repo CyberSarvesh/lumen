@@ -189,7 +189,7 @@ export const MapDocument: React.FC<MapDocumentProps> = ({ fresh, onFresh, onClos
           <>
             <div className="bring-summary">
               <p>
-                {plural(proposal.ideas.length, "idea")} in <strong>{doc?.title}</strong>, foundations first. Untick any you don't want.
+                {plural(proposal.ideas.length, "idea")} in <strong>{doc?.title}</strong>, foundations first. {proposal.ideas.every((i) => i.on_map) ? "All of them are on your map already." : "Untick any you don't want."}
                 {proposal.cut && " The model stopped early, so some may be missing."}
               </p>
             </div>
@@ -263,7 +263,9 @@ export const MapDocument: React.FC<MapDocumentProps> = ({ fresh, onFresh, onClos
               (busy === "thinking"
                 ? `${reader?.model ?? "The model"} is reading. This can take a minute${reader?.local ? " or several" : ""}.`
                 : proposal && !added
-                  ? unplaced > 0
+                  ? kept.length === 0
+                    ? "Nothing would be added."
+                    : unplaced > 0
                     ? `${plural(unplaced, "idea")} still ${unplaced === 1 ? "needs" : "need"} a subject.`
                     : `${plural(kept.length, "idea")} and ${plural(linkCount(kept, proposal.ideas), "link")} would be added.${fresh ? " This starts a new map." : ""}`
                   : "")}
@@ -275,7 +277,7 @@ export const MapDocument: React.FC<MapDocumentProps> = ({ fresh, onFresh, onClos
           )}
           {proposal && !added && (
             <button type="button" className="btn-primary-sm" disabled={!!busy || kept.length === 0 || unplaced > 0} onClick={add}>
-              {busy === "adding" ? "Adding..." : `Add ${plural(kept.length, "idea")}`}
+              {busy === "adding" ? "Adding..." : kept.length ? `Add ${plural(kept.length, "idea")}` : "Add"}
             </button>
           )}
           {added && (
