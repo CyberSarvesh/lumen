@@ -41,7 +41,14 @@ const STOPS: Stop[] = [
 export const WelcomeTour: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const stop = STOPS[i];
+  const [stops, setStops] = useState(STOPS);
+  const stop = stops[i];
+
+  // An empty map has no lenses yet: leave out a stop whose part isn't on screen.
+  // Looked up again at each step, since the map may still be filling at the first.
+  useLayoutEffect(() => {
+    setStops(STOPS.filter((s) => !s.target || document.querySelector(s.target)));
+  }, [i]);
 
   const finish = useCallback(() => {
     localStorage.setItem(TOURED_KEY, "1");
@@ -61,7 +68,7 @@ export const WelcomeTour: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") finish();
-      else if (e.key === "ArrowRight" || e.key === "Enter") i < STOPS.length - 1 ? setI(i + 1) : finish();
+      else if (e.key === "ArrowRight" || e.key === "Enter") i < stops.length - 1 ? setI(i + 1) : finish();
       else if (e.key === "ArrowLeft" && i > 0) setI(i - 1);
       else return;
       e.preventDefault();
@@ -69,7 +76,7 @@ export const WelcomeTour: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [i, finish]);
+  }, [i, stops, finish]);
 
   const pad = 8;
   const hole = rect
@@ -96,7 +103,7 @@ export const WelcomeTour: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       />
       <div className="tour-card" style={{ ...pos, width: W }} key={i}>
         <p className="tour-step">
-          {i + 1} / {STOPS.length}
+          {i + 1} / {stops.length}
         </p>
         <h2>{stop.title}</h2>
         <p>{stop.body}</p>
@@ -105,7 +112,7 @@ export const WelcomeTour: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             Skip
           </button>
           <span className="tour-dots" aria-hidden="true">
-            {STOPS.map((_, k) => (
+            {stops.map((_, k) => (
               <i key={k} className={k === i ? "is-on" : ""} />
             ))}
           </span>
@@ -118,9 +125,9 @@ export const WelcomeTour: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             type="button"
             className="btn btn-sm btn-primary"
             autoFocus
-            onClick={() => (i < STOPS.length - 1 ? setI(i + 1) : finish())}
+            onClick={() => (i < stops.length - 1 ? setI(i + 1) : finish())}
           >
-            {i < STOPS.length - 1 ? "Next" : "Start exploring"}
+            {i < stops.length - 1 ? "Next" : "Start exploring"}
           </button>
         </div>
       </div>

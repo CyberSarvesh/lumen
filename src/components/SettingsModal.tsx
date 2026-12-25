@@ -127,7 +127,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
             {section === "appearance" && (
               <>
                 <ThemePicker choice={props.choice} onChoose={props.onTheme} />
-                <Row title="Welcome tour" hint="Five short stops around the map.">
+                <Row title="Welcome tour" hint="A few short stops around the map.">
                   <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
                     Take the tour
                   </button>
