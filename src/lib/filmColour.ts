@@ -19,15 +19,21 @@ export function agreeOnColour(film: Uint8Array): boolean {
   // The header's bytes, without the 3s put in to keep start codes out.
   const from = avcC + 8;
   const size = (film[avcC + 6] << 8) | film[avcC + 7];
-  const at: number[] = [];
-  for (let i = from, zeros = 0; i < from + size; i++) {
-    if (zeros >= 2 && film[i] === 3) {
-      zeros = 0;
-      continue;
+  const plain = () => {
+    const where: number[] = [];
+    for (let i = from, zeros = 0; i < from + size; i++) {
+      if (zeros >= 2 && film[i] === 3) {
+        zeros = 0;
+        continue;
+      }
+      if (zeros >= 2 && film[i] < 3) return null; // reads as the start of something else
+      where.push(i);
+      zeros = film[i] === 0 ? zeros + 1 : 0;
     }
-    at.push(i);
-    zeros = film[i] === 0 ? zeros + 1 : 0;
-  }
+    return where;
+  };
+  const at = plain();
+  if (!at) return false;
   let p = 8;
   const bit = () => {
     if (p >= at.length * 8) throw new RangeError("header ended early");
@@ -81,14 +87,23 @@ export function agreeOnColour(film: Uint8Array): boolean {
     if (!bit()) return false;
     bits(3);
     if (bit() === said.full) return false;
-    p--;
-    put(said.full, 1);
-    if (bit()) {
-      put(said.primaries, 8);
-      put(said.transfer, 8);
-      put(said.matrix, 8);
+    // New colours can leave one of those 3s where none belongs. Then change
+    // only the range, which is what shows; if even that won't fit, nothing.
+    const flag = p - 1;
+    const before = film.slice(from, from + size);
+    for (const colours of [true, false]) {
+      p = flag;
+      put(said.full, 1);
+      if (bit() && colours) {
+        put(said.primaries, 8);
+        put(said.transfer, 8);
+        put(said.matrix, 8);
+      }
+      const now = plain();
+      if (now?.length === at.length && now.every((x, i) => x === at[i])) return true;
+      film.set(before, from);
     }
-    return true;
+    return false;
   } catch {
     return false;
   }

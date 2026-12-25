@@ -31,7 +31,7 @@ What the provider does with this is covered by its own terms and privacy policy.
 
 ## Removing your data
 
-Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
+Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
 
 ## Children
 
