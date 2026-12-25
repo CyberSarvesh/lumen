@@ -1,0 +1,202 @@
+{
+  "lumen_pack": 1,
+  "title": "Statistics",
+  "by": "Lumen",
+  "about": "From describing data to testing a claim with it. No calculus needed.",
+  "ideas": [
+    {
+      "name": "Population and Sample",
+      "subject": "maths",
+      "about": "The population is everyone or everything the question is about. A sample is the part you measured to learn about the rest."
+    },
+    {
+      "name": "Mean, Median and Mode",
+      "subject": "maths",
+      "about": "Three ways to give a typical value. A few extreme values pull the mean a long way and barely move the median."
+    },
+    {
+      "name": "Standard Deviation",
+      "subject": "maths",
+      "about": "A typical distance of the values from their mean, in the same units as the data. It is the square root of the variance.",
+      "rests_on": [
+        "Mean, Median and Mode"
+      ]
+    },
+    {
+      "name": "Histograms",
+      "subject": "maths",
+      "about": "Bars showing how data is spread across ranges. The area of a bar, not always its height, shows how much data is in it."
+    },
+    {
+      "name": "Sampling Bias",
+      "subject": "maths",
+      "about": "When the way a sample is chosen favours some answers. Taking a bigger sample the same way does not remove it.",
+      "rests_on": [
+        "Population and Sample"
+      ]
+    },
+    {
+      "name": "Basic Probability",
+      "subject": "maths",
+      "about": "A number from 0 to 1 for how likely something is. For repeatable events it is the share of times it happens in the long run."
+    },
+    {
+      "name": "Conditional Probability",
+      "subject": "maths",
+      "about": "The probability of one thing given that another has happened. The chance of A given B is usually not the chance of B given A.",
+      "rests_on": [
+        "Basic Probability"
+      ]
+    },
+    {
+      "name": "Independent Events",
+      "subject": "maths",
+      "about": "Events where knowing one tells you nothing about the other. Then the chance of both is the two probabilities multiplied.",
+      "rests_on": [
+        "Conditional Probability"
+      ]
+    },
+    {
+      "name": "Bayes' Theorem",
+      "subject": "maths",
+      "about": "How to turn the chance of the evidence given a cause into the chance of the cause given the evidence. How common the cause was to begin with matters.",
+      "rests_on": [
+        "Conditional Probability"
+      ]
+    },
+    {
+      "name": "Random Variables",
+      "subject": "maths",
+      "about": "A number whose value depends on chance, such as the total of two dice, together with how likely each value is.",
+      "rests_on": [
+        "Basic Probability"
+      ]
+    },
+    {
+      "name": "Expected Value",
+      "subject": "maths",
+      "about": "The long-run average of a random variable: each value times its probability, added up. It need not be a value that can happen.",
+      "rests_on": [
+        "Random Variables",
+        "Mean, Median and Mode"
+      ]
+    },
+    {
+      "name": "Binomial Distribution",
+      "subject": "maths",
+      "about": "How many successes to expect in a fixed number of independent tries that each succeed with the same probability.",
+      "rests_on": [
+        "Independent Events",
+        "Expected Value"
+      ]
+    },
+    {
+      "name": "Normal Distribution",
+      "subject": "maths",
+      "about": "A symmetric bell curve set by its mean and standard deviation. About 68% lies within one standard deviation and 95% within two.",
+      "rests_on": [
+        "Random Variables",
+        "Standard Deviation",
+        "Histograms"
+      ]
+    },
+    {
+      "name": "Z-Scores",
+      "subject": "maths",
+      "about": "How many standard deviations a value is from the mean. It lets you compare values measured on different scales.",
+      "rests_on": [
+        "Normal Distribution"
+      ]
+    },
+    {
+      "name": "Sampling Distribution",
+      "subject": "maths",
+      "about": "How a statistic, such as the mean, would vary if you took many samples of the same size from the same population.",
+      "rests_on": [
+        "Population and Sample",
+        "Random Variables"
+      ]
+    },
+    {
+      "name": "Standard Error",
+      "subject": "maths",
+      "about": "The standard deviation of a sampling distribution. For a mean it shrinks with the square root of the sample size: four times the data halves it.",
+      "rests_on": [
+        "Sampling Distribution",
+        "Standard Deviation"
+      ],
+      "contrasts_with": [
+        "Standard Deviation"
+      ]
+    },
+    {
+      "name": "Central Limit Theorem",
+      "subject": "maths",
+      "about": "Means of large enough independent samples are close to normally distributed, whatever the shape of the data, if its variance is finite.",
+      "rests_on": [
+        "Sampling Distribution",
+        "Normal Distribution"
+      ]
+    },
+    {
+      "name": "Confidence Intervals",
+      "subject": "maths",
+      "about": "A range made so that, over many samples, a set share of such ranges (often 95%) contains the true value. It isn't the chance for this one range.",
+      "rests_on": [
+        "Standard Error",
+        "Central Limit Theorem"
+      ]
+    },
+    {
+      "name": "Hypothesis Testing",
+      "subject": "maths",
+      "about": "Assume there is no effect, then ask how surprising the data would be. Failing to reject that assumption does not prove it.",
+      "rests_on": [
+        "Sampling Distribution",
+        "Standard Error"
+      ]
+    },
+    {
+      "name": "P-Values",
+      "subject": "maths",
+      "about": "The probability of data at least this extreme if there were no effect. It is not the probability that there is no effect.",
+      "rests_on": [
+        "Hypothesis Testing",
+        "Conditional Probability"
+      ]
+    },
+    {
+      "name": "Type I and Type II Errors",
+      "subject": "maths",
+      "about": "A type I error finds an effect that isn't there. A type II error misses one that is. For a given sample, fewer of one means more of the other.",
+      "rests_on": [
+        "Hypothesis Testing"
+      ]
+    },
+    {
+      "name": "Correlation",
+      "subject": "maths",
+      "about": "How closely two quantities follow a straight line, from -1 to 1. A strong curved pattern can still score near 0.",
+      "rests_on": [
+        "Standard Deviation"
+      ]
+    },
+    {
+      "name": "Correlation and Causation",
+      "subject": "maths",
+      "about": "Two things can move together because one causes the other, because something else drives both, or by chance. Correlation alone can't say which.",
+      "rests_on": [
+        "Correlation",
+        "Sampling Bias"
+      ]
+    },
+    {
+      "name": "Linear Regression",
+      "subject": "maths",
+      "about": "The straight line that makes the squared vertical distances to the points as small as possible in total. It is risky outside the range of the data.",
+      "rests_on": [
+        "Correlation"
+      ]
+    }
+  ]
+}

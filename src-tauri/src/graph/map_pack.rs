@@ -412,6 +412,29 @@ mod tests {
         assert!(other.add_pack(&again.title, again.ideas).is_err());
     }
 
+    /// Every pack people have shared must open cleanly on an empty map.
+    #[test]
+    fn the_shared_packs_are_sound() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../map-packs");
+        let mut titles = HashSet::new();
+        for file in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
+            let name = file.file_name().unwrap().to_string_lossy().to_string();
+            if name == "README.md" {
+                continue;
+            }
+            assert!(name.ends_with(".lumen.json"), "{name}: a pack's file name ends in .lumen.json");
+            let pack = read(&std::fs::read_to_string(&file).unwrap(), &[]).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(pack.problems.is_empty(), "{name}:\n{}", pack.problems.join("\n"));
+            assert!(!pack.about.is_empty(), "{name}: say who the pack is for in \"about\"");
+            for i in &pack.ideas {
+                assert!(!i.about.is_empty(), "{name}: {} has no \"about\"", i.name);
+            }
+            assert!(titles.insert(key(&pack.title)), "{name}: another pack is already called {}", pack.title);
+            GraphStore::open_memory().unwrap().add_pack(&pack.title, pack.ideas).unwrap();
+        }
+        assert!(titles.len() >= 2);
+    }
+
     #[test]
     fn nothing_about_the_learner_goes_out() {
         let s = store();

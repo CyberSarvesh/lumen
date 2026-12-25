@@ -1,0 +1,255 @@
+{
+  "lumen_pack": 1,
+  "title": "Mechanics",
+  "by": "Lumen",
+  "about": "Motion, forces, energy and momentum, for the last years of school or a first university course.",
+  "ideas": [
+    {
+      "name": "Vectors",
+      "subject": "maths",
+      "about": "Quantities with a size and a direction. They add tip to tail, and any one can be split into perpendicular parts."
+    },
+    {
+      "name": "Displacement",
+      "subject": "physics",
+      "about": "How far and in which direction something is from where it started. Unlike distance travelled, it can be zero after a long trip.",
+      "rests_on": [
+        "Vectors"
+      ]
+    },
+    {
+      "name": "Velocity",
+      "subject": "physics",
+      "about": "How fast displacement changes, with its direction. Speed is only its size.",
+      "rests_on": [
+        "Displacement"
+      ]
+    },
+    {
+      "name": "Acceleration",
+      "subject": "physics",
+      "about": "How fast velocity changes. Slowing down and turning at a steady speed are both accelerations.",
+      "rests_on": [
+        "Velocity"
+      ]
+    },
+    {
+      "name": "Motion Graphs",
+      "subject": "physics",
+      "about": "On a displacement-time graph the slope is velocity. On a velocity-time graph the slope is acceleration and the area is displacement.",
+      "rests_on": [
+        "Velocity",
+        "Acceleration"
+      ]
+    },
+    {
+      "name": "Constant Acceleration Equations",
+      "subject": "physics",
+      "about": "Equations linking displacement, start and end velocity, acceleration and time. They hold only while the acceleration stays the same.",
+      "rests_on": [
+        "Acceleration",
+        "Motion Graphs"
+      ]
+    },
+    {
+      "name": "Projectile Motion",
+      "subject": "physics",
+      "about": "Sideways and vertical motion happen independently. Without air resistance the sideways velocity stays the same while gravity changes the vertical one.",
+      "rests_on": [
+        "Constant Acceleration Equations",
+        "Vectors"
+      ]
+    },
+    {
+      "name": "Mass",
+      "subject": "physics",
+      "about": "How much an object resists being accelerated, in kilograms. It is the same everywhere, unlike weight."
+    },
+    {
+      "name": "Force",
+      "subject": "physics",
+      "about": "A push or pull from one object on another, in newtons. It has a direction, so forces add as vectors.",
+      "rests_on": [
+        "Vectors"
+      ]
+    },
+    {
+      "name": "Weight",
+      "subject": "physics",
+      "about": "The force of gravity on an object: its mass times the gravitational field strength, about 9.8 N/kg near the Earth's surface.",
+      "rests_on": [
+        "Mass",
+        "Force"
+      ],
+      "contrasts_with": [
+        "Mass"
+      ]
+    },
+    {
+      "name": "Free-Body Diagrams",
+      "subject": "physics",
+      "about": "A drawing of one object with every force acting on it, and none of the forces it exerts on other things.",
+      "rests_on": [
+        "Force"
+      ]
+    },
+    {
+      "name": "Newton's First Law",
+      "subject": "physics",
+      "about": "With no resultant force, an object at rest stays at rest and a moving one keeps the same velocity. Motion needs no force to keep it going.",
+      "rests_on": [
+        "Force",
+        "Velocity"
+      ]
+    },
+    {
+      "name": "Newton's Second Law",
+      "subject": "physics",
+      "about": "For a fixed mass, the resultant force equals mass times acceleration, and the acceleration is in the direction of that force.",
+      "rests_on": [
+        "Newton's First Law",
+        "Mass",
+        "Acceleration",
+        "Free-Body Diagrams"
+      ]
+    },
+    {
+      "name": "Newton's Third Law",
+      "subject": "physics",
+      "about": "When A pushes B, B pushes A equally hard the other way. The two forces act on different objects, so they never cancel on one.",
+      "rests_on": [
+        "Force"
+      ]
+    },
+    {
+      "name": "Friction",
+      "subject": "physics",
+      "about": "A force along a surface that opposes sliding. When still it matches the push up to a limit; when sliding it is roughly the coefficient times the normal force.",
+      "rests_on": [
+        "Free-Body Diagrams"
+      ]
+    },
+    {
+      "name": "Terminal Velocity",
+      "subject": "physics",
+      "about": "Drag grows with speed. When it balances the weight of a falling object, the acceleration is zero and the speed stops changing.",
+      "rests_on": [
+        "Weight",
+        "Newton's Second Law"
+      ]
+    },
+    {
+      "name": "Inclined Planes",
+      "subject": "physics",
+      "about": "On a slope, split the weight into a part along the surface and a part into it. The first drives sliding; the second sets the normal force.",
+      "rests_on": [
+        "Newton's Second Law",
+        "Weight",
+        "Friction"
+      ]
+    },
+    {
+      "name": "Moments",
+      "subject": "physics",
+      "about": "The turning effect of a force: its size times the perpendicular distance from the pivot to its line of action.",
+      "rests_on": [
+        "Force"
+      ]
+    },
+    {
+      "name": "Equilibrium",
+      "subject": "physics",
+      "about": "An object is in equilibrium when the resultant force and the resultant moment on it are both zero.",
+      "rests_on": [
+        "Moments",
+        "Newton's First Law",
+        "Free-Body Diagrams"
+      ]
+    },
+    {
+      "name": "Work",
+      "subject": "physics",
+      "about": "Energy transferred by a force: force times displacement times the cosine of the angle between them. A force at right angles to the motion does none.",
+      "rests_on": [
+        "Force",
+        "Displacement"
+      ]
+    },
+    {
+      "name": "Kinetic Energy",
+      "subject": "physics",
+      "about": "The energy of motion, half the mass times the speed squared. Doubling the speed gives four times as much.",
+      "rests_on": [
+        "Work",
+        "Newton's Second Law",
+        "Constant Acceleration Equations"
+      ]
+    },
+    {
+      "name": "Gravitational Potential Energy",
+      "subject": "physics",
+      "about": "Energy stored by height in a gravitational field. Near the ground a change in it is weight times change in height.",
+      "rests_on": [
+        "Work",
+        "Weight"
+      ]
+    },
+    {
+      "name": "Conservation of Mechanical Energy",
+      "subject": "physics",
+      "about": "When only gravity and springs do work, kinetic plus potential energy stays the same. Friction transfers some of it to heat.",
+      "rests_on": [
+        "Kinetic Energy",
+        "Gravitational Potential Energy"
+      ]
+    },
+    {
+      "name": "Power",
+      "subject": "physics",
+      "about": "How fast energy is transferred, in watts. For a force along the motion it is force times velocity.",
+      "rests_on": [
+        "Work",
+        "Velocity"
+      ]
+    },
+    {
+      "name": "Momentum",
+      "subject": "physics",
+      "about": "Mass times velocity. It has a direction, so two objects moving opposite ways can have a total of zero.",
+      "rests_on": [
+        "Mass",
+        "Velocity"
+      ],
+      "contrasts_with": [
+        "Kinetic Energy"
+      ]
+    },
+    {
+      "name": "Impulse",
+      "subject": "physics",
+      "about": "Force times the time it acts, which equals the change in momentum. Stretching a collision over more time lowers the force.",
+      "rests_on": [
+        "Momentum",
+        "Newton's Second Law"
+      ]
+    },
+    {
+      "name": "Conservation of Momentum",
+      "subject": "physics",
+      "about": "With no outside resultant force, the total momentum of a group of objects stays the same, even when kinetic energy does not.",
+      "rests_on": [
+        "Impulse",
+        "Newton's Third Law"
+      ]
+    },
+    {
+      "name": "Circular Motion",
+      "subject": "physics",
+      "about": "At a steady speed round a circle the velocity still changes direction, so there is an acceleration towards the centre: speed squared over radius.",
+      "rests_on": [
+        "Newton's Second Law",
+        "Vectors"
+      ]
+    }
+  ]
+}
