@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronUp, Eraser, MessagesSquare } from "lucide-react";
+import { Check, Eraser, MessagesSquare } from "lucide-react";
 import { PACKS, type PackId } from "../lib/demoPacks";
 
 interface PreviewMenuProps {
@@ -79,7 +79,6 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
         title="Browser preview: demo data, choices for trying Lumen without the desktop app"
       >
         Preview
-        <ChevronUp size={11} strokeWidth={2} aria-hidden="true" />
       </button>
 
       {open && (

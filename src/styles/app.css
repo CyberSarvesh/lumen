@@ -753,8 +753,7 @@ input[type="range"]:disabled {
 .rail-preview {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 6px 3px 8px;
+  padding: 3px 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
   background: none;
@@ -765,19 +764,11 @@ input[type="range"]:disabled {
   transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
 }
 
-.rail-preview svg {
-  transition: transform 260ms var(--spring);
-}
-
 .rail-preview:hover,
 .rail-preview.is-open {
   color: var(--text-soft);
   border-color: var(--line-strong);
   background: color-mix(in srgb, var(--surface-raised) 50%, transparent);
-}
-
-.rail-preview.is-open svg {
-  transform: rotate(180deg);
 }
 
 .preview-pop {
@@ -1214,6 +1205,17 @@ input[type="range"]:disabled {
   border-radius: var(--r-pill);
   background: var(--glass-strong);
   backdrop-filter: blur(14px);
+}
+
+/* The button fills the end of the pill, so it takes the pill's own curve. */
+.notice .btn {
+  border-color: transparent;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.notice .btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
 }
 
 .notice-what {

@@ -377,7 +377,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         ? { l: 150, r: 140, t: 56, b: 36 }
         : L === "radiant"
           ? { l: 96, r: 96, t: 64, b: 44 }
-          : { l: 110, r: 110, t: 40, b: 36 };
+          : { l: 110, r: 110, t: 64, b: 36 };
     const bw = Math.max(x1 - x0, 0.01);
     const bh = Math.max(y1 - y0, 0.01);
     const k = clamp(Math.min((u.x1 - u.x0 - pad.l - pad.r) / bw, (u.y1 - u.y0 - pad.t - pad.b) / bh), 60, 2400);
