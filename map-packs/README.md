@@ -18,9 +18,11 @@ The file holds the ideas you ticked, their descriptions, the links between them,
 ## Share it with everyone
 
 1. [Open an issue](https://github.com/CyberSarvesh/lumen/issues/new) saying what the pack covers and who it is for, so two people don't make the same one.
-2. Add your file on the [upload page](https://github.com/CyberSarvesh/lumen/upload/main/map-packs). GitHub makes your own copy of the project and offers to open a pull request.
+2. Open your file in a text editor such as Notepad, and copy everything in it.
+3. Open a [new file page](https://github.com/CyberSarvesh/lumen/new/main/map-packs). If GitHub asks to make your own copy of the project (a fork), say yes.
+4. Name the file as Lumen did, such as `mechanics.lumen.json`, paste, and propose the change. GitHub then offers to open a pull request.
 
-If GitHub is new to you, paste the contents of the file into the issue instead and say so. Someone will add it for you.
+If that is a lot, paste the contents of the file into the issue instead and say so. Someone will add it for you.
 
 By sharing a pack here you agree to publish it under the project's [MIT license](../LICENSE).
 
@@ -28,7 +30,7 @@ By sharing a pack here you agree to publish it under the project's [MIT license]
 
 - **It is true.** A wrong fact, or a wrong "you need this before that", is a bug.
 - **Your own words.** Don't copy from a textbook, a website or an exam board's syllabus.
-- **Descriptions a learner can read.** One or two plain sentences. If people often get the idea wrong, say what it is not.
+- **Descriptions a learner can read.** One or two plain sentences for every idea, and a line on who the pack is for. A pack shared here needs both. If people often get the idea wrong, say what it is not.
 - **"Rests on" means needed.** Use it only when the first idea is truly needed to understand the second. It decides where the tutor starts.
 - **One course or topic, about 10 to 60 ideas.** Every link is to an idea in the same pack.
 

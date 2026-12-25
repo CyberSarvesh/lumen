@@ -84,7 +84,7 @@
     {
       "name": "Binomial Distribution",
       "subject": "maths",
-      "about": "How many successes to expect in a fixed number of independent tries that each succeed with the same probability.",
+      "about": "How likely each possible number of successes is, in a fixed number of independent tries that each succeed with the same probability.",
       "rests_on": [
         "Independent Events",
         "Expected Value"
