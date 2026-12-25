@@ -23,7 +23,7 @@ import type { FullGraphResponse, LearningPathResponse, MasteryPoint, SimilarIdea
 import { api } from "../lib/tauri";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { layoutConcepts, masteryWord } from "../lib/light";
-import { growthOf, masteriesAfter, stepMs } from "../lib/growth";
+import { canReplay, growthOf, masteriesAfter, stepMs } from "../lib/growth";
 import { HEAD_W, SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
@@ -182,7 +182,7 @@ export const MapView: React.FC<MapViewProps> = ({
   }, [shown, history]);
   const [grow, setGrow] = useState<{ at: number; playing: boolean } | null>(null);
   const [sharing, setSharing] = useState(false);
-  const canGrow = growth.steps.length >= 3;
+  const canGrow = canReplay(growth);
   const growEnd = growth.steps.length + 1;
   const then = useMemo(() => (grow && grow.at < growEnd ? masteriesAfter(growth, grow.at) : null), [grow, growth, growEnd]);
   const masteryNow = (c: { id: string; mastery: number }) => then?.get(c.id) ?? c.mastery;
@@ -220,7 +220,11 @@ export const MapView: React.FC<MapViewProps> = ({
   useEffect(() => {
     if (!showRequest) return;
     if (showRequest === "share") setSharing(true);
-    else if (canGrow) startGrowing();
+    else {
+      // One subject may have too little to play; the whole map has enough.
+      if (!canGrow) setSubject(null);
+      startGrowing();
+    }
     onShown?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showRequest]);

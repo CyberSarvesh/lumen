@@ -625,7 +625,9 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       frameNo++;
       const canvas = canvasRef.current;
       const { w, h } = size.current;
-      if (!canvas || w === 0 || bodies.current.size === 0 || P.current.still) return;
+      if (!canvas || w === 0 || bodies.current.size === 0) return;
+      // Covered from the start, it still draws itself in once.
+      if (P.current.still && frameNo > 120) return;
       const p = P.current;
       const pl = pal.current ?? (pal.current = readPalette());
       const night = pl.night;

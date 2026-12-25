@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Film, ImageDown, X } from "lucide-react";
 import type { FullGraphResponse } from "../types/lumen";
 import { api, isTauriRuntime } from "../lib/tauri";
-import type { Growth } from "../lib/growth";
+import { canReplay, type Growth } from "../lib/growth";
 import { SHAPES, drawPicture, pictureScene, type PictureShape } from "../lib/skyPicture";
 import { filmMs, filmType, recordFilm } from "../lib/skyFilm";
 import { SlidingThumb } from "./SlidingThumb";
@@ -33,7 +33,7 @@ export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onCl
   const [note, setNote] = useState<{ text: string; saved?: boolean; bad?: boolean } | null>(null);
   const stop = useRef<AbortController | null>(null);
   const scene = useMemo(() => pictureScene(graph.concepts, graph.edges), [graph]);
-  const canFilm = growth.steps.length >= 3 && filmType() !== null;
+  const canFilm = canReplay(growth) && filmType() !== null;
   const { w, h } = SHAPES[shape];
 
   useEffect(() => {

@@ -46,6 +46,9 @@ export function growthOf(concepts: ConceptNode[], history: MasteryPoint[], depth
   return { start, steps };
 }
 
+/** Two lights make no story: a history is worth playing from three. */
+export const canReplay = (g: Growth) => g.steps.length >= 3;
+
 /** Everyone's mastery once the first `n` steps have happened. */
 export function masteriesAfter(g: Growth, n: number): Map<string, number> {
   const m = new Map(g.start);

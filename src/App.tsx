@@ -3,6 +3,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
+import { canReplay, growthOf } from "./lib/growth";
 import { api, isTauriRuntime, onTauriEvent } from "./lib/tauri";
 import type {
   StartState,
@@ -985,6 +986,8 @@ export const App: React.FC = () => {
     [graph, focusId, path]
   );
 
+  const hasMap = !!graph?.concepts.length;
+  const canGrow = useMemo(() => !!graph && canReplay(growthOf(graph.concepts, history)), [graph, history]);
   const paletteActions: PaletteAction[] = useMemo(
     () => [
       { id: "new-lesson", group: "Do", icon: <Plus {...ICON} />, label: "New lesson", hint: "Ctrl+Shift+L", run: () => void startLesson() },
@@ -1001,8 +1004,8 @@ export const App: React.FC = () => {
         },
       },
       { id: "review", group: "Do", icon: <Flame {...ICON} />, label: "Review what's fading", run: () => setShowReview(true) },
-      ...(graph?.concepts.length
-        ? (["grow", "share"] as const).map((what) => ({
+      ...(hasMap
+        ? (canGrow ? (["grow", "share"] as const) : (["share"] as const)).map((what) => ({
             id: what,
             group: "Do",
             icon: what === "grow" ? <Play {...ICON} /> : <Share2 {...ICON} />,
@@ -1063,7 +1066,7 @@ export const App: React.FC = () => {
         run: () => chooseTheme({ ...choice, id: t.id }),
       })),
     ],
-    [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson]
+    [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson, hasMap, canGrow]
   );
 
   const windowTitle =
