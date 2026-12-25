@@ -147,11 +147,15 @@ export interface VaultSuggestion {
   after: string;
   reason: string;
   created_at: string;
+  /** The AI app that suggested it, when it wasn't Lumen's tutor. */
+  via?: string;
 }
 
 /** Other AI apps using this map, over MCP. */
 export interface AiAppsStatus {
   on: boolean;
+  /** They may read notes and suggest edits too. */
+  notes: boolean;
   /** What to paste into the app's settings; null when the helper isn't installed. */
   setup: string | null;
   /** The last app to ask for something since Lumen opened. */
@@ -237,6 +241,8 @@ export interface TutorTurn {
   timestamp: string;
   /** Written by the browser preview's scripted demo tutor, not a model. */
   demo?: boolean;
+  /** The connected AI app that put this here, when it wasn't the tutor. */
+  via?: string;
 }
 
 /** A provider id from the table in src-tauri/src/agent/keychain.rs. */

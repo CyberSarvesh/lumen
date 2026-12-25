@@ -158,7 +158,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                 </Row>
                 <p className="set-note">
                   Everything stays on this computer. What you say to the tutor is sent to the provider you chose, or
-                  stays here too with a local model. An AI app you connect can read your map, and add answers and ideas.
+                  stays here too with a local model. An AI app you connect can read your map, add answers and ideas, and use the instruments; it sees your notes only if you let it.
                 </p>
               </>
             )}
@@ -219,9 +219,9 @@ const AiApps: React.FC = () => {
     api.getAiApps().then(setStatus, (e) => setSaid(String(e)));
   }, []);
 
-  const turn = (on: boolean) => {
+  const turn = (on: boolean, notes: boolean) => {
     setSaid(null);
-    api.setAiApps(on).then(setStatus, (e) => setSaid(String(e)));
+    api.setAiApps(on, notes).then(setStatus, (e) => setSaid(String(e)));
   };
   const copy = (setup: string) =>
     navigator.clipboard.writeText(setup).then(
@@ -241,10 +241,24 @@ const AiApps: React.FC = () => {
             : "Let an AI app you already use, such as Claude, teach from your map and record your answers. No API key needed."
         }
       >
-        <button type="button" className="btn btn-sm" aria-pressed={on} disabled={!status} onClick={() => turn(!on)}>
+        <button type="button" className="btn btn-sm" aria-pressed={on} disabled={!status} onClick={() => turn(!on, status?.notes ?? false)}>
           {on ? "Turn off" : "Turn on"}
         </button>
       </Row>
+      {on && (
+        <Row
+          title="Let them read your notes"
+          hint={
+            status?.notes
+              ? "They can read any note and suggest changes. You accept or reject each one."
+              : "Off. Turn it on for help with your notes: each change they suggest waits for you to accept it."
+          }
+        >
+          <button type="button" className="btn btn-sm" aria-pressed={status?.notes} onClick={() => turn(true, !status?.notes)}>
+            {status?.notes ? "Turn off" : "Turn on"}
+          </button>
+        </Row>
+      )}
       {on && (
         <Row
           title="Connect an app"

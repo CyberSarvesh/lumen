@@ -708,16 +708,23 @@ fn switch_mcp(app: &AppHandle, on: bool) -> anyhow::Result<()> {
     if line.is_some() {
         return Ok(());
     }
-    let (app, store, last) = (app.clone(), state.store.clone(), state.mcp_last.clone());
+    let (app, last) = (app.clone(), state.mcp_last.clone());
     let handler = move |ask: &mcp::link::Ask| {
         if let Ok(mut l) = last.lock() {
             *l = Some((ask.app.clone(), Utc::now().to_rfc3339()));
         }
-        match mcp::tools::call(&store, &ask.app, &ask.tool, &ask.args) {
+        let state = app.state::<AppState>();
+        let desk = mcp::tools::Desk {
+            store: state.store.clone(),
+            notes: mcp::sees_notes().then(vault::vault_dir),
+            instruments: state.manifests.lock().map(|m| m.clone()).unwrap_or_default(),
+            showing: state.active_components.lock().map(|c| c.clone()).unwrap_or_default(),
+        };
+        match mcp::tools::call(&desk, &ask.app, &ask.tool, &ask.args) {
             Ok((result, events)) => {
                 if ask.tool == "add_idea" {
                     // A [[link]] in a note may name this idea now.
-                    store.mirror_vault(&vault::vault_dir());
+                    desk.store.mirror_vault(&vault::vault_dir());
                 }
                 for (event, payload) in events {
                     let _ = app.emit(event, payload);
@@ -736,15 +743,16 @@ fn get_mcp_status(state: State<AppState>) -> JsonValue {
     let last = state.mcp_last.lock().ok().and_then(|l| l.clone());
     json!({
         "on": state.mcp.lock().is_ok_and(|l| l.is_some()),
+        "notes": mcp::sees_notes(),
         "setup": mcp::setup(),
         "last": last.map(|(app, at)| json!({ "app": app, "at": at })),
     })
 }
 
 #[tauri::command]
-fn set_mcp(app: AppHandle, state: State<AppState>, on: bool) -> Result<JsonValue, String> {
+fn set_mcp(app: AppHandle, state: State<AppState>, on: bool, notes: bool) -> Result<JsonValue, String> {
     switch_mcp(&app, on).map_err(|e| e.to_string())?;
-    mcp::set_on(on).map_err(|e| e.to_string())?;
+    mcp::set_switches(on, notes).map_err(|e| e.to_string())?;
     Ok(get_mcp_status(state))
 }
 

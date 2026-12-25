@@ -14,6 +14,8 @@ interface RailProps {
   onOpenPalette: () => void;
   keyConfigured: boolean;
   lessonActive: boolean;
+  /** Suggested note changes nobody has looked at yet. */
+  waiting: number;
   preview: boolean;
   /** The browser preview's own menu (dataset, reset, demo tutor); preview only. */
   previewMenu?: React.ReactNode;
@@ -36,6 +38,7 @@ export const Rail: React.FC<RailProps> = ({
   onOpenPalette,
   keyConfigured,
   lessonActive,
+  waiting,
   preview,
   previewMenu,
 }) => {
@@ -74,6 +77,9 @@ export const Rail: React.FC<RailProps> = ({
             <span>{label}</span>
             {id === "lesson" && lessonActive && view !== "lesson" && (
               <i className="rail-live" aria-label="in progress" />
+            )}
+            {id === "notes" && waiting > 0 && view !== "notes" && (
+              <i className="rail-live" role="img" aria-label={`${waiting} suggested ${waiting === 1 ? "change" : "changes"} to look at`} />
             )}
           </button>
         ))}

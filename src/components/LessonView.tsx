@@ -42,7 +42,7 @@ interface Driven {
 }
 
 /** What the tutor last showed on each instrument, and in which reply. */
-type Shown = Record<string, { turn: string; steps: string[] }>;
+type Shown = Record<string, { turn: string; by: string; steps: string[] }>;
 
 const CHIPS = [
   { label: "Explain it differently", text: "Explain that another way, from a different angle." },
@@ -162,7 +162,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     setShown((all) => {
       const was = all[a.componentId];
       const steps = was?.turn === turn ? was.steps : [];
-      return { ...all, [a.componentId]: { turn, steps: steps.includes(step) ? steps : [...steps, step] } };
+      return { ...all, [a.componentId]: { turn, by: a.via ?? "Lumen", steps: steps.includes(step) ? steps : [...steps, step] } };
     });
     const frame = requestAnimationFrame(() => {
       const el = document.getElementById(`instrument-${a.componentId}`);
@@ -302,7 +302,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               <figcaption className="instrument-shown" aria-live="polite">
                 <span className="trace-dot" aria-hidden="true" />
                 <span>
-                  <strong>Lumen is showing you:</strong> {said.steps.join(" · ")}
+                  <strong>{said.by} is showing you:</strong> {said.steps.join(" · ")}
                 </span>
               </figcaption>
             )}
@@ -391,6 +391,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
           Demo tutor <span>· scripted, not a model</span>
         </p>
       )}
+      {turn.via && <p className="demo-tag">From {turn.via}</p>}
       {turn.tools.length > 0 && <ToolTrace tools={turn.tools} />}
       {turn.text ? (
         <LiveProse content={turn.text} matcher={matcher} writing={live || turn.id === p.uncheckedId} />

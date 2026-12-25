@@ -542,7 +542,7 @@ pub fn execute_tool(
             let path = input.get("path").and_then(|v| v.as_str()).unwrap_or("");
             let body = input.get("markdown").and_then(|v| v.as_str()).unwrap_or("");
             let reason = input.get("reason").and_then(|v| v.as_str()).unwrap_or("");
-            vault::suggest_edit(&vault::vault_dir(), path, body, reason).map(|s| {
+            vault::suggest_edit(&vault::vault_dir(), path, body, reason, None).map(|s| {
                 let _ = app.emit("vault:suggestion", &s);
                 json!({ "status": "waiting_for_learner", "suggestion_id": s.id, "note": "The learner will accept or reject this; do not assume it was applied." })
             })

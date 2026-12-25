@@ -40,6 +40,9 @@ pub struct VaultSuggestion {
     pub after: String,
     pub reason: String,
     pub created_at: String,
+    /// The AI app that suggested it, when it wasn't Lumen's own tutor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
 }
 
 pub fn vault_dir() -> PathBuf {
@@ -471,7 +474,7 @@ pub fn create_note(dir: &Path, title: &str, concept: Option<&str>, body: &str) -
 }
 
 /// File a suggested rewrite of a note's body. The front matter is kept as is.
-pub fn suggest_edit(dir: &Path, name: &str, new_body: &str, reason: &str) -> Result<VaultSuggestion> {
+pub fn suggest_edit(dir: &Path, name: &str, new_body: &str, reason: &str, via: Option<&str>) -> Result<VaultSuggestion> {
     let note = read_note(dir, name)?;
     // Keep the note's own line endings: a CRLF note stays CRLF, so the review
     // shows only the lines that really change.
@@ -493,6 +496,7 @@ pub fn suggest_edit(dir: &Path, name: &str, new_body: &str, reason: &str) -> Res
         after,
         reason: reason.trim().to_string(),
         created_at: Utc::now().to_rfc3339(),
+        via: via.map(str::to_string),
     };
     atomic_write(&suggestions_dir(dir).join(format!("{}.json", s.id)), &serde_json::to_string_pretty(&s)?)?;
     Ok(s)
@@ -587,7 +591,7 @@ mod tests {
         let d = tmp();
         let a = create_note(&d, "Slope", None, "Rise over run.").unwrap();
         let b = create_note(&d, "Derivative", None, "The [[slope]] at a point, see [[Slope|it]] and [[Slope#Sign]].\n`[[Slope]]` stays.\n```\n[[Slope]]\n```").unwrap();
-        suggest_edit(&d, &a.path, "Rise over run, the gradient.", "clearer").unwrap();
+        suggest_edit(&d, &a.path, "Rise over run, the gradient.", "clearer", None).unwrap();
         let r = retitle_note(&d, &a.path, "Gradient of a line").unwrap();
         assert_eq!(r.note.path, "gradient-of-a-line.md");
         assert_eq!(r.note.title, "Gradient of a line");
@@ -616,7 +620,7 @@ mod tests {
         let n = create_note(&d, "Slope", Some("slope"), "---\ntitle: Slope\n---\n\nRise over run.").unwrap();
         assert_eq!(n.content.matches("---").count(), 2, "{}", n.content);
         assert!(n.content.ends_with("Rise over run.\n"));
-        let s = suggest_edit(&d, &n.path, "```markdown\n---\ntitle: Slope\nconcept: slope\n---\n\nRise over run, again.\n```", "x").unwrap();
+        let s = suggest_edit(&d, &n.path, "```markdown\n---\ntitle: Slope\nconcept: slope\n---\n\nRise over run, again.\n```", "x", None).unwrap();
         assert_eq!(s.after.matches("---").count(), 2, "{}", s.after);
         assert!(s.after.contains("Rise over run, again."));
         assert!(!s.after.contains("```"));
@@ -668,7 +672,7 @@ mod tests {
         create_note(&d, "Slope", Some("slope"), "Rise over run.").unwrap();
 
         // Accept: front matter kept, body replaced.
-        let s = suggest_edit(&d, "slope.md", "Rise over run, with an example.", "add an example").unwrap();
+        let s = suggest_edit(&d, "slope.md", "Rise over run, with an example.", "add an example", None).unwrap();
         assert_eq!(list_suggestions(&d).unwrap().len(), 1);
         let n = resolve_suggestion(&d, &s.id, true).unwrap().unwrap();
         assert_eq!(n.concept.as_deref(), Some("slope"));
@@ -676,7 +680,7 @@ mod tests {
         assert!(list_suggestions(&d).unwrap().is_empty());
 
         // Conflict: the learner edited after the suggestion, so it is not applied.
-        let s2 = suggest_edit(&d, "slope.md", "Something else.", "rewrite").unwrap();
+        let s2 = suggest_edit(&d, "slope.md", "Something else.", "rewrite", None).unwrap();
         write_note(&d, "slope.md", &format!("{}My own words.\n", front_matter_block(&n.content))).unwrap();
         assert!(resolve_suggestion(&d, &s2.id, true).is_err());
         assert_eq!(read_note(&d, "slope.md").unwrap().body.trim(), "My own words.");
@@ -687,7 +691,7 @@ mod tests {
         assert!(list_suggestions(&d).unwrap().is_empty());
 
         // No-op suggestions and bad ids are refused.
-        assert!(suggest_edit(&d, "slope.md", "My own words.", "same").is_err());
+        assert!(suggest_edit(&d, "slope.md", "My own words.", "same", None).is_err());
         assert!(resolve_suggestion(&d, "../../etc", true).is_err());
     }
 
@@ -703,10 +707,10 @@ mod tests {
         assert_eq!(front_matter_block(raw), "---\r\ntitle: Slope\r\nconcept: slope\r\n---\r\n");
 
         // The same text with LF endings is no change at all, not a +0 -0 review.
-        assert!(suggest_edit(&d, "slope.md", "Rise over run.\nSee [[Derivative]].", "same").is_err());
+        assert!(suggest_edit(&d, "slope.md", "Rise over run.\nSee [[Derivative]].", "same", None).is_err());
 
         // A real change keeps CRLF throughout, so only the edited line differs.
-        let s = suggest_edit(&d, "slope.md", "Rise over run.\nSee [[Derivative]] and [[Limit]].", "link").unwrap();
+        let s = suggest_edit(&d, "slope.md", "Rise over run.\nSee [[Derivative]] and [[Limit]].", "link", None).unwrap();
         assert!(!s.after.replace("\r\n", "").contains('\n'), "mixed line endings: {:?}", s.after);
         let changed = s.before.lines().zip(s.after.lines()).filter(|(a, b)| a != b).count();
         assert_eq!(changed, 1);
@@ -716,7 +720,7 @@ mod tests {
     fn a_suggestion_for_a_renamed_note_is_hidden_and_explains_itself() {
         let d = tmp();
         create_note(&d, "Slope", None, "Rise over run.").unwrap();
-        let s = suggest_edit(&d, "slope.md", "Rise over run, steeply.", "tweak").unwrap();
+        let s = suggest_edit(&d, "slope.md", "Rise over run, steeply.", "tweak", None).unwrap();
         std::fs::rename(d.join("slope.md"), d.join("gradient.md")).unwrap();
 
         assert!(list_suggestions(&d).unwrap().is_empty());

@@ -1,15 +1,36 @@
 //! What an AI app may do with the learner's map. These are not the tutor's own
-//! tools: nothing here sets a score outright, erases anything or touches notes.
+//! tools: nothing here sets a score outright or erases anything, and a note only
+//! changes when the learner accepts a suggestion.
 
 use crate::agent::assessor::{assess_outside, OutsideAnswer, Verdict};
+use crate::agent::prompt::ComponentManifest;
 use crate::graph::packs::SUBJECTS;
 use crate::graph::types::ConceptNode;
 use crate::graph::GraphStore;
-use anyhow::{anyhow, ensure, Result};
-use serde_json::{json, Value};
+use crate::storage::vault;
+use anyhow::{anyhow, ensure, Context, Result};
+use serde_json::{json, Map, Value};
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
 
 /// How many ideas one reading of the map lists.
 const LISTED: usize = 150;
+/// The longest note handed over or taken back. Never cut one short: a cut note
+/// suggested back and accepted would lose its end.
+const LONGEST_NOTE: usize = 40_000;
+/// Suggestions waiting for the learner, before apps are asked to hold off.
+const MOST_WAITING: usize = 20;
+
+/// What an app may reach: the map, the instruments, and the notes if allowed.
+pub struct Desk {
+    pub store: GraphStore,
+    /// The notes' folder. None until the learner lets apps read their notes.
+    pub notes: Option<PathBuf>,
+    pub instruments: Vec<ComponentManifest>,
+    /// What each instrument last said it was showing.
+    pub showing: Map<String, Value>,
+}
 
 /// Something for the open window to show, as (event, payload).
 pub type Event = (&'static str, Value);
@@ -17,6 +38,7 @@ pub type Event = (&'static str, Value);
 /// Every tool, in the shape MCP lists them.
 pub fn list() -> Vec<Value> {
     let idea = json!({ "type": "string", "description": "The idea's id or name, as read_map gives it" });
+    let note = json!({ "type": "string", "description": "The note's file name or title, as list_notes gives it" });
     let tool = |name: &str, title: &str, reads: bool, about: &str, props: Value, required: &[&str]| {
         json!({
             "name": name,
@@ -63,11 +85,36 @@ pub fn list() -> Vec<Value> {
                 "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "How sure the learner said they were. Leave out if they didn't say" },
                 "mix_up": { "type": "string", "description": "For a wrong answer that shows a mistaken belief: that belief, in one sentence" }
             }), &["idea", "question", "answer", "verdict"]),
+        tool("list_instruments", "List the instruments", true,
+            "The interactive instruments in Lumen (a function plotter, a motion lab, a cell and more): what each can do, and what it last showed. Read this before use_instrument.",
+            json!({}), &[]),
+        tool("use_instrument", "Use an instrument", false,
+            "Open an instrument in the learner's Lumen window and, if you name an action, do it there. One action per call. Tell the learner to look at Lumen, and ask what they expect to see before you show it.",
+            json!({
+                "instrument": { "type": "string", "description": "Its id from list_instruments" },
+                "action": { "type": "string", "description": "One of its actions. Leave out to only open it" },
+                "settings": { "type": "object", "description": "The action's arguments, as list_instruments names them" }
+            }), &["instrument"]),
+        tool("list_notes", "List the learner's notes", true,
+            "The learner's notes by title, with the idea each is about. Works only if they have let apps read their notes.",
+            json!({}), &[]),
+        tool("read_note", "Read a note", true,
+            "One note in full, as Markdown, with the version to give suggest_note_edit.",
+            json!({ "note": note }), &["note"]),
+        tool("suggest_note_edit", "Suggest a change to a note", false,
+            "Suggest a new text for a note. Nothing changes until the learner looks at the difference in Lumen and accepts it. Read the note first and send back all of it, changed only where it needs to be.",
+            json!({
+                "note": note,
+                "version": { "type": "string", "description": "The version read_note gave" },
+                "text": { "type": "string", "description": "The whole note as it should read, in Markdown" },
+                "reason": { "type": "string", "description": "What the change does and why, in one sentence for the learner" }
+            }), &["note", "version", "text", "reason"]),
     ]
 }
 
 /// Do one tool's work. `app` is the name of the app asking.
-pub fn call(store: &GraphStore, app: &str, name: &str, args: &Value) -> Result<(Value, Vec<Event>)> {
+pub fn call(desk: &Desk, app: &str, name: &str, args: &Value) -> Result<(Value, Vec<Event>)> {
+    let store = &desk.store;
     // The app may have been open since yesterday.
     store.fade();
     match name {
@@ -115,6 +162,15 @@ pub fn call(store: &GraphStore, app: &str, name: &str, args: &Value) -> Result<(
         }
         "add_idea" => add_idea(store, app, args),
         "record_answer" => record_answer(store, app, args),
+        "list_instruments" => Ok((list_instruments(desk), vec![])),
+        "use_instrument" => use_instrument(desk, app, args),
+        "list_notes" => list_notes(desk).map(|v| (v, vec![])),
+        "read_note" => {
+            let n = note(desk, args)?;
+            ensure!(n.content.len() <= LONGEST_NOTE, "'{}' is too long to hand over. The learner can open it in Lumen.", n.title);
+            Ok((json!({ "note": n.path, "title": n.title, "idea": n.concept, "version": version(&n.content), "text": n.body.trim() }), vec![]))
+        }
+        "suggest_note_edit" => suggest_note_edit(desk, app, args),
         other => Err(anyhow!("Lumen has no tool called '{other}'")),
     }
 }
@@ -266,14 +322,161 @@ fn record_answer(store: &GraphStore, app: &str, args: &Value) -> Result<(Value, 
     Ok((v, vec![("graph:updated", event)]))
 }
 
+fn list_instruments(desk: &Desk) -> Value {
+    let all: Vec<Value> = desk
+        .instruments
+        .iter()
+        .map(|m| {
+            json!({ "id": m.id, "title": m.title, "subject": m.subject, "about": m.description, "ideas": m.concepts,
+                "actions": m.actions, "last_shown": desk.showing.get(&m.id) })
+        })
+        .collect();
+    json!({ "instruments": all })
+}
+
+fn use_instrument(desk: &Desk, app: &str, args: &Value) -> Result<(Value, Vec<Event>)> {
+    let id = text(args, "instrument", 80);
+    let ids = || desk.instruments.iter().map(|m| m.id.as_str()).collect::<Vec<_>>().join(", ");
+    let m = desk
+        .instruments
+        .iter()
+        .find(|m| m.id == id)
+        .ok_or_else(|| anyhow!("There is no instrument '{id}'. There are: {}.", ids()))?;
+    let action = text(args, "action", 80);
+    let mut event = json!({ "app": app, "component_id": m.id });
+    if !action.is_empty() {
+        let names = m.actions.keys().cloned().collect::<Vec<_>>().join(", ");
+        let spec = m.actions.get(&action).ok_or_else(|| anyhow!("{} has no action '{action}'. It has: {names}.", m.title))?;
+        let none = Map::new();
+        let takes = spec["args"].as_object().unwrap_or(&none);
+        let given = args.get("settings").and_then(Value::as_object).unwrap_or(&none);
+        for (key, value) in given {
+            let known = takes.keys().cloned().collect::<Vec<_>>().join(", ");
+            ensure!(takes.contains_key(key), "{action} takes no '{key}'. It takes: {}.", if known.is_empty() { "nothing" } else { &known });
+            ensure!(value.is_number() || value.is_boolean() || value.as_str().is_some_and(|s| s.chars().count() <= 400), "'{key}' must be a number, true or false, or a short text.");
+        }
+        event["action"] = json!(action);
+        event["args"] = json!(given);
+    }
+    let v = json!({ "status": "on the learner's screen", "instrument": m.title });
+    Ok((v, vec![("outside:instrument", event)]))
+}
+
+fn notes(desk: &Desk) -> Result<&PathBuf> {
+    desk.notes
+        .as_ref()
+        .context("The learner hasn't let AI apps read their notes. They can in Lumen, under Settings, Your data.")
+}
+
+fn note(desk: &Desk, args: &Value) -> Result<vault::VaultNote> {
+    let wanted = text(args, "note", 200);
+    vault::list_notes(notes(desk)?)?
+        .into_iter()
+        .find(|n| n.path == wanted || n.title.eq_ignore_ascii_case(&wanted))
+        .ok_or_else(|| anyhow!("There is no note '{wanted}'. Use list_notes to see what there is."))
+}
+
+fn list_notes(desk: &Desk) -> Result<Value> {
+    let all = vault::list_notes(notes(desk)?)?;
+    let listed: Vec<Value> = all.iter().map(|n| json!({ "note": n.path, "title": n.title, "idea": n.concept, "links": n.links })).collect();
+    Ok(json!({ "notes": listed }))
+}
+
+/// Changes whenever the note does.
+fn version(content: &str) -> String {
+    let mut h = DefaultHasher::new();
+    content.hash(&mut h);
+    format!("{:x}", h.finish())
+}
+
+fn suggest_note_edit(desk: &Desk, app: &str, args: &Value) -> Result<(Value, Vec<Event>)> {
+    let n = note(desk, args)?;
+    ensure!(text(args, "version", 40) == version(&n.content), "'{}' has changed since you read it. Read it again, then suggest.", n.title);
+    let body = args.get("text").and_then(Value::as_str).unwrap_or("").trim();
+    ensure!(!body.is_empty(), "Send the whole note as it should read.");
+    ensure!(body.len() <= LONGEST_NOTE, "That is too long for one note.");
+    let reason = text(args, "reason", 400);
+    ensure!(!reason.is_empty(), "Say what the change does and why.");
+    let dir = notes(desk)?;
+    let waiting = vault::list_suggestions(dir)?.len();
+    ensure!(waiting < MOST_WAITING, "{waiting} suggestions are already waiting. Let the learner go through them first.");
+    let s = vault::suggest_edit(dir, &n.path, body, &reason, Some(app))?;
+    let v = json!({ "status": "waiting for the learner to accept or reject it in Lumen, under Notes", "note": s.title });
+    Ok((v, vec![("vault:suggestion", json!({ "id": s.id, "path": s.path, "title": s.title }))]))
+}
+
 #[cfg(test)]
 mod tests {
+    use super::call as call_at;
     use super::*;
 
     fn store() -> GraphStore {
         let s = GraphStore::open_memory().unwrap();
         s.add_concept("slope", "Slope", "maths", "Rise over run", 0.3, 0.8).unwrap();
         s
+    }
+
+    fn desk(store: &GraphStore) -> Desk {
+        let plotter = json!({ "id": "plotter", "title": "Plotter", "subject": "maths", "description": "Plots", "concepts": ["slope"],
+            "state": {}, "events": [], "actions": { "set_expr": { "args": { "expr": "string" }, "desc": "Plot" }, "reset": { "args": {}, "desc": "Clear" } } });
+        Desk { store: store.clone(), notes: None, instruments: vec![serde_json::from_value(plotter).unwrap()], showing: Map::new() }
+    }
+
+    fn call(s: &GraphStore, app: &str, name: &str, args: &Value) -> Result<(Value, Vec<Event>)> {
+        call_at(&desk(s), app, name, args)
+    }
+
+    #[test]
+    fn instruments_open_and_move_but_only_as_they_can() {
+        let s = store();
+        let (v, _) = call(&s, "App", "list_instruments", &json!({})).unwrap();
+        assert_eq!(v["instruments"][0]["actions"]["set_expr"]["args"]["expr"], "string");
+        let (_, events) = call(&s, "App", "use_instrument", &json!({ "instrument": "plotter" })).unwrap();
+        assert_eq!(events, [("outside:instrument", json!({ "app": "App", "component_id": "plotter" }))]);
+        let (_, events) = call(&s, "App", "use_instrument",
+            &json!({ "instrument": "plotter", "action": "set_expr", "settings": { "expr": "x^2" } })).unwrap();
+        assert_eq!((&events[0].1["action"], &events[0].1["args"]["expr"]), (&json!("set_expr"), &json!("x^2")));
+        for (args, says) in [
+            (json!({ "instrument": "nope" }), "plotter"),
+            (json!({ "instrument": "plotter", "action": "fly" }), "set_expr"),
+            (json!({ "instrument": "plotter", "action": "reset", "settings": { "x": 1 } }), "nothing"),
+            (json!({ "instrument": "plotter", "action": "set_expr", "settings": { "expr": ["x"] } }), "short text"),
+        ] {
+            let e = call(&s, "App", "use_instrument", &args).unwrap_err().to_string();
+            assert!(e.contains(says), "{e}");
+        }
+    }
+
+    #[test]
+    fn notes_stay_shut_until_allowed_and_only_ever_get_suggestions() {
+        let s = store();
+        let dir = std::env::temp_dir().join(format!("lumen-mcp-notes-{}", uuid::Uuid::new_v4()));
+        let n = vault::create_note(&dir, "Slope", Some("slope"), "Rise over run.").unwrap();
+        for t in ["list_notes", "read_note", "suggest_note_edit"] {
+            let e = call(&s, "App", t, &json!({ "note": "Slope" })).unwrap_err().to_string();
+            assert!(e.contains("Settings"), "{e}");
+        }
+        let desk = Desk { notes: Some(dir.clone()), ..desk(&s) };
+        let (list, _) = call_at(&desk, "App", "list_notes", &json!({})).unwrap();
+        assert_eq!(list["notes"][0]["title"], "Slope");
+        let (read, _) = call_at(&desk, "App", "read_note", &json!({ "note": "slope" })).unwrap();
+        assert_eq!(read["text"], "Rise over run.");
+        assert!(!format!("{list}{read}").contains("lumen-mcp-notes"), "says where the files are");
+
+        let edit = json!({ "note": n.path, "version": read["version"], "text": "Rise over run, or steepness.", "reason": "Plainer" });
+        let (_, events) = call_at(&desk, "App", "suggest_note_edit", &edit).unwrap();
+        assert_eq!(events[0].0, "vault:suggestion");
+        assert_eq!(vault::read_note(&dir, &n.path).unwrap().content, n.content, "changed before the learner agreed");
+        let waiting = vault::list_suggestions(&dir).unwrap();
+        assert_eq!(waiting[0].via.as_deref(), Some("App"));
+
+        // Written over since the app read it.
+        vault::write_note(&dir, &n.path, &n.content.replace("run.", "run!")).unwrap();
+        assert!(call_at(&desk, "App", "suggest_note_edit", &edit).unwrap_err().to_string().contains("Read it again"));
+        let long = "x".repeat(LONGEST_NOTE + 1);
+        vault::write_note(&dir, &n.path, &long).unwrap();
+        assert!(call_at(&desk, "App", "read_note", &json!({ "note": "slope" })).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -322,7 +525,8 @@ mod tests {
     #[test]
     fn nothing_says_where_the_files_are() {
         let s = store();
-        for t in list().iter().filter(|t| t["annotations"]["readOnlyHint"] == true) {
+        let maps = |t: &&Value| t["annotations"]["readOnlyHint"] == true && !t["name"].as_str().unwrap().contains("note");
+        for t in list().iter().filter(maps) {
             let (v, _) = call(&s, "App", t["name"].as_str().unwrap(), &json!({ "idea": "slope" })).unwrap();
             assert!(!v.to_string().contains("store_path"));
         }

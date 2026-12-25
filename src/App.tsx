@@ -551,6 +551,41 @@ export const App: React.FC = () => {
         setActions((q) => [...q, next]);
       })
     );
+    // A connected AI app showing something: a block of its own after the lesson
+    // so far, or the reply being written if there is one.
+    subs.push(
+      onTauriEvent<{ app: string; component_id: string; action?: string; args?: Record<string, unknown> }>("outside:instrument", (ev) => {
+        if (!componentById[ev.component_id]) return;
+        const id = `outside-${Date.now()}-${Math.random()}`;
+        const last = turnsRef.current[turnsRef.current.length - 1];
+        if (streamingRef.current) {
+          anchorInstrument(ev.component_id, true);
+        } else {
+          const turnId = last?.via === ev.app ? last.id : id;
+          const chip = {
+            id,
+            name: ev.action ? `${ev.component_id}__${ev.action}` : "open_component",
+            category: "component" as const,
+            input: ev.args ?? {},
+            done: true,
+          };
+          const add = (ts: TutorTurn[]): TutorTurn[] =>
+            ts.some((t) => t.id === turnId)
+              ? ts.map((t) => (t.id === turnId ? { ...t, tools: [...t.tools, chip] } : t))
+              : [...ts, { id: turnId, role: "assistant", text: "", tools: [chip], timestamp: new Date().toISOString(), via: ev.app }];
+          // Several can arrive before the next render; each must see the last.
+          turnsRef.current = add(turnsRef.current);
+          setTurns(add);
+          setAnchors((prev) => ({ ...prev, [ev.component_id]: turnId }));
+        }
+        // Not out from under someone writing a note.
+        if (!document.querySelector(".vault-editor:focus-within")) setView("lesson");
+        if (ev.action) {
+          const next = { id, componentId: ev.component_id, action: ev.action, args: ev.args ?? {}, timestamp: Date.now(), via: ev.app };
+          setActions((q) => [...q, next]);
+        }
+      })
+    );
     subs.push(
       onTauriEvent<{ action: string; component_id?: string; layout?: string }>("agent:workspace_action", (ev) => {
         if (ev.action === "open" && ev.component_id) {
@@ -1106,6 +1141,7 @@ export const App: React.FC = () => {
         onOpenSettings={() => setShowSettings(true)}
         keyConfigured={apiKeyStatus.configured || !desktop}
         lessonActive={isStreaming || turns.length > 0}
+        waiting={suggestions.length}
       />
 
       <main className="stage" key={dataGen}>

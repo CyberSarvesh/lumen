@@ -218,7 +218,7 @@ export const api = {
 
   /** Desktop only: other AI apps using this map, over MCP. */
   getAiApps: () => invoke<AiAppsStatus>("get_mcp_status"),
-  setAiApps: (on: boolean) => invoke<AiAppsStatus>("set_mcp", { on }),
+  setAiApps: (on: boolean, notes: boolean) => invoke<AiAppsStatus>("set_mcp", { on, notes }),
 
   /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
   listObsidianVaults: () => invoke<{ name: string; path: string }[]>("list_obsidian_vaults"),

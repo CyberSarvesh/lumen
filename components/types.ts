@@ -24,6 +24,8 @@ export interface PendingComponentAction {
   timestamp: number;
   /** Putting a reopened lesson back as it was, not showing something new. */
   replay?: boolean;
+  /** The connected AI app doing it, when it isn't Lumen's tutor. */
+  via?: string;
 }
 
 export interface ComponentProps {

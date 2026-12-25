@@ -385,7 +385,7 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
               <div className="vault-sug-banner" role="status">
                 <Sparkles size={15} />
                 <p>
-                  <b>Lumen suggests:</b> <WikiText text={pending[0].reason} />
+                  <b>{pending[0].via ?? "Lumen"} suggests:</b> <WikiText text={pending[0].reason} />
                 </p>
                 <button type="button" className="btn btn-sm btn-primary" onClick={() => setReviewing(pending[0].id)}>
                   Review
@@ -1070,7 +1070,7 @@ const SuggestionReview: React.FC<{
     <section className="vault-review" aria-label="Suggested change">
       <header>
         <p className="vault-review-k">
-          <Sparkles size={14} /> Suggested by Lumen
+          <Sparkles size={14} /> Suggested by {s.via ?? "Lumen"}
         </p>
         <p className="vault-review-reason">
           <WikiText text={s.reason} />
