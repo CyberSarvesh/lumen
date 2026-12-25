@@ -428,6 +428,7 @@ export const MapView: React.FC<MapViewProps> = ({
         sim={sim}
         similar={similarIds}
         masteries={then}
+        still={sharing}
       />
 
       <header className="map-head">

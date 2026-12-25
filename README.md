@@ -22,6 +22,8 @@ Every idea is a star. Brightness is how well you understand it, and lines are wh
 
 Ideas also **fade**. One you leave alone dims a little each day, and recalling it brings it back. The longer it had been, the more slowly it fades next time.
 
+**Watch it grow** plays your map lighting up in the order you learned it. **Share** turns it into a picture or a short video, made on your computer. Nothing is uploaded.
+
 ## 🌘 See what is really holding you back
 
 Chatbots answer the question you asked. They don't know what you have misunderstood.

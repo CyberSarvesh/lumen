@@ -3800,6 +3800,13 @@ input[type="range"]:disabled {
   }
 }
 
+/* No room beside an open idea: both are still in the Ctrl+K list. */
+@media (max-width: 1240px) {
+  .map-view.has-inspector .map-show {
+    display: none;
+  }
+}
+
 /* The map's history, played where the question box was. */
 .grow {
   display: flex;
@@ -3889,7 +3896,7 @@ input[type="range"]:disabled {
 .share-stage {
   display: grid;
   place-items: center;
-  width: min(560px, calc(94vw - 320px));
+  width: min(560px, calc(100vw - 512px));
   height: min(660px, 90vh);
   padding: 26px;
   background: color-mix(in srgb, var(--bg-deep) 60%, transparent);

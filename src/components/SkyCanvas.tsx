@@ -68,6 +68,8 @@ interface SkyCanvasProps {
   similar?: string[];
   /** Shown instead of today's mastery while the map's history plays. */
   masteries?: Map<string, number> | null;
+  /** Hold the last frame: something covers the sky and wants the computer to itself. */
+  still?: boolean;
 }
 
 interface Pt {
@@ -623,7 +625,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       frameNo++;
       const canvas = canvasRef.current;
       const { w, h } = size.current;
-      if (!canvas || w === 0 || bodies.current.size === 0) return;
+      if (!canvas || w === 0 || bodies.current.size === 0 || P.current.still) return;
       const p = P.current;
       const pl = pal.current ?? (pal.current = readPalette());
       const night = pl.night;

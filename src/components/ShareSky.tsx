@@ -85,7 +85,7 @@ export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onCl
   };
   const save = async (blob: Blob, ext: string) => {
     const where = await api.saveShare(blob, `lumen-${stamp()}.${ext}`);
-    setNote({ text: where ? `Saved to ${where}` : "Saved to your downloads", saved: !!where });
+    setNote({ text: where ? `Saved to ${where.split(/[\\/]/).slice(-3).join(" / ")}` : "Saved to your downloads", saved: !!where });
   };
   const film = () =>
     attempt("film", async () => {
