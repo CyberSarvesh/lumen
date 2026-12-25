@@ -1,6 +1,6 @@
 # Lumen privacy policy
 
-Last updated: 19 December 2026
+Last updated: 25 December 2026
 
 Lumen is a free, open-source desktop tutor published by CyberSarvesh. There is no Lumen account and no Lumen server. The developer does not receive, collect or sell any of your data, and the app has no analytics or advertising.
 
@@ -22,6 +22,15 @@ The tutor needs an AI model. You choose the provider, and Lumen connects to it d
 - your API key, to identify you to that provider.
 
 What the provider does with this is covered by its own terms and privacy policy. If you use a model that runs on your own computer, such as through Ollama or LM Studio, none of this leaves your computer unless you have set the server address to another machine.
+
+## AI apps you connect
+
+Lumen can let another AI app on your computer, such as Claude, use your learning map. This is off until you turn it on in Settings, works only while Lumen is open, and can be turned off at any time. While it is on, an app you connect can:
+
+- read your ideas, how well you know them, your misconceptions, your recent answers and the summary of your last lesson;
+- add ideas to your map, and record questions it asked you and the answers you gave.
+
+It cannot read or change your notes, or see your API keys. What the app reads is normally sent to the company behind it, under that company's terms and privacy policy. Lumen accepts these connections only from your own computer.
 
 ## Other connections
 

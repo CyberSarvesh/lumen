@@ -150,6 +150,18 @@ A local model needs a context of about 16k tokens. Ollama's default is smaller: 
 
 `LUMEN_PROVIDER` picks the provider when you have more than one set up, and `LUMEN_MODEL` overrides the model.
 
+### Use the AI app you already have (no API key)
+
+An AI app that supports local [MCP](https://modelcontextprotocol.io) servers can be the tutor instead. You talk to it there, and it reads your map, adds ideas and records your answers here, live. Your plan's own limits apply.
+
+1. In Lumen, open **Settings**, **Your data**, and turn on **AI apps**.
+2. Press **Copy setup** and paste it into the app's MCP settings. In Claude Desktop that is **Settings**, **Developer**, **Edit Config**. If the file already lists other servers, add only the `lumen` part to them.
+3. Restart the app, keep Lumen open, and ask: *"Read my Lumen map and teach me the next thing."*
+
+It is off until you turn it on. An app can't set a score: it has to send the question and your own answer, one idea can gain at most 30 points a day this way, and each answer is labelled with the app it came from. It can't see your notes yet. It has been tried with Claude Code; other apps are untested.
+
+When running from source, build the helper once first: `cargo build --manifest-path src-tauri/Cargo.toml --bin lumen-cli`.
+
 > [!NOTE]
 > Lumen has been built and run on **Windows**. The only installer target configured is the Windows one (NSIS). macOS and Linux have not been tested.
 
