@@ -126,6 +126,8 @@ export interface Choice {
 
 const KEY = "lumen.theme";
 export const CUSTOM_KEY = "lumen.customColours";
+/** What index.html puts on the page before the app has loaded. */
+export const LAUNCH_KEY = "lumen.launch";
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const known = (id: string | null): id is string => id === CUSTOM_ID || THEMES.some((t) => t.id === id);
@@ -175,11 +177,14 @@ export function applyTheme(choice: Choice): Mode {
     : Object.entries(tokens(theme))
         .map(([name, value]) => `${name}:${value};`)
         .join("");
-  sheet.textContent = `html[data-theme="${mode}"]{${rules}}`;
+  const css = `html[data-theme="${mode}"]{${rules}}`;
+  sheet.textContent = css;
   const root = document.documentElement;
   root.setAttribute("data-theme", mode);
   // Canvases watch this attribute too, to redraw between two themes of one mode.
-  root.setAttribute("data-palette", choice.id === CUSTOM_ID ? `custom-${Object.values(choice.custom).join("")}` : choice.id);
+  const palette = choice.id === CUSTOM_ID ? `custom-${Object.values(choice.custom).join("")}` : choice.id;
+  root.setAttribute("data-palette", palette);
+  localStorage.setItem(LAUNCH_KEY, JSON.stringify({ mode, palette, css }));
   localStorage.setItem(KEY, choice.id);
   localStorage.setItem(CUSTOM_KEY, JSON.stringify(choice.custom));
   return mode;

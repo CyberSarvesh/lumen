@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lumen</title>
     <meta name="color-scheme" content="dark light" />
+    <script>
+      // The last theme, before anything is drawn, so a light one doesn't open
+      // dark. applyTheme (src/lib/themes.ts) saves it and reuses this sheet.
+      try {
+        const last = JSON.parse(localStorage.getItem("lumen.launch"));
+        if (last) {
+          const sheet = document.createElement("style");
+          sheet.id = "lumen-theme";
+          sheet.textContent = last.css;
+          document.head.appendChild(sheet);
+          document.documentElement.dataset.theme = last.mode;
+          document.documentElement.dataset.palette = last.palette;
+        }
+      } catch {
+        // Nothing saved, or nothing readable: the app sets the theme when it loads.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

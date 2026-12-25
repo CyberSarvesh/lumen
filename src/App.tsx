@@ -48,7 +48,7 @@ const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ def
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
-import { applyTheme, CUSTOM_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
+import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
 import { BringNotes } from "./components/BringNotes";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
@@ -334,7 +334,7 @@ export const App: React.FC = () => {
    * (every `lumen.` key) except the theme and the welcome-tour flag. The menu asks first.
    */
   const startBlank = useCallback(() => {
-    const keep = new Set(["lumen.theme", CUSTOM_KEY, TOURED_KEY]);
+    const keep = new Set(["lumen.theme", CUSTOM_KEY, LAUNCH_KEY, TOURED_KEY]);
     for (const k of Object.keys(localStorage)) if (k.startsWith("lumen.") && !keep.has(k)) localStorage.removeItem(k);
     setNotesTab("vault");
     setDemoTutor(true);
