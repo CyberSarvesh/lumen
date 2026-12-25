@@ -2617,7 +2617,7 @@ input[type="range"]:disabled {
 }
 
 .path-name {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .path-step:not(.is-lit) .path-name {
@@ -2631,13 +2631,14 @@ input[type="range"]:disabled {
 
 .path-pct {
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .path-shadow {
   grid-column: 2 / 4;
   color: var(--shadow-text);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .path-step .link-btn {
@@ -2659,41 +2660,41 @@ input[type="range"]:disabled {
 
 .instruments {
   display: grid;
-  gap: 8px;
-  margin: 0;
+  gap: 2px;
+  margin: 0 -12px;
   padding: 0;
   list-style: none;
 }
 
 .instrument-link {
   display: grid;
-  gap: 3px;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 540;
   text-align: left;
-  transition: border-color var(--t-fast), background var(--t-fast), transform 140ms var(--ease);
+  transition: background var(--t-fast);
 }
 
 .instrument-link:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
-.instrument-link:active {
-  transform: scale(0.99);
-}
-
-.instrument-name {
-  font-size: 14px;
-  font-weight: 620;
-}
-
-.instrument-state {
+.instrument-link svg {
   color: var(--text-faint);
-  font-size: 12px;
+  transition: color var(--t-fast);
+}
+
+.instrument-link:hover svg,
+.instrument-link.is-open svg {
+  color: var(--accent);
 }
 
 /* ------------------------------------------------------------------ notes */
@@ -4621,6 +4622,13 @@ input[type="range"]:disabled {
 .strip-next:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Beside the panel, which has the same step with "Work on this next". */
+@media (min-width: 1181px) {
+  .strip-next {
+    display: none;
+  }
 }
 
 .lesson-doc {
@@ -8296,7 +8304,7 @@ mark.find {
   border: 0;
   background: none;
   color: var(--text-soft);
-  font-size: 13.5px;
+  font-size: 14.5px;
   text-align: left;
 }
 .lesson-list li.is-open .lesson-item {
@@ -8311,7 +8319,7 @@ mark.find {
 .lesson-item time {
   flex-shrink: 0;
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 400;
 }
 .lesson-bin {

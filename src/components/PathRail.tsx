@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import type { LessonSummary } from "../lib/tauri";
 import { registeredComponents } from "@components/index";
 import type { LearningPathResponse } from "../types/lumen";
 import { masteryColor } from "../lib/light";
 import { groupByDay } from "../lib/lessonDays";
+import { SubjectIcon } from "./SubjectIcon";
 
 interface PathRailProps {
   path: LearningPathResponse | null;
@@ -104,7 +105,7 @@ export const PathRail: React.FC<PathRailProps> = ({
       )}
       <section>
         <h2 className="rail-title">
-          {path ? <>The way to {path.target_name}</> : "No path yet"}
+          {path ? "Step by step" : "No path yet"}
         </h2>
         {!path && (
           <p className="rail-note">
@@ -151,11 +152,14 @@ export const PathRail: React.FC<PathRailProps> = ({
               <li key={manifest.id}>
                 <button
                   type="button"
-                  className="instrument-link"
+                  className={`instrument-link ${open ? "is-open" : ""}`}
+                  title={manifest.description}
+                  aria-label={open ? `${manifest.title}, in the lesson: go to it` : `Add ${manifest.title} to the lesson`}
                   onClick={() => onOpenInstrument(manifest.id)}
                 >
-                  <span className="instrument-name">{manifest.title}</span>
-                  <span className="instrument-state">{open ? "In the lesson" : "Add to the lesson"}</span>
+                  <SubjectIcon subject={manifest.subject} />
+                  <span>{manifest.title}</span>
+                  {open ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
                 </button>
               </li>
             );
