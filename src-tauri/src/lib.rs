@@ -594,12 +594,12 @@ fn add_map_pack(app: AppHandle, state: State<AppState>, title: String, ideas: Ve
     Ok(added)
 }
 
-/// Save part of the map as a pack file. Returns where it went.
+/// Save part of the map as a pack file. Returns where it went, and what had to be cut or left out.
 #[tauri::command]
-fn save_map_pack(state: State<AppState>, title: String, by: String, about: String, ideas: Vec<graph::map_pack::Chosen>) -> Result<String, String> {
-    let text = state.store.write_pack(&title, &by, &about, &ideas).map_err(|e| e.to_string())?;
+fn save_map_pack(state: State<AppState>, title: String, by: String, about: String, ideas: Vec<graph::map_pack::Chosen>) -> Result<(String, Vec<String>), String> {
+    let (text, problems) = state.store.write_pack(&title, &by, &about, &ideas).map_err(|e| e.to_string())?;
     let dir = storage::shares::packs_folder().map_err(|e| e.to_string())?;
-    storage::shares::save_pack(&dir, &title, &text).map(|p| p.display().to_string()).map_err(|e| e.to_string())
+    storage::shares::save_pack(&dir, &title, &text).map(|p| (p.display().to_string(), problems)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

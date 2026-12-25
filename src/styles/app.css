@@ -8899,6 +8899,10 @@ mark.find {
   font-size: 13px;
   resize: vertical;
 }
+.bring-list small.pack-long {
+  margin-left: 30px;
+  color: var(--accent-danger);
+}
 .pack-problems {
   color: var(--text-soft);
   font-size: 13px;

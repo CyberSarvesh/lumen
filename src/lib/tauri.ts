@@ -236,9 +236,9 @@ export const api = {
   /** Desktop only: part of a map in a file. Reading one changes nothing. */
   readMapPack: (text: string, fresh: boolean) => invoke<MapPack>("read_map_pack", { text, fresh }),
   addMapPack: (title: string, ideas: PackIdea[]) => invoke<{ ideas: string[]; links: number }>("add_map_pack", { title, ideas }),
-  /** Resolves with where the file went. */
+  /** Resolves with where the file went, and what had to be cut or left out. */
   saveMapPack: (title: string, by: string, about: string, ideas: { id: string; about: string }[]) =>
-    invoke<string>("save_map_pack", { title, by, about, ideas }),
+    invoke<[string, string[]]>("save_map_pack", { title, by, about, ideas }),
   listAddedPacks: () => invoke<{ title: string; ideas: number }[]>("list_added_packs"),
   /** Resolves with how many ideas went and how many stayed. */
   removeMapPack: (title: string) => invoke<[number, number]>("remove_map_pack", { title }),

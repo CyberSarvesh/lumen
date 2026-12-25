@@ -281,8 +281,8 @@ impl GraphStore {
 
     /// Write the chosen ideas as a pack file, foundations first. Only what is
     /// named here leaves the map: names, subjects, descriptions, and the links
-    /// between the chosen ideas.
-    pub fn write_pack(&self, title: &str, by: &str, about: &str, chosen: &[Chosen]) -> Result<String> {
+    /// between the chosen ideas. Also returns what had to be cut or left out.
+    pub fn write_pack(&self, title: &str, by: &str, about: &str, chosen: &[Chosen]) -> Result<(String, Vec<String>)> {
         let title = tidy(title, NAME);
         ensure!(!title.is_empty(), "Give the pack a title.");
         ensure!(!chosen.is_empty(), "Choose at least one idea.");
@@ -307,7 +307,7 @@ impl GraphStore {
             }
             ideas.push(idea);
         }
-        let (mut left, _) = check(ideas, &[]);
+        let (mut left, problems) = check(ideas, &[]);
         let mut ordered: Vec<PackIdea> = Vec::new();
         let mut placed = HashSet::new();
         while !left.is_empty() {
@@ -319,7 +319,7 @@ impl GraphStore {
             left = rest;
         }
         let file = PackFile { lumen_pack: FORMAT, title: &title, by: &tidy(by, NAME), about: &tidy(about, 600), ideas: &ordered };
-        Ok(serde_json::to_string_pretty(&file)? + "\n")
+        Ok((serde_json::to_string_pretty(&file)? + "\n", problems))
     }
 
     /// The packs with ideas still on the map.
@@ -389,7 +389,7 @@ mod tests {
     }
     fn whole(s: &GraphStore, title: &str) -> String {
         let chosen: Vec<Chosen> = known(s).into_iter().map(|c| Chosen { id: c.id, about: c.description }).collect();
-        s.write_pack(title, "", "about it", &chosen).unwrap()
+        s.write_pack(title, "", "about it", &chosen).unwrap().0
     }
 
     #[test]
@@ -444,11 +444,25 @@ mod tests {
         s.record_misconception("slope", "PRIVATE mix-up").unwrap();
         s.log_check("slope", "PRIVATE question", "mcq", "PRIVATE answer", true, None).unwrap();
         s.save_session_summary("s1", "2026-12-25", "PRIVATE lesson", &["slope".into()]).unwrap();
-        let text = s.write_pack("T", "", "", &[Chosen { id: "slope".into(), about: "My own words".into() }]).unwrap();
+        let (text, _) = s.write_pack("T", "", "", &[Chosen { id: "slope".into(), about: "My own words".into() }]).unwrap();
         for word in ["PRIVATE", "Unchosen", "Rise over run", "mastery", "0.", "\"by\"", "2026"] {
             assert!(!text.contains(word), "{word} is in {text}");
         }
         assert!(text.contains("My own words"));
+    }
+
+    #[test]
+    fn what_a_pack_cannot_hold_is_said_when_it_is_made() {
+        let s = store();
+        s.add_concept("long", "Long", "maths", &"x".repeat(350), 0.1, 0.5).unwrap();
+        s.add_edge("slope", "PREREQUISITE_OF", "long").unwrap();
+        s.add_edge("long", "PREREQUISITE_OF", "slope").unwrap();
+        let chosen: Vec<Chosen> = known(&s).into_iter().map(|c| Chosen { id: c.id, about: c.description }).collect();
+        let (text, problems) = s.write_pack("T", "", "", &chosen).unwrap();
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        assert!(problems.iter().any(|p| p.contains("circle")) && problems.iter().any(|p| p.contains("Long was cut to 300")));
+        let back = read(&text, &[]).unwrap();
+        assert_eq!((back.ideas.len(), back.problems.len()), (2, 0));
     }
 
     #[test]

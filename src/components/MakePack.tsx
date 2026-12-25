@@ -16,6 +16,8 @@ interface MakePackProps {
 
 /** Among the subjects to show: only what is going in the file. */
 const TICKED = "ticked";
+/** Characters a description can have in a pack: ABOUT in graph/map_pack.rs. */
+const MOST = 300;
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -27,7 +29,7 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
   const [words, setWords] = useState<Record<string, string>>({});
   const [subject, setSubject] = useState("");
   const [search, setSearch] = useState("");
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<[path: string, problems: string[]] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,12 +124,15 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
                       {ticked && (
                         <textarea
                           rows={2}
-                          maxLength={300}
+                          maxLength={MOST}
                           value={words[c.id] ?? c.description}
                           disabled={busy}
                           aria-label={`What the pack says about ${c.name}`}
                           onChange={(e) => setWords((w) => ({ ...w, [c.id]: e.target.value }))}
                         />
+                      )}
+                      {ticked && [...(words[c.id] ?? c.description)].length > MOST && (
+                        <small className="pack-long">Too long: a pack keeps the first {MOST} characters.</small>
                       )}
                     </div>
                     <em>{subjectShort(c.subject)}</em>
@@ -142,8 +147,18 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
           <div className="bring-body">
             <p className="bring-done">{title.trim()} is saved.</p>
             <p>
-              <code>{saved}</code>
+              <code>{saved[0]}</code>
             </p>
+            {saved[1].length > 0 && (
+              <div className="pack-problems">
+                Not everything fitted in the file:
+                <ul>
+                  {saved[1].map((p, n) => (
+                    <li key={n}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <p>
               Send the file to anyone who has Lumen. To offer it to everyone, share it on GitHub: packs accepted there come with
               the next version of the app.
