@@ -33,6 +33,12 @@ describe("Ctrl+K palette", () => {
     expect(rows.map((r) => (r.kind === "concept" ? r.c.id : r.kind === "note" ? r.n.title : r.a.id))).toEqual(["new", "map", "b", "a", "New", "Old"]);
   });
 
+  it("keeps quiet actions out until they are searched for", () => {
+    const more = [...acts, { id: "nord", label: "Theme: Nord", quiet: true }];
+    expect(rankPalette("", [], [], more)).toHaveLength(2);
+    expect(rankPalette("nord", [], [], more).map((r) => (r.kind === "action" ? r.a.id : ""))).toEqual(["nord"]);
+  });
+
   it("makes plain snippets", () => {
     expect(snippetOf("See **the** [[Chain Rule|chain rule]] here", "chain")).toBe("See the chain rule here");
     expect(snippetOf("x", "ch")).toBeNull();

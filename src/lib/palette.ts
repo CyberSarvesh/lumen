@@ -4,6 +4,8 @@ import type { ConceptNode, VaultNote } from "../types/lumen";
 export interface PaletteActionLike {
   id: string;
   label: string;
+  /** Left out until the learner types something that finds it. */
+  quiet?: boolean;
 }
 
 export type PaletteRow<A extends PaletteActionLike> =
@@ -45,7 +47,7 @@ export function rankPalette<A extends PaletteActionLike>(
   const needle = query.trim().toLowerCase();
   const acts: PaletteRow<A>[] = actions
     .map((a) => ({ kind: "action" as const, a, s: matchScore(a.label, needle) }))
-    .filter((r) => r.s > 0);
+    .filter((r) => r.s > 0 && (needle || !r.a.quiet));
   if (!needle) {
     const cons = [...concepts]
       .sort((x, y) => y.importance - x.importance || x.name.localeCompare(y.name))

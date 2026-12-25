@@ -1,4 +1,4 @@
-import { FolderInput } from "lucide-react";
+import { BookOpen, FilePlus, Flame, FolderInput, NotebookPen, Orbit, Palette, Plus, Settings, Sparkles } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -72,6 +72,9 @@ function withTransition(update: () => void, kind: "view" | "theme" = "view") {
   const t = doc.startViewTransition(() => flushSync(update)) as { finished?: Promise<void> };
   t.finished?.finally(() => delete document.documentElement.dataset.vt);
 }
+
+/** The size and weight of the icons in the Ctrl+K list. */
+const ICON = { size: 16, strokeWidth: 1.6 };
 
 const LESSON_KEY = "lumen.lesson";
 /** Broken drawings sent back per reply; each one is a request to the model. */
@@ -983,12 +986,11 @@ export const App: React.FC = () => {
 
   const paletteActions: PaletteAction[] = useMemo(
     () => [
-      { id: "new-lesson", label: "New lesson", hint: "Ctrl+Shift+L", run: () => void startLesson() },
-      { id: "go-map", label: "Go to your map", hint: "Ctrl+1", run: () => setView("map") },
-      { id: "go-lesson", label: "Go to the lesson", hint: "Ctrl+2", run: () => setView("lesson") },
-      { id: "go-notes", label: "Go to your notes", hint: "Ctrl+3", run: () => setView("notes") },
+      { id: "new-lesson", group: "Do", icon: <Plus {...ICON} />, label: "New lesson", hint: "Ctrl+Shift+L", run: () => void startLesson() },
       {
         id: "new-note",
+        group: "Do",
+        icon: <FilePlus {...ICON} />,
         label: "New note",
         hint: "Ctrl+N",
         run: () => {
@@ -997,19 +999,56 @@ export const App: React.FC = () => {
           setView("notes");
         },
       },
-      ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.name}`, run: () => chooseTheme({ ...choice, id: t.id }) })),
-      ...lessons.map((l) => ({ id: `lesson-${l.session_id}`, label: `Lesson: ${l.title}`, run: () => void openLesson(l.session_id) })),
-      { id: "review", label: "Review what's fading", run: () => setShowReview(true) },
+      { id: "review", group: "Do", icon: <Flame {...ICON} />, label: "Review what's fading", run: () => setShowReview(true) },
+      ...(desktop
+        ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) }]
+        : []),
+      { id: "go-map", group: "Go to", icon: <Orbit {...ICON} />, label: "Your map", hint: "Ctrl+1", run: () => setView("map") },
+      { id: "go-lesson", group: "Go to", icon: <BookOpen {...ICON} />, label: "The lesson", hint: "Ctrl+2", run: () => setView("lesson") },
+      { id: "go-notes", group: "Go to", icon: <NotebookPen {...ICON} />, label: "Your notes", hint: "Ctrl+3", run: () => setView("notes") },
+      {
+        id: "themes",
+        group: "Go to",
+        icon: <Palette {...ICON} />,
+        label: "Themes",
+        run: () => {
+          setSettingsStart("appearance");
+          setShowSettings(true);
+        },
+      },
+      {
+        id: "settings",
+        group: "Go to",
+        icon: <Settings {...ICON} />,
+        label: desktop ? "Settings: model, API key, data" : "Settings",
+        run: () => setShowSettings(true),
+      },
       {
         id: "tour",
-        label: "Take the welcome tour",
+        group: "Go to",
+        icon: <Sparkles {...ICON} />,
+        label: "The welcome tour",
         run: () => {
           setView("map");
           window.setTimeout(() => setShowTour(true), 450);
         },
       },
-      ...(desktop ? [{ id: "bring-notes", label: "Bring your notes from a folder", run: () => setBringingNotes(true) }] : []),
-      { id: "settings", label: desktop ? "Settings: model, API key, data" : "Settings", run: () => setShowSettings(true) },
+      ...lessons.map((l, i) => ({
+        id: `lesson-${l.session_id}`,
+        group: "Lessons",
+        icon: <BookOpen {...ICON} />,
+        label: l.title,
+        quiet: i > 2,
+        run: () => void openLesson(l.session_id),
+      })),
+      ...THEMES.map((t) => ({
+        id: `theme-${t.id}`,
+        group: "Themes",
+        icon: <i className="palette-swatch" style={{ background: `linear-gradient(120deg, ${t.base} 50%, ${t.accent} 50%)` }} />,
+        label: `Theme: ${t.name}`,
+        quiet: true,
+        run: () => chooseTheme({ ...choice, id: t.id }),
+      })),
     ],
     [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson]
   );

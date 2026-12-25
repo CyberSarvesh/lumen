@@ -2,13 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Search } from "lucide-react";
 import type { ConceptNode, VaultNote } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
-import { rankPalette } from "../lib/palette";
+import { rankPalette, type PaletteRow } from "../lib/palette";
 import { subjectLabel } from "../lib/subjects";
 
 export interface PaletteAction {
   id: string;
   label: string;
   hint?: string;
+  /** The heading it is listed under. */
+  group: string;
+  icon: React.ReactNode;
+  quiet?: boolean;
   run: () => void;
 }
 
@@ -22,6 +26,8 @@ interface CommandPaletteProps {
   onClose: () => void;
 }
 
+const groupOf = (r: PaletteRow<PaletteAction>, searching: boolean) =>
+  r.kind === "action" ? r.a.group : searching ? "Ideas and notes" : r.kind === "concept" ? "Ideas" : "Recent notes";
 
 /** Ctrl+K: find any idea on your map or note in your vault, or jump somewhere, without reaching for the mouse. */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -92,47 +98,60 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
         <ul className="palette-list" role="listbox" ref={listRef}>
           {rows.length === 0 && <li className="palette-empty">Nothing on your map or in your vault is called that yet.</li>}
-          {rows.map((r, i) => (
-            <li
-              key={r.kind === "action" ? `a-${r.a.id}` : r.kind === "note" ? `n-${r.n.path}` : `c-${r.c.id}`}
-              id={`pal-${i}`}
-              data-row={i}
-              role="option"
-              aria-selected={i === cursor}
-              className={`palette-row ${i === cursor ? "is-cursor" : ""}`}
-              onMouseMove={() => setCursor(i)}
-              onClick={() => choose(i)}
-            >
-              {r.kind === "note" ? (
-                <>
-                  <FileText size={14} className="palette-note-icon" aria-hidden="true" />
-                  <span className="palette-name">
-                    {r.n.title}
-                    {r.snippet && <span className="palette-snippet">{r.snippet}</span>}
-                  </span>
-                  <span className="palette-meta">Note</span>
-                </>
-              ) : r.kind === "concept" ? (
-                <>
-                  <span
-                    className="palette-dot"
-                    style={{ ["--c" as string]: masteryColor(r.c.mastery) }}
-                    aria-hidden="true"
-                  />
-                  <span className="palette-name">{r.c.name}</span>
-                  <span className="palette-meta">
-                    {subjectLabel(r.c.subject)}, {masteryWord(r.c.mastery)}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="palette-dot is-action" aria-hidden="true" />
-                  <span className="palette-name">{r.a.label}</span>
-                  {r.a.hint && <kbd className="palette-meta">{r.a.hint}</kbd>}
-                </>
-              )}
-            </li>
-          ))}
+          {rows.map((r, i) => {
+            const group = groupOf(r, q.trim() !== "");
+            const first = i === 0 || group !== groupOf(rows[i - 1], q.trim() !== "");
+            return (
+              <React.Fragment key={r.kind === "action" ? `a-${r.a.id}` : r.kind === "note" ? `n-${r.n.path}` : `c-${r.c.id}`}>
+                {first && (
+                  <li className="palette-group" role="presentation">
+                    {group}
+                  </li>
+                )}
+                <li
+                  id={`pal-${i}`}
+                  data-row={i}
+                  role="option"
+                  aria-selected={i === cursor}
+                  className={`palette-row is-${r.kind} ${i === cursor ? "is-cursor" : ""}`}
+                  onMouseMove={() => setCursor(i)}
+                  onClick={() => choose(i)}
+                >
+                  {r.kind === "note" ? (
+                    <>
+                      <span className="palette-icon">
+                        <FileText size={16} strokeWidth={1.6} aria-hidden="true" />
+                      </span>
+                      <span className="palette-name">
+                        {r.n.title}
+                        {r.snippet && <span className="palette-snippet">{r.snippet}</span>}
+                      </span>
+                    </>
+                  ) : r.kind === "concept" ? (
+                    <>
+                      <span
+                        className="palette-dot"
+                        style={{ ["--c" as string]: masteryColor(r.c.mastery) }}
+                        aria-hidden="true"
+                      />
+                      <span className="palette-name">{r.c.name}</span>
+                      <span className="palette-meta">
+                        {subjectLabel(r.c.subject)}, {masteryWord(r.c.mastery)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="palette-icon" aria-hidden="true">
+                        {r.a.icon}
+                      </span>
+                      <span className="palette-name">{r.a.label}</span>
+                      {r.a.hint && <kbd className="palette-meta">{r.a.hint}</kbd>}
+                    </>
+                  )}
+                </li>
+              </React.Fragment>
+            );
+          })}
         </ul>
       </div>
     </div>
