@@ -1,5 +1,6 @@
 // The map's history as a short film, recorded from a canvas on this computer.
 import type { ConceptNode } from "../types/lumen";
+import { agreeOnColour } from "./filmColour";
 import { dayLabel, stepMs, type Growth } from "./growth";
 import { SHAPES, countLit, drawPicture, type PictureShape, type Scene } from "./skyPicture";
 
@@ -85,8 +86,13 @@ export function recordFilm(canvas: HTMLCanvasElement, scene: Scene, g: Growth, o
       end();
       reject(new Error("The video couldn't be recorded. Save a picture instead."));
     };
-    rec.onstop = () =>
-      o.signal.aborted ? reject(new DOMException("Stopped", "AbortError")) : resolve(new Blob(parts, { type: type.split(";")[0] }));
+    rec.onstop = async () => {
+      if (o.signal.aborted) return reject(new DOMException("Stopped", "AbortError"));
+      const film = new Uint8Array(await new Blob(parts).arrayBuffer());
+      if (!film.length) return reject(new Error("The video came out empty. Save a picture instead."));
+      agreeOnColour(film);
+      resolve(new Blob([film], { type: type.split(";")[0] }));
+    };
     o.signal.addEventListener("abort", end, { once: true });
     const began = performance.now();
     const frame = (now: number) => {
