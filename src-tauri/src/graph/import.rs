@@ -70,11 +70,11 @@ pub struct ImportResult {
     pub skipped: Vec<String>,
 }
 
-struct NewIdea {
-    id: String,
-    name: String,
-    subject: String,
-    description: String,
+pub(super) struct NewIdea {
+    pub id: String,
+    pub name: String,
+    pub subject: String,
+    pub description: String,
 }
 
 /// The note's first line of prose, to say what the idea is.
@@ -102,7 +102,7 @@ fn describe(note: &SourceNote) -> String {
 }
 
 /// An id no idea has yet, made from the name.
-fn free_id(name: &str, taken: &HashSet<String>) -> String {
+pub(super) fn free_id(name: &str, taken: &HashSet<String>) -> String {
     let base = vault::slugify(name);
     (1..)
         .map(|i| {
@@ -377,12 +377,15 @@ impl GraphStore {
                 }
             }
         }
-        result.ties = self.write_import(&ideas, &ties)?;
+        result.ties = ties.len();
+        // Every tie has a new idea at one end, so none can exist already.
+        self.write_ideas(&ideas, "RELATED_TO", &ties)?;
         Ok(result)
     }
 
-    /// Add the ideas and ties in one transaction: all of them, or none.
-    fn write_import(&self, ideas: &[NewIdea], ties: &[(String, String)]) -> Result<usize> {
+    /// Add the ideas and ties in one transaction: all of them, or none. `tie`
+    /// is one of Lumen's own relationship names, never text from outside.
+    pub(super) fn write_ideas(&self, ideas: &[NewIdea], tie: &'static str, ties: &[(String, String)]) -> Result<()> {
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let next = (Utc::now() + Duration::days(3))
             .format("%Y-%m-%d")
@@ -406,15 +409,14 @@ impl GraphStore {
                     p,
                 )?;
             }
-            // Every tie has a new idea at one end, so none can exist already.
             for (from, to) in ties {
                 let p = BTreeMap::from([("a".to_string(), v_str(from)), ("b".to_string(), v_str(to))]);
                 conn.traced_with_params(
-                    "MATCH (a:Concept {id: $a}), (b:Concept {id: $b}) CREATE (a)-[:RELATED_TO]->(b)",
+                    &format!("MATCH (a:Concept {{id: $a}}), (b:Concept {{id: $b}}) CREATE (a)-[:{tie}]->(b)"),
                     p,
                 )?;
             }
-            Ok(ties.len())
+            Ok(())
         })
     }
 }

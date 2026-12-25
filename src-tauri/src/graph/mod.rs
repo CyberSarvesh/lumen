@@ -1,5 +1,6 @@
 pub mod fading;
 pub mod import;
+pub mod outline;
 pub mod notes;
 pub mod packs;
 pub mod start;

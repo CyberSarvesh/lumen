@@ -537,6 +537,29 @@ async fn preview_notes_import(state: State<'_, AppState>, folder: String) -> Res
         .map_err(|e| e.to_string())
 }
 
+/// Which model would read a document, if one is set up.
+#[tauri::command]
+fn document_reader() -> Option<agent::outline::Reader> {
+    agent::outline::reader()
+}
+
+/// Ask the model what ideas a document holds. Adds nothing. `fresh`: it will
+/// start a new map, so what is on this one doesn't matter.
+#[tauri::command]
+async fn propose_map(state: State<'_, AppState>, title: String, text: String, fresh: bool) -> Result<graph::outline::Proposal, String> {
+    let known = if fresh { Vec::new() } else { state.store.get_full_graph(None).map_err(|e| e.to_string())?.concepts };
+    agent::outline::propose(&title, &text, &known).await.map_err(|e| e.to_string())
+}
+
+/// Add the proposed ideas the learner kept.
+#[tauri::command]
+fn add_proposed_ideas(app: AppHandle, state: State<AppState>, ideas: Vec<graph::outline::Idea>) -> Result<graph::outline::Added, String> {
+    let added = state.store.add_outline(ideas).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    let _ = app.emit("graph:updated", json!({ "reason": "document_added" }));
+    Ok(added)
+}
+
 #[tauri::command]
 async fn import_notes(
     app: AppHandle,
@@ -843,6 +866,9 @@ pub fn run() {
             list_obsidian_vaults,
             preview_notes_import,
             import_notes,
+            document_reader,
+            propose_map,
+            add_proposed_ideas,
             save_vault_note,
             create_vault_note,
             list_vault_suggestions,

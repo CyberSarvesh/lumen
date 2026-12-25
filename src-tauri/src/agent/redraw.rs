@@ -1,15 +1,13 @@
-//! Asking the model to correct one drawing the screen couldn't read. A request
-//! of its own: no tools, so nothing on the map can change, and no lesson
-//! history, so it is short.
+//! Asking the model to correct one drawing the screen couldn't read, in a
+//! request of its own (see `ask`).
 
-use super::keychain::{self, Wire};
+use super::ask::{one_answer, Room};
 use super::prompt::DRAWING;
-use super::{openai_body, openai_round, ChatMessage, GEMINI_FALLBACKS};
 use anyhow::{anyhow, Result};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::time::Duration;
 
-const PATIENCE: Duration = Duration::from_secs(60);
+const ROOM: Room = Room { patience: Duration::from_secs(60), tokens: 8192 };
 /// Longer than any drawing worth correcting.
 const MAX_SOURCE: usize = 12_000;
 
@@ -23,88 +21,8 @@ pub async fn redraw(source: &str, error: &str) -> Result<String> {
     if source.len() > MAX_SOURCE {
         return Err(anyhow!("This drawing is too long to correct."));
     }
-    let active = keychain::active().ok_or_else(|| anyhow!("No model set up yet."))?;
     let ask = format!("The problem: {error}\n\nThe drawing:\n{source}");
-    tokio::time::timeout(PATIENCE, one_answer(active, &instructions(), ask))
-        .await
-        .map_err(|_| anyhow!("The model took too long to redraw it."))?
-}
-
-/// One question, one answer, from whichever provider is the tutor.
-async fn one_answer(active: keychain::Active, system: &str, ask: String) -> Result<String> {
-    let client = reqwest::Client::new();
-    let keychain::Active { provider, key, model, base_url } = active;
-    let text = match provider.wire {
-        Wire::OpenAi => {
-            let messages = [ChatMessage { role: "user".into(), content: json!(ask) }];
-            let body = openai_body(provider.id, &model, system, &messages, &[], false);
-            openai_round(&client, provider, &base_url, &key, &body, |_| {}).await.map_err(|(_, e)| e)?.text
-        }
-        Wire::Anthropic => {
-            let req = client
-                .post("https://api.anthropic.com/v1/messages")
-                .header("x-api-key", &key)
-                .header("anthropic-version", "2023-06-01")
-                .json(&anthropic_body(&model, system, &ask));
-            let (status, reply) = send(req).await?;
-            if !status.is_success() {
-                return Err(anyhow!("Claude API error ({status})"));
-            }
-            texts(&reply["content"])
-        }
-        Wire::Gemini => {
-            let mut answer = Err(anyhow!("No Gemini model answered."));
-            for m in std::iter::once(model.as_str()).chain(GEMINI_FALLBACKS.iter().copied()) {
-                let req = client
-                    .post(format!("https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"))
-                    .header("x-goog-api-key", &key)
-                    .json(&gemini_body(system, &ask));
-                let (status, reply) = send(req).await?;
-                if status == reqwest::StatusCode::NOT_FOUND {
-                    continue;
-                }
-                answer = if status.is_success() {
-                    Ok(texts(&reply["candidates"][0]["content"]["parts"]))
-                } else {
-                    Err(anyhow!("Google AI Studio error ({status})"))
-                };
-                break;
-            }
-            answer?
-        }
-    };
-    if text.trim().is_empty() {
-        return Err(anyhow!("The model sent an empty answer."));
-    }
-    Ok(text)
-}
-
-fn anthropic_body(model: &str, system: &str, ask: &str) -> Value {
-    json!({ "model": model, "max_tokens": 4096, "system": system, "messages": [{ "role": "user", "content": ask }] })
-}
-
-fn gemini_body(system: &str, ask: &str) -> Value {
-    json!({
-        "systemInstruction": { "parts": [{ "text": system }] },
-        "contents": [{ "role": "user", "parts": [{ "text": ask }] }],
-        "generationConfig": { "maxOutputTokens": 8192, "temperature": 0.2 }
-    })
-}
-
-async fn send(req: reqwest::RequestBuilder) -> Result<(reqwest::StatusCode, Value)> {
-    let resp = req.send().await.map_err(|e| anyhow!("Network error: {}", e.without_url()))?;
-    Ok((resp.status(), resp.json().await.unwrap_or_default()))
-}
-
-/// The words in a list of reply parts, leaving out any private reasoning.
-fn texts(parts: &Value) -> String {
-    parts
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|p| p["thought"] != json!(true))
-        .filter_map(|p| p["text"].as_str())
-        .collect()
+    one_answer(&instructions(), ask, ROOM).await
 }
 
 /// `text` with the drawing `before` replaced: only where it opens a fence, so
@@ -138,6 +56,9 @@ pub fn swap(v: &mut Value, before: &str, after: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::agent::ask::{anthropic_body, gemini_body};
+    use crate::agent::{openai_body, ChatMessage};
+    use serde_json::json;
 
     #[test]
     fn a_correction_is_asked_for_without_tools() {
@@ -145,18 +66,12 @@ mod tests {
         let system = instructions();
         for body in [
             openai_body("openai", "m", &system, &ask, &[], false),
-            anthropic_body("m", &system, "fix"),
-            gemini_body(&system, "fix"),
+            anthropic_body("m", &system, "fix", 10),
+            gemini_body(&system, "fix", 10),
         ] {
             assert!(body.get("tools").is_none());
             assert!(body.to_string().contains("slope field"), "it says how drawings are written");
         }
-    }
-
-    #[test]
-    fn only_the_reply_is_read_not_the_reasoning() {
-        assert_eq!(texts(&json!([{ "text": "hmm", "thought": true }, { "text": "{\"a\"" }, { "text": ":1}" }])), "{\"a\":1}");
-        assert_eq!(texts(&Value::Null), "");
     }
 
     #[test]

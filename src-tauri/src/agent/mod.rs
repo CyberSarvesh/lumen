@@ -1,8 +1,10 @@
+pub mod ask;
 pub mod assessor;
 pub mod embed;
 pub mod keychain;
 pub mod models;
 pub mod prompt;
+pub mod outline;
 pub mod redraw;
 
 use crate::agent::keychain::{Provider, Wire};
