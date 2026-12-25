@@ -24,6 +24,7 @@ import { masteryWord } from "../lib/light";
 import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
+import { SlidingThumb } from "./SlidingThumb";
 import { SUBJECTS as ALL_SUBJECTS } from "../lib/subjects";
 
 interface MapViewProps {
@@ -299,7 +300,6 @@ export const MapView: React.FC<MapViewProps> = ({
     { id: "review", label: "Fading", count: dueCount, key: "3" },
     { id: "shadows", label: "In shadow", count: shadowCount, key: "4" },
   ];
-  const subjectIndex = SUBJECTS.findIndex((s) => s.id === subject);
   const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
   // On a narrow window an open inspector leaves no room for the notices.
   const showDock = !!(worst || due.length > 0) && !(compact && selected);
@@ -374,13 +374,8 @@ export const MapView: React.FC<MapViewProps> = ({
           {LENS_TEXT[lens]}
         </p>
 
-        <div
-          className="seg-group"
-          role="group"
-          aria-label="Show subject"
-          style={{ ["--i" as string]: subjectIndex, ["--n" as string]: SUBJECTS.length }}
-        >
-          <span className="seg-thumb" aria-hidden="true" />
+        <div className="seg-group" role="group" aria-label="Show subject">
+          <SlidingThumb value={subject ?? "all"} />
           {SUBJECTS.map((s) => (
             <button
               key={s.label}
@@ -449,13 +444,8 @@ export const MapView: React.FC<MapViewProps> = ({
           )}
         </div>
 
-        <div
-          className="layout-group"
-          role="group"
-          aria-label="Layout"
-          style={{ ["--i" as string]: layoutIndex, ["--n" as string]: LAYOUTS.length }}
-        >
-          <span className="seg-thumb" aria-hidden="true" />
+        <div className="layout-group" role="group" aria-label="Layout">
+          <SlidingThumb value={layout} />
           {LAYOUTS.map(({ id, label, Icon, hint }) => (
             <button
               key={id}
