@@ -10,7 +10,7 @@ teaches it with live instruments, and lights your map up as you learn.
 [![Built on Relate](https://img.shields.io/badge/built%20on-Relate%20by%20Neo4j-018bff?style=flat-square&logo=neo4j&logoColor=white)](docs/relate.md)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 
-[Quick start](#-quick-start) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
+[Quick start](#-quick-start) · [Use your own AI app](#-learn-with-the-ai-app-you-already-have) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -91,6 +91,10 @@ Markdown notes with `[[links]]` and KaTeX. The tutor can suggest edits; you acce
 
 No model is called to do this. Only Markdown files (`.md`, `.markdown`) are read, up to 2,000 notes of 512 KB each.
 
+## 🔌 Learn with the AI app you already have
+
+No API key? An AI app that supports local [MCP](https://modelcontextprotocol.io) servers can be the tutor. Ask it to teach you: it reads your map to find where to start, and your answers light the map up in Lumen as you give them. It is off until you turn it on. [How to connect one](#use-the-ai-app-you-already-have-no-api-key).
+
 ## 🎨 Ten themes, or your own three colours
 
 | Dracula | Nord |
@@ -152,7 +156,7 @@ A local model needs a context of about 16k tokens. Ollama's default is smaller: 
 
 ### Use the AI app you already have (no API key)
 
-An AI app that supports local [MCP](https://modelcontextprotocol.io) servers can be the tutor instead. You talk to it there, and it reads your map, adds ideas and records your answers here, live. Your plan's own limits apply.
+You talk to the tutor in that app, and it reads your map, adds ideas and records your answers here, live. Your plan's own limits apply.
 
 1. In Lumen, open **Settings**, **Your data**, and turn on **AI apps**.
 2. Press **Copy setup** and paste it into the app's MCP settings. In Claude Desktop that is **Settings**, **Developer**, **Edit Config**. If the file already lists other servers, add only the `lumen` part to them.
