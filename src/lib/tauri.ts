@@ -223,6 +223,9 @@ export const api = {
   getAiApps: () => invoke<AiAppsStatus>("get_mcp_status"),
   setAiApps: (on: boolean, notes: boolean) => invoke<AiAppsStatus>("set_mcp", { on, notes }),
 
+  /** Desktop only: allow or refuse a search the tutor asked for. */
+  answerLookUp: (id: string, allow: boolean) => invoke<boolean>("answer_look_up", { id, allow }),
+
   /** Desktop only: a document read into ideas. Proposing changes nothing. */
   documentReader: () => invoke<DocumentReader | null>("document_reader"),
   proposeMap: (title: string, text: string, fresh: boolean) => invoke<MapProposal>("propose_map", { title, text, fresh }),

@@ -2,6 +2,8 @@ import React, { Suspense, useEffect, useMemo, useRef, useState, useCallback } fr
 import type { LessonSummary } from "../lib/tauri";
 import { createPortal } from "react-dom";
 import { describeAction } from "../lib/shown";
+import { askingToLookUp } from "../lib/lookup";
+import { LookUpAsk, LookUpSources } from "./LookUp";
 import { lessonName } from "../lib/lessonTitle";
 import { componentById } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
@@ -382,6 +384,8 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
     .filter(([, turnId]) => turnId === turn.id)
     .map(([id]) => id);
   const inLesson = new Set(Object.keys(p.instrumentAnchors));
+  // Only while it is being asked: a reopened lesson has nothing left to allow.
+  const asking = live ? askingToLookUp(turn.tools) : undefined;
 
   return (
     <LessonInstrumentsContext.Provider value={inLesson}>
@@ -396,12 +400,15 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
       {turn.text ? (
         <LiveProse content={turn.text} matcher={matcher} writing={live || turn.id === p.uncheckedId} />
       ) : (
-        live && (
+        live && !asking && (
           <p className="thinking">
             <span className="thinking-text">Lumen is reading your map</span>
           </p>
         )
       )}
+
+      {asking && <LookUpAsk key={asking.id} tool={asking} />}
+      {!live && <LookUpSources tools={turn.tools} />}
 
       {instruments.map((id) => (
         <InstrumentSlot key={id} box={p.boxFor(id)} />
@@ -500,7 +507,8 @@ const QueryBlock: React.FC<{ q: QueryTrace }> = ({ q }) => {
 const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
   const running = tools.some((t) => !t.done);
   const failed = tools.filter((t) => t.isError).length;
-  const phrases = [...new Set(tools.map((t) => toolPhrase(t.name)))];
+  // Only what really happened: a change that was refused is not "updated your map".
+  const phrases = [...new Set(tools.filter((t) => !t.isError).map((t) => toolPhrase(t.name)))];
   const current = tools.find((t) => !t.done);
   const asked = summariseQueries(tools);
   return (
@@ -512,7 +520,7 @@ const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
             {nowPhrase(current.name)}…
           </span>
         ) : (
-          sentence(phrases)
+          sentence(phrases) || "Nothing changed"
         )}
         {running && (
           <span className="trace-steps" aria-hidden="true">
@@ -521,7 +529,7 @@ const ToolTrace: React.FC<{ tools: ToolChip[] }> = ({ tools }) => {
             ))}
           </span>
         )}
-        {failed > 0 && <span className="trace-failed"> ({failed} failed and retried)</span>}
+        {failed > 0 && <span className="trace-failed"> ({failed} {failed === 1 ? "step" : "steps"} didn't work)</span>}
         {asked.total > 0 && (
           <span
             className="trace-cypher"
@@ -678,6 +686,11 @@ const TOOL_PHRASES: Record<string, string> = {
   suggest_next: "chose what comes next",
   save_session_summary: "saved notes",
   ask_check_question: "set a check",
+  look_up: "asked to look something up",
+  vault_list: "looked through your notes",
+  vault_read: "read a note",
+  vault_create_note: "wrote a note",
+  vault_suggest_edit: "suggested a change to a note",
   open_component: "opened an instrument",
   close_component: "closed an instrument",
   arrange_layout: "arranged the lesson",
@@ -698,6 +711,11 @@ const TOOL_NOW: Record<string, string> = {
   suggest_next: "Choosing what comes next",
   save_session_summary: "Saving notes",
   ask_check_question: "Writing a check",
+  look_up: "Waiting to look something up",
+  vault_list: "Looking through your notes",
+  vault_read: "Reading a note",
+  vault_create_note: "Writing a note",
+  vault_suggest_edit: "Suggesting a change to a note",
   open_component: "Opening an instrument",
   close_component: "Closing an instrument",
   arrange_layout: "Arranging the lesson",

@@ -8870,6 +8870,33 @@ mark.find {
   white-space: normal;
 }
 
+.lookup-sources {
+  margin: 18px 0 4px;
+  padding-left: 14px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.lookup-sources p,
+.lookup-sources ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lookup-sources li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 4px;
+}
+.lookup-sources a {
+  color: var(--accent);
+}
+.lookup-sources small {
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+
 /* Cell explorer */
 .cx-stage { padding: 8px 12px; background: var(--canvas-bg); }
 .cx-svg { display: block; width: 100%; height: auto; max-height: min(52vh, 440px); }
