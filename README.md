@@ -20,9 +20,11 @@ Every idea is a star. Brightness is how well you understand it, and lines are wh
 
 <img src="docs/media/map.webp" alt="The map: 24 of 78 ideas lit, grouped by subject" width="100%">
 
-Ideas also **fade**. One you leave alone dims a little each day, and recalling it brings it back. The longer it had been, the more slowly it fades next time.
-
 **Watch it grow** plays your map lighting up in the order you learned it. **Share** turns it into a picture or a short video, made on your computer. Nothing is uploaded.
+
+<img src="docs/media/grow.webp" alt="A 12-second replay of the sample map lighting up, idea by idea, from an empty sky to 24 of 78" width="100%">
+
+Ideas also **fade**. One you leave alone dims a little each day, and recalling it brings it back. The longer it had been, the more slowly it fades next time.
 
 ## 🌘 See what is really holding you back
 
