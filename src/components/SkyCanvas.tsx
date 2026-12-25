@@ -363,11 +363,22 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     }
     if (!isFinite(x0)) return { x: 0, y: 0, k: 300 };
     if (L === "radiant") {
-      // The rings and the dial of subject names around them are part of the picture.
-      x0 = Math.min(x0, -stretch());
-      x1 = Math.max(x1, stretch());
-      y0 = Math.min(y0, -1);
-      y1 = Math.max(y1, 1);
+      const seen = new Set([...bodies.current.values()].map((b) => b.c.subject));
+      const arcs = geo.current.radial.sectors.filter((s) => seen.has(s.subject));
+      if (arcs.length === 1) {
+        // One subject fills its own arc, not the ring: the centre, its ideas and its name.
+        const a = (arcs[0].start + arcs[0].end) / 2;
+        x0 = Math.min(x0, 0, Math.cos(a) * stretch());
+        x1 = Math.max(x1, 0, Math.cos(a) * stretch());
+        y0 = Math.min(y0, 0, Math.sin(a));
+        y1 = Math.max(y1, 0, Math.sin(a));
+      } else {
+        // The rings and the dial of subject names around them are part of the picture.
+        x0 = Math.min(x0, -stretch());
+        x1 = Math.max(x1, stretch());
+        y0 = Math.min(y0, -1);
+        y1 = Math.max(y1, 1);
+      }
     }
     // Labels and guides are a fixed pixel size, so pad in pixels: world padding
     // shrinks with the zoom. Ladder: names hang left of the first column and

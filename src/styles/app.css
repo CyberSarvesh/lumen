@@ -3518,14 +3518,15 @@ input[type="range"]:disabled {
   transition: opacity var(--t-med), transform var(--t-med);
 }
 
-/* Stars that drift under the column dim, so its words stay readable. */
+/* Zoomed in, the sky runs under the column: it is covered there, and fades in
+   past the column's edge. */
 .map-head::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -44px -90px -20px 0;
-  background: linear-gradient(90deg, var(--bg) 62%, transparent);
-  opacity: 0.86;
+  inset: -44px -70px -20px 0;
+  background: linear-gradient(90deg, var(--bg) calc(100% - 78px), transparent);
+  opacity: 0.97;
 }
 
 .map-head > * {
