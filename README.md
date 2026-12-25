@@ -162,7 +162,7 @@ You talk to the tutor in that app, and it reads your map, adds ideas and records
 2. Press **Copy setup** and paste it into the app's MCP settings. In Claude Desktop that is **Settings**, **Developer**, **Edit Config**. If the file already lists other servers, add only the `lumen` part to them.
 3. Restart the app, keep Lumen open, and ask: *"Read my Lumen map and teach me the next thing."*
 
-It is off until you turn it on. An app can't set a score: it has to send the question and your own answer, one idea can gain at most 30 points a day this way, and each answer is labelled with the app it came from. It can't see your notes yet. It has been tried with Claude Code; other apps are untested.
+It is off until you turn it on. An app can't set a score: it has to send the question and your own answer, one idea can gain at most 30 points a day this way, and each answer is labelled with the app it came from. It can also open the instruments and work them while it explains. It can't see your notes unless you turn on **Let them read your notes**; then it can suggest changes, and you accept or reject each one. It has been tried with Claude Code; other apps are untested.
 
 When running from source, build the helper once first: `cargo build --manifest-path src-tauri/Cargo.toml --bin lumen-cli`.
 

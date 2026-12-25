@@ -28,14 +28,15 @@ What the provider does with this is covered by its own terms and privacy policy.
 Lumen can let another AI app on your computer, such as Claude, use your learning map. This is off until you turn it on in Settings, works only while Lumen is open, and can be turned off at any time. While it is on, an app you connect can:
 
 - read your ideas, how well you know them, your misconceptions, your recent answers and the summary of your last lesson;
-- add ideas to your map, and record questions it asked you and the answers you gave.
+- add ideas to your map, and record questions it asked you and the answers you gave;
+- open the instruments in Lumen and change what they show, and read what they show.
 
-It cannot read or change your notes, or see your API keys. What the app reads is normally sent to the company behind it, under that company's terms and privacy policy. Lumen accepts these connections only from your own computer.
+It cannot read your notes unless you also turn on **Let them read your notes**, which is off at first. Then it can read any note and suggest changes to it. A note only changes when you accept a suggestion. An app can never see your API keys. What the app reads is normally sent to the company behind it, under that company's terms and privacy policy. Lumen accepts these connections only from your own computer.
 
 ## Other connections
 
 - Loading a provider's list of models contacts that provider.
-- Links you open go to your web browser. A picture from the web in a note or a reply is loaded from the site that hosts it.
+- Links you open go to your web browser. Lumen does not load pictures from the web that a note or a reply points to.
 - **Report this reply** opens a new, public GitHub issue in your browser with the reply filled in. Opening the page sends that text to GitHub, but it is not published unless you post it.
 
 ## Removing your data
