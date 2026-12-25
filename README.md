@@ -82,6 +82,8 @@ Markdown notes with `[[links]]` and KaTeX. The tutor can suggest edits; you acce
 
 <img src="docs/media/notes.webp" alt="The Chain Rule note with its backlinks and neighbourhood" width="100%">
 
+**Start from a syllabus or a PDF.** In the desktop app, choose a course outline, a chapter or a paper (on a new map, in **Settings → Your data**, or <kbd>Ctrl</kbd>+<kbd>K</kbd>). Your model suggests up to 30 ideas and what each one rests on. You untick what you don't want, and only then is anything added. New ideas start dark. Scanned PDFs, which are pictures of pages, can't be read yet.
+
 **Bring the notes you already have.** In the desktop app, choose an Obsidian vault or any folder of Markdown notes (**Settings → Your data**, <kbd>Ctrl</kbd>+<kbd>K</kbd>, or **Start from your notes** on a new map). Lumen shows what it would add before adding anything:
 
 - Each note you tick is copied into Lumen's vault. Your folder is only read.

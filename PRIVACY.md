@@ -21,6 +21,8 @@ The tutor needs an AI model. You choose the provider, and Lumen connects to it d
 - what you do with the on-screen instruments;
 - your API key, to identify you to that provider.
 
+When you map a syllabus or PDF, the file is read on your computer. The text of the pages you choose, the file's name and the names of ideas on your map are sent to that same provider. Nothing is sent until you press **Suggest a map**.
+
 What the provider does with this is covered by its own terms and privacy policy. If you use a model that runs on your own computer, such as through Ollama or LM Studio, none of this leaves your computer unless you have set the server address to another machine.
 
 ## AI apps you connect
