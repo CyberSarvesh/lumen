@@ -877,6 +877,11 @@ const NoteEditor: React.FC<{
     return () => window.clearTimeout(timer.current);
   }, [saveNow]);
 
+  // Leaving the page before the timer runs out must not lose the last words.
+  const flush = useRef(saveNow);
+  flush.current = saveNow;
+  useEffect(() => () => void flush.current(), []);
+
   const [renameError, setRenameError] = useState<string | null>(null);
   const commitTitle = async () => {
     const t = title.trim();
