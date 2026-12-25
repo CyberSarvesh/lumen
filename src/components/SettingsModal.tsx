@@ -7,7 +7,7 @@ import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
 import { LumenMark } from "./Rail";
-import { CUSTOM_ID, THEMES, tokens, type Choice } from "../lib/themes";
+import { CUSTOM_ID, modeOf, THEMES, tokens, type Choice, type Mode, type Trio } from "../lib/themes";
 
 export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
 
@@ -463,7 +463,47 @@ const SHARES = [
   { key: "accent", label: "Buttons and links", share: "10%" },
 ] as const;
 
-/** Every theme, each shown as its three colours in the shares they are used. */
+const SCENE_STARS = [
+  { x: 88, y: 46, r: 3, c: "--k5000" },
+  { x: 108, y: 26, r: 2.6, c: "--k3500" },
+  { x: 128, y: 40, r: 3.4, c: "--k3500" },
+  { x: 150, y: 22, r: 2.4, c: "--k1800" },
+  { x: 156, y: 52, r: 2.4, c: "--k1000" },
+];
+
+/** The app in small, drawn in a theme's own colours: rail, headline, stars, message box. */
+const ThemeScene: React.FC<{ theme: Trio & { mode?: Mode; text?: string } }> = ({ theme }) => (
+  <svg
+    className="theme-scene"
+    viewBox="0 0 176 96"
+    data-theme={modeOf(theme)}
+    style={tokens(theme) as React.CSSProperties}
+    aria-hidden="true"
+  >
+    <rect width="176" height="96" fill="var(--bg)" />
+    <rect width="19" height="96" fill="var(--surface-raised)" />
+    <circle cx="9.5" cy="13" r="4" fill="var(--accent)" />
+    {[28, 38, 48].map((y) => (
+      <rect key={y} x="5.5" y={y} width="8" height="2.4" rx="1.2" fill="var(--text-faint)" />
+    ))}
+    <text x="29" y="28" fill="var(--text)">
+      Aa
+    </text>
+    <rect x="29" y="38" width="36" height="2.4" rx="1.2" fill="var(--text-soft)" />
+    <rect x="29" y="45" width="26" height="2.4" rx="1.2" fill="var(--text-faint)" />
+    <polyline points={SCENE_STARS.map((s) => `${s.x},${s.y}`).join(" ")} fill="none" stroke="var(--k2500)" strokeOpacity="0.55" />
+    {SCENE_STARS.map((s) => (
+      <g key={s.x} fill={`var(${s.c})`}>
+        <circle cx={s.x} cy={s.y} r={s.r * 2.4} opacity="0.18" />
+        <circle cx={s.x} cy={s.y} r={s.r} />
+      </g>
+    ))}
+    <rect x="29.5" y="71.5" width="137" height="15" rx="7.5" fill="var(--surface-raised)" stroke="var(--line-strong)" />
+    <circle cx="158" cy="79" r="4.6" fill="var(--accent)" />
+  </svg>
+);
+
+/** Every theme, each shown as the app in its colours. */
 const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> = ({ choice, onChoose }) => {
   const cards = [...THEMES, { id: CUSTOM_ID, name: "Your own", ...choice.custom }];
   return (
@@ -472,7 +512,6 @@ const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> =
       <p>Each is three colours. The lights on the map keep their own.</p>
       <div className="set-palette-grid" role="group" aria-label="Theme">
         {cards.map((t) => {
-          const shown = tokens(t);
           return (
             <button
               key={t.id}
@@ -481,11 +520,7 @@ const ThemePicker: React.FC<{ choice: Choice; onChoose: (c: Choice) => void }> =
               aria-pressed={choice.id === t.id}
               onClick={() => onChoose({ ...choice, id: t.id })}
             >
-              <span aria-hidden="true">
-                <i style={{ background: shown["--bg"], color: shown["--text"] }}>Aa</i>
-                <i style={{ background: shown["--surface-raised"] }} />
-                <i style={{ background: shown["--accent"] }} />
-              </span>
+              <ThemeScene theme={t} />
               {t.name}
             </button>
           );
