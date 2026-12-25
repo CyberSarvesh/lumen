@@ -60,7 +60,16 @@ async fn save_share(request: tauri::ipc::Request<'_>) -> Result<String, String> 
 /// Open the folder those pictures and films are saved in.
 #[tauri::command]
 fn open_shares() -> Result<(), String> {
-    let dir = storage::shares::folder().map_err(|e| e.to_string())?;
+    show_folder(storage::shares::folder().map_err(|e| e.to_string())?)
+}
+
+/// Open the folder map packs are saved in.
+#[tauri::command]
+fn open_packs_folder() -> Result<(), String> {
+    show_folder(storage::shares::packs_folder().map_err(|e| e.to_string())?)
+}
+
+fn show_folder(dir: std::path::PathBuf) -> Result<(), String> {
     if !dir.is_dir() {
         return Err("Nothing has been saved yet".into());
     }
@@ -568,6 +577,45 @@ fn add_proposed_ideas(app: AppHandle, state: State<AppState>, ideas: Vec<graph::
     Ok(added)
 }
 
+/// Read a map pack against this map. Adds nothing. `fresh`: it will start a new
+/// map, so what is on this one doesn't matter.
+#[tauri::command]
+fn read_map_pack(state: State<AppState>, text: String, fresh: bool) -> Result<graph::map_pack::Pack, String> {
+    let known = if fresh { Vec::new() } else { state.store.get_full_graph(None).map_err(|e| e.to_string())?.concepts };
+    graph::map_pack::read(&text, &known).map_err(|e| e.to_string())
+}
+
+/// Add the ideas the learner kept from a map pack.
+#[tauri::command]
+fn add_map_pack(app: AppHandle, state: State<AppState>, title: String, ideas: Vec<graph::map_pack::PackIdea>) -> Result<graph::outline::Added, String> {
+    let added = state.store.add_pack(&title, ideas).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    let _ = app.emit("graph:updated", json!({ "reason": "pack_added" }));
+    Ok(added)
+}
+
+/// Save part of the map as a pack file. Returns where it went.
+#[tauri::command]
+fn save_map_pack(state: State<AppState>, title: String, by: String, about: String, ideas: Vec<graph::map_pack::Chosen>) -> Result<String, String> {
+    let text = state.store.write_pack(&title, &by, &about, &ideas).map_err(|e| e.to_string())?;
+    let dir = storage::shares::packs_folder().map_err(|e| e.to_string())?;
+    storage::shares::save_pack(&dir, &title, &text).map(|p| p.display().to_string()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_added_packs(state: State<AppState>) -> Result<Vec<graph::map_pack::AddedPack>, String> {
+    state.store.added_packs().map_err(|e| e.to_string())
+}
+
+/// Take a pack's ideas off the map, except those the learner has used.
+#[tauri::command]
+fn remove_map_pack(app: AppHandle, state: State<AppState>, title: String) -> Result<(usize, usize), String> {
+    let done = state.store.remove_pack(&title).map_err(|e| e.to_string())?;
+    state.store.mirror_vault(&vault::vault_dir());
+    let _ = app.emit("graph:updated", json!({ "reason": "pack_removed" }));
+    Ok(done)
+}
+
 #[tauri::command]
 async fn import_notes(
     app: AppHandle,
@@ -879,6 +927,12 @@ pub fn run() {
             document_reader,
             propose_map,
             add_proposed_ideas,
+            read_map_pack,
+            add_map_pack,
+            save_map_pack,
+            list_added_packs,
+            remove_map_pack,
+            open_packs_folder,
             save_vault_note,
             create_vault_note,
             list_vault_suggestions,
