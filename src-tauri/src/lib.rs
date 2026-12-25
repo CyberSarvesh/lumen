@@ -31,6 +31,8 @@ pub struct AppState {
     pub manifests: Mutex<Vec<ComponentManifest>>,
     pub active_components: Mutex<serde_json::Map<String, JsonValue>>,
     pub recent_events: Mutex<Vec<InteractionEvent>>,
+    /// A search the tutor is asking the learner to allow.
+    pub lookup: agent::lookup::Waiting,
     /// The line other AI apps come in on, while the learner allows it.
     pub mcp: Mutex<Option<mcp::link::Link>>,
     /// The last of them to ask for something, and when.
@@ -537,6 +539,12 @@ async fn preview_notes_import(state: State<'_, AppState>, folder: String) -> Res
         .map_err(|e| e.to_string())
 }
 
+/// Allow or refuse the search the tutor is asking about.
+#[tauri::command]
+fn answer_look_up(state: State<AppState>, id: String, allow: bool) -> bool {
+    agent::lookup::answer(&state.lookup, &id, allow)
+}
+
 /// Which model would read a document, if one is set up.
 #[tauri::command]
 fn document_reader() -> Option<agent::outline::Reader> {
@@ -821,6 +829,7 @@ pub fn run() {
         manifests: Mutex::new(Vec::new()),
         active_components: Mutex::new(serde_json::Map::new()),
         recent_events: Mutex::new(Vec::new()),
+        lookup: Default::default(),
         mcp: Mutex::new(None),
         mcp_last: Arc::default(),
     };
@@ -866,6 +875,7 @@ pub fn run() {
             list_obsidian_vaults,
             preview_notes_import,
             import_notes,
+            answer_look_up,
             document_reader,
             propose_map,
             add_proposed_ideas,

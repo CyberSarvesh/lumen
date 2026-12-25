@@ -2,6 +2,7 @@ pub mod ask;
 pub mod assessor;
 pub mod embed;
 pub mod keychain;
+pub mod lookup;
 pub mod models;
 pub mod prompt;
 pub mod outline;
@@ -17,7 +18,7 @@ use chrono::Utc;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as JsonValue};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,7 +43,7 @@ fn tool_category(name: &str) -> &'static str {
     } else if matches!(
         name,
         "open_component" | "close_component" | "arrange_layout" | "ask_check_question"
-            | "vault_list" | "vault_read" | "vault_create_note" | "vault_suggest_edit"
+            | "vault_list" | "vault_read" | "vault_create_note" | "vault_suggest_edit" | lookup::TOOL
     ) {
         "workspace"
     } else {
@@ -303,6 +304,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                 "required": ["concept_id", "kind", "prompt"]
             }
         }),
+        lookup::definition(),
     ];
 
     // Dynamically generate `<componentId>__<action>` tools from registered manifests!
@@ -624,7 +626,7 @@ pub async fn run_agent_turn(
     let tools = build_tool_definitions(&manifests);
 
     let keychain::Active { provider, key, model, base_url } = active;
-    match provider.wire {
+    let turn = match provider.wire {
         Wire::Gemini => {
             run_gemini_turn(app, store, session_id, session_started_at, key, model, system_prompt, tools, messages).await
         }
@@ -634,7 +636,11 @@ pub async fn run_agent_turn(
         Wire::OpenAi => {
             run_openai_turn(app, store, session_id, session_started_at, provider, base_url, key, model, system_prompt, tools, messages).await
         }
-    }
+    };
+    turn.map(|mut said| {
+        lookup::forget(&mut said);
+        said
+    })
 }
 
 /// Convert internal `ChatMessage` history into Gemini `contents`.
@@ -804,6 +810,7 @@ async fn run_gemini_turn(
     };
 
     const MAX_TOOL_ROUNDS: usize = 8;
+    let mut read_outside = false;
     let mut round = 0;
     let mut empty_retried = false;
     while round < MAX_TOOL_ROUNDS {
@@ -965,7 +972,7 @@ async fn run_gemini_turn(
         }
 
         let calls = tool_calls.into_iter().map(|(id, name, input, _)| (id, name, input)).collect();
-        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, calls);
+        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, calls, &mut read_outside).await;
 
         messages.push(ChatMessage {
             role: "user".to_string(),
@@ -1024,6 +1031,7 @@ async fn run_anthropic_turn(
     let client = reqwest::Client::new();
 
     const MAX_TOOL_ROUNDS: usize = 8;
+    let mut read_outside = false;
     for _round in 0..MAX_TOOL_ROUNDS {
         let body = json!({
             "model": model,
@@ -1173,7 +1181,7 @@ async fn run_anthropic_turn(
                 )
             })
             .collect();
-        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, calls);
+        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, calls, &mut read_outside).await;
 
         messages.push(ChatMessage {
             role: "user".to_string(),
@@ -1186,15 +1194,21 @@ async fn run_anthropic_turn(
 
 /// Run the model's tool calls in order, telling the screen and the session
 /// log about each, and return them as `tool_result` blocks for the history.
-fn run_tool_calls(
+async fn run_tool_calls(
     app: &AppHandle,
     store: &GraphStore,
     session_id: &str,
     session_started_at: &str,
     calls: Vec<(String, String, JsonValue)>,
+    read_outside: &mut bool,
 ) -> Vec<JsonValue> {
     let mut tool_results = Vec::new();
     for (id, name, input) in calls {
+        // A search is shown as it will be sent, and can be answered from the
+        // moment it is shown.
+        let looking = name == lookup::TOOL;
+        let input = if looking { lookup::tidy(&input) } else { input };
+        let hear = looking.then(|| lookup::ask(&app.state::<crate::AppState>().lookup, &id));
         let category = tool_category(&name);
         let _ = app.emit(
             "agent:tool_start",
@@ -1214,9 +1228,18 @@ fn run_tool_calls(
         // Note every statement Relate runs for this call, so the lesson can show
         // the learner what the tutor asked the graph. It rides on the event only;
         // the model never sees it and the saved history does not hold it.
-        let ((output, is_error), queries) = crate::graph::tracing_queries(|| {
-            execute_tool(app, store, session_id, session_started_at, &name, &input)
-        });
+        let ((output, is_error), queries) = match hear {
+            Some(hear) => {
+                let done = lookup::look_up(&input, hear).await;
+                *read_outside |= done.0.get("found").is_some();
+                (done, Vec::new())
+            }
+            None if *read_outside && lookup::shut_after(&name) => {
+                let why = "Not in a reply that has read text from outside. Finish the reply, and offer to do this next.";
+                ((json!({ "error": why }), true), Vec::new())
+            }
+            None => crate::graph::tracing_queries(|| execute_tool(app, store, session_id, session_started_at, &name, &input)),
+        };
 
         let _ = app.emit(
             "agent:tool_result",
@@ -1578,6 +1601,7 @@ async fn run_openai_turn(
     };
 
     const MAX_TOOL_ROUNDS: usize = 8;
+    let mut read_outside = false;
     let mut round = 0;
     let mut empty_retried = false;
     let mut no_reasoning = false;
@@ -1657,7 +1681,7 @@ async fn run_openai_turn(
             break;
         }
 
-        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, tool_calls);
+        let tool_results = run_tool_calls(&app, &store, &session_id, &session_started_at, tool_calls, &mut read_outside).await;
         messages.push(ChatMessage {
             role: "user".to_string(),
             content: JsonValue::Array(tool_results),
