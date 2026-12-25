@@ -75,6 +75,17 @@ pub(super) struct NewIdea {
     pub name: String,
     pub subject: String,
     pub description: String,
+    pub importance: f64,
+    /// The map pack it came in, if it did.
+    pub pack: Option<String>,
+}
+
+/// A link to make, by id. The kind is written into the query, so it is one of
+/// Lumen's own words and never text from a file.
+pub(super) struct Tie {
+    pub from: String,
+    pub kind: &'static str,
+    pub to: String,
 }
 
 /// The note's first line of prose, to say what the idea is.
@@ -324,6 +335,8 @@ impl GraphStore {
                     name: note.title.clone(),
                     subject: subject.clone(),
                     description: describe(note),
+                    importance: 0.5,
+                    pack: None,
                 }),
                 _ => None,
             };
@@ -379,17 +392,17 @@ impl GraphStore {
         }
         result.ties = ties.len();
         // Every tie has a new idea at one end, so none can exist already.
-        self.write_ideas(&ideas, "RELATED_TO", &ties)?;
+        let ties: Vec<Tie> = ties.into_iter().map(|(from, to)| Tie { from, kind: "RELATED_TO", to }).collect();
+        let soon = (Utc::now() + Duration::days(3)).format("%Y-%m-%d").to_string();
+        self.write_ideas(&ideas, &soon, &ties)?;
         Ok(result)
     }
 
-    /// Add the ideas and ties in one transaction: all of them, or none. `tie`
-    /// is one of Lumen's own relationship names, never text from outside.
-    pub(super) fn write_ideas(&self, ideas: &[NewIdea], tie: &'static str, ties: &[(String, String)]) -> Result<()> {
+    /// Add the ideas and ties in one transaction: all of them, or none.
+    /// `first_review` is the day they first come up for review; empty for ideas
+    /// nobody has studied yet, which have nothing to fade.
+    pub(super) fn write_ideas(&self, ideas: &[NewIdea], first_review: &str, ties: &[Tie]) -> Result<()> {
         let today = Utc::now().format("%Y-%m-%d").to_string();
-        let next = (Utc::now() + Duration::days(3))
-            .format("%Y-%m-%d")
-            .to_string();
         self.with_transaction(|conn| {
             for i in ideas {
                 let p = BTreeMap::from([
@@ -397,22 +410,24 @@ impl GraphStore {
                     ("name".to_string(), v_str(&i.name)),
                     ("subject".to_string(), v_str(&i.subject)),
                     ("description".to_string(), v_str(&i.description)),
+                    ("importance".to_string(), Value::Float(i.importance)),
+                    ("pack".to_string(), i.pack.as_deref().map(v_str).unwrap_or(Value::Null)),
                     ("mastery".to_string(), Value::Float(0.05)),
                     ("confidence".to_string(), Value::Float(0.1)),
                     ("today".to_string(), v_str(&today)),
-                    ("next".to_string(), v_str(&next)),
+                    ("next".to_string(), v_str(first_review)),
                 ]);
                 conn.traced_with_params(
                     "CREATE (c:Concept {id: $id, name: $name, subject: $subject, description: $description,
-                        mastery: $mastery, confidence: $confidence, importance: 0.5,
-                        last_reviewed: $today, next_review: $next, origin: 'learner'})",
+                        mastery: $mastery, confidence: $confidence, importance: $importance,
+                        last_reviewed: $today, next_review: $next, origin: 'learner', pack: $pack})",
                     p,
                 )?;
             }
-            for (from, to) in ties {
+            for Tie { from, kind, to } in ties {
                 let p = BTreeMap::from([("a".to_string(), v_str(from)), ("b".to_string(), v_str(to))]);
                 conn.traced_with_params(
-                    &format!("MATCH (a:Concept {{id: $a}}), (b:Concept {{id: $b}}) CREATE (a)-[:{tie}]->(b)"),
+                    &format!("MATCH (a:Concept {{id: $a}}), (b:Concept {{id: $b}}) CREATE (a)-[:{kind}]->(b)"),
                     p,
                 )?;
             }

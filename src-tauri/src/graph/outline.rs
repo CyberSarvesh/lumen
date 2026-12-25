@@ -1,7 +1,7 @@
 //! Ideas proposed from a document: made safe to show, then added to the map
 //! once the learner has kept the ones they want.
 
-use crate::graph::import::{free_id, NewIdea};
+use crate::graph::import::{free_id, NewIdea, Tie};
 use crate::graph::packs::SUBJECTS;
 use crate::graph::types::ConceptNode;
 use crate::graph::GraphStore;
@@ -45,12 +45,12 @@ fn tidy(s: &str, most: usize) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect()
 }
 
-fn key(name: &str) -> String {
+pub(super) fn key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
 /// Whether `to` can be reached from `from` along `after` (idea -> what it rests on).
-fn reaches(after: &HashMap<String, Vec<String>>, from: &str, to: &str) -> bool {
+pub(super) fn reaches(after: &HashMap<String, Vec<String>>, from: &str, to: &str) -> bool {
     let mut seen = HashSet::new();
     let mut queue = vec![from.to_string()];
     while let Some(at) = queue.pop() {
@@ -120,13 +120,13 @@ impl GraphStore {
             taken.insert(id.clone());
             ids.insert(key(&i.name), id.clone());
             let description = if i.about.is_empty() { format!("{}, from a document you added.", i.name) } else { i.about.clone() };
-            new.push(NewIdea { id, name: i.name.clone(), subject: i.subject.clone(), description });
+            new.push(NewIdea { id, name: i.name.clone(), subject: i.subject.clone(), description, importance: 0.5, pack: None });
         }
-        let links: Vec<(String, String)> = fresh
+        let links: Vec<Tie> = fresh
             .iter()
-            .flat_map(|i| i.rests_on.iter().map(|r| (ids[&key(r)].clone(), ids[&key(&i.name)].clone())))
+            .flat_map(|i| i.rests_on.iter().map(|r| Tie { from: ids[&key(r)].clone(), kind: "PREREQUISITE_OF", to: ids[&key(&i.name)].clone() }))
             .collect();
-        self.write_ideas(&new, "PREREQUISITE_OF", &links)?;
+        self.write_ideas(&new, "", &links)?;
         Ok(Added { ideas: new.into_iter().map(|i| i.id).collect(), links: links.len() })
     }
 }
@@ -170,7 +170,9 @@ mod tests {
         let path = s.learning_path("chain-rule").unwrap();
         assert!(path.steps.iter().any(|p| p.id == "derivative" && p.mastery < 0.1));
         let map = s.get_full_graph(None).unwrap();
-        assert!(map.concepts.iter().find(|c| c.id == "derivative").unwrap().learner_added);
+        let derivative = map.concepts.iter().find(|c| c.id == "derivative").unwrap();
+        assert!(derivative.learner_added);
+        assert_eq!(derivative.next_review, "", "never studied, so never due");
         assert_eq!(map.concepts.iter().find(|c| c.id == "slope").unwrap().mastery, 0.7);
         assert!(s.add_outline(vec![idea("Derivative", &[])]).is_err(), "already there");
 
