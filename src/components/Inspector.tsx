@@ -240,7 +240,8 @@ export const Inspector: React.FC<InspectorProps> = ({
                     <div>
                       <p className="history-prompt">{ch.prompt}</p>
                       <p className="history-meta">
-                        You said <q>{ch.answer_given}</q> · {fmtDate(ch.at)}
+                        You said <q>{ch.answer_given}</q>
+                        {ch.via && ` in ${ch.via}`} · {fmtDate(ch.at)}
                       </p>
                     </div>
                   </li>

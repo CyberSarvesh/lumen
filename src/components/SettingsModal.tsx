@@ -2,7 +2,7 @@
 // look, the learner's data, the keys, and what this is.
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, Bot, Database, Info, Keyboard, Palette, Server, Trash2, X } from "lucide-react";
-import type { ApiKeyStatus, LlmProvider, ProviderInfo, ProviderSettings } from "../types/lumen";
+import type { AiAppsStatus, ApiKeyStatus, LlmProvider, ProviderInfo, ProviderSettings } from "../types/lumen";
 import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
@@ -147,6 +147,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                     Choose a folder…
                   </button>
                 </Row>
+                <AiApps />
                 <Row
                   title="Start over"
                   hint="Erase the map and progress, then begin from scratch or with the sample. Your notes stay."
@@ -157,7 +158,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                 </Row>
                 <p className="set-note">
                   Everything stays on this computer. What you say to the tutor is sent to the provider you chose, or
-                  stays here too with a local model.
+                  stays here too with a local model. An AI app you connect can read your map, and add answers and ideas.
                 </p>
               </>
             )}
@@ -206,6 +207,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
         )}
       </div>
     </div>
+  );
+};
+
+/** Let other AI apps teach from this map, and copy what they need to find it. */
+const AiApps: React.FC = () => {
+  const [status, setStatus] = useState<AiAppsStatus | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getAiApps().then(setStatus, (e) => setSaid(String(e)));
+  }, []);
+
+  const turn = (on: boolean) => {
+    setSaid(null);
+    api.setAiApps(on).then(setStatus, (e) => setSaid(String(e)));
+  };
+  const copy = (setup: string) =>
+    navigator.clipboard.writeText(setup).then(
+      () => setSaid("Copied. Paste it into the app's MCP settings, then restart the app."),
+      () => setSaid("Couldn't copy. Try again.")
+    );
+
+  const on = status?.on ?? false;
+  const used = status?.last && `${status.last.app} last used it at ${new Date(status.last.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
+  return (
+    <>
+      <Row
+        title="AI apps"
+        hint={
+          on
+            ? `On while Lumen is open. ${used ?? "No app has used it yet."}`
+            : "Let an AI app you already use, such as Claude, teach from your map and record your answers. No API key needed."
+        }
+      >
+        <button type="button" className="btn btn-sm" aria-pressed={on} disabled={!status} onClick={() => turn(!on)}>
+          {on ? "Turn off" : "Turn on"}
+        </button>
+      </Row>
+      {on && (
+        <Row
+          title="Connect an app"
+          hint={said ?? (status?.setup ? "Copy the setup, then paste it into the app's MCP settings." : "The connecting program is missing. Reinstall Lumen to get it back.")}
+        >
+          <button type="button" className="btn btn-sm" disabled={!status?.setup} onClick={() => status?.setup && copy(status.setup)}>
+            Copy setup
+          </button>
+        </Row>
+      )}
+      {!on && said && <p className="set-note set-error" role="alert">{said}</p>}
+    </>
   );
 };
 

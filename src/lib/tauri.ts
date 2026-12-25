@@ -4,6 +4,7 @@ import type { ComponentManifest } from "@components/types";
 import type {
   VaultRenamed,
   ApiKeyStatus,
+  AiAppsStatus,
   LlmProvider,
   ProviderSettings,
   ImportPlan,
@@ -214,6 +215,10 @@ export const api = {
   deleteApiKey: (providerId: LlmProvider) => invoke("delete_api_key", { providerId }),
 
   setActiveProvider: (providerId: LlmProvider) => invoke("set_active_provider", { providerId }),
+
+  /** Desktop only: other AI apps using this map, over MCP. */
+  getAiApps: () => invoke<AiAppsStatus>("get_mcp_status"),
+  setAiApps: (on: boolean) => invoke<AiAppsStatus>("set_mcp", { on }),
 
   /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
   listObsidianVaults: () => invoke<{ name: string; path: string }[]>("list_obsidian_vaults"),

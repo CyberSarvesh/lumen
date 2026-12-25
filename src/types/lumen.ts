@@ -45,6 +45,8 @@ export interface CheckNode {
   at: string;
   /** false when the answer could not be graded automatically */
   graded: boolean;
+  /** The AI app the answer was given in, when it wasn't Lumen. */
+  via?: string | null;
 }
 
 export interface GraphEdge {
@@ -147,12 +149,21 @@ export interface VaultSuggestion {
   created_at: string;
 }
 
+/** Other AI apps using this map, over MCP. */
+export interface AiAppsStatus {
+  on: boolean;
+  /** What to paste into the app's settings; null when the helper isn't installed. */
+  setup: string | null;
+  /** The last app to ask for something since Lumen opened. */
+  last: { app: string; at: string } | null;
+}
+
 export interface MasteryPoint {
   concept_id: string;
   mastery: number;
   delta: number;
   at: string;
-  source: "check" | "review" | "tutor" | string;
+  source: "check" | "review" | "tutor" | "outside" | string;
   evidence: string;
 }
 
