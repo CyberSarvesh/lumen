@@ -7,9 +7,11 @@ import {
   Maximize2,
   Pin,
   PinOff,
+  Play,
   Route,
   Rows3,
   Search,
+  Share2,
   Sparkles,
   Sun,
   Waypoints,
@@ -17,13 +19,16 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { FullGraphResponse, LearningPathResponse, SimilarIdea, StartupRecall } from "../types/lumen";
+import type { FullGraphResponse, LearningPathResponse, MasteryPoint, SimilarIdea, StartupRecall } from "../types/lumen";
 import { api } from "../lib/tauri";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
-import { masteryWord } from "../lib/light";
+import { layoutConcepts, masteryWord } from "../lib/light";
+import { growthOf, masteriesAfter, stepMs } from "../lib/growth";
 import { HEAD_W, SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
+import { GrowBar } from "./GrowBar";
+import { ShareSky } from "./ShareSky";
 import { SlidingThumb } from "./SlidingThumb";
 import { SubjectIcon } from "./SubjectIcon";
 import { SUBJECTS } from "../lib/subjects";
@@ -43,11 +48,20 @@ interface MapViewProps {
   canTeach: boolean;
   /** Select a concept from outside (the Ctrl+K palette); n changes on every request. */
   selectRequest?: { id: string; n: number } | null;
+  /** Every recorded change in mastery, for replaying how the map grew. */
+  history?: MasteryPoint[];
+  /** Replay or share the map from outside (Ctrl+K). */
+  showRequest?: "grow" | "share" | null;
+  /** That request has been taken up. */
+  onShown?: () => void;
   /** Open the review room for fading ideas. */
   onReview?: () => void;
   /** Take an idea you added back off the map. */
   onRemoveIdea?: (id: string) => Promise<void>;
 }
+
+const NO_SHADOWS: Shadow[] = [];
+const ignore = () => {};
 
 /** From this width up, the column stays when the inspector opens (see app.css). */
 const WIDE = 1560;
@@ -80,6 +94,9 @@ export const MapView: React.FC<MapViewProps> = ({
   theme,
   canTeach,
   selectRequest,
+  history,
+  showRequest,
+  onShown,
   onReview,
   onRemoveIdea,
 }) => {
@@ -158,6 +175,56 @@ export const MapView: React.FC<MapViewProps> = ({
     };
   }, [graph, subject]);
 
+  // ---- how the map grew: its history, played back in place of today
+  const growth = useMemo(() => {
+    const depth = layoutConcepts(shown.concepts, shown.edges).byId;
+    return growthOf(shown.concepts, history ?? [], (id) => depth.get(id)?.depth ?? 0);
+  }, [shown, history]);
+  const [grow, setGrow] = useState<{ at: number; playing: boolean } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const canGrow = growth.steps.length >= 3;
+  const growEnd = growth.steps.length + 1;
+  const then = useMemo(() => (grow && grow.at < growEnd ? masteriesAfter(growth, grow.at) : null), [grow, growth, growEnd]);
+  const masteryNow = (c: { id: string; mastery: number }) => then?.get(c.id) ?? c.mastery;
+  const startGrowing = useCallback(() => {
+    setSelected(null);
+    setSim(null);
+    setRoute(null);
+    setRouteFrom(null);
+    setRouteMiss(null);
+    setMenu(null);
+    setHelp(false);
+    setQuery("");
+    setLens("mastery");
+    onClearPath();
+    sky.current?.fit();
+    setGrow({ at: 0, playing: true });
+  }, [onClearPath]);
+  useEffect(() => {
+    if (!grow?.playing) return;
+    if (grow.at >= growEnd) {
+      setGrow({ at: growEnd, playing: false });
+      return;
+    }
+    // A breath before the first light and before today; an even pace between.
+    const wait = grow.at === 0 || grow.at === growEnd - 1 ? 1100 : stepMs(growth.steps.length);
+    const t = window.setTimeout(() => {
+      const s = growth.steps[grow.at];
+      if (s) sky.current?.flare(s.id, 0.35 + 0.65 * s.mastery);
+      setGrow({ at: grow.at + 1, playing: true });
+    }, wait);
+    return () => window.clearTimeout(t);
+  }, [grow, growEnd, growth]);
+  // Another subject is another history: start it from the beginning.
+  useEffect(() => setGrow((g) => (g ? (canGrow ? { at: 0, playing: true } : null) : g)), [growth, canGrow]);
+  useEffect(() => {
+    if (!showRequest) return;
+    if (showRequest === "share") setSharing(true);
+    else if (canGrow) startGrowing();
+    onShown?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showRequest]);
+
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return null;
@@ -168,14 +235,14 @@ export const MapView: React.FC<MapViewProps> = ({
     [matches, shown.concepts]
   );
 
-  const lit = graph.concepts.filter((c) => c.mastery >= LIT).length;
+  const lit = graph.concepts.filter((c) => masteryNow(c) >= LIT).length;
   // From the map, not from recall: recall carries only the first five.
   const due = graph.concepts.filter((c) => c.due_for_review);
   const worst = recall?.unresolved_misconceptions
     .slice()
     .sort((a, b) => b.blocked_concepts.length - a.blocked_concepts.length)[0];
   const shadowCount = new Set(shadows.flatMap((s) => [s.rootId, ...s.blocked])).size;
-  const avg = graph.concepts.reduce((s, c) => s + c.mastery, 0) / Math.max(1, graph.concepts.length);
+  const avg = graph.concepts.reduce((s, c) => s + masteryNow(c), 0) / Math.max(1, graph.concepts.length);
 
   const name = (id: string) => analysis.byId.get(id)?.name ?? id;
 
@@ -225,6 +292,16 @@ export const MapView: React.FC<MapViewProps> = ({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
+      if (grow) {
+        // While the history plays, only its own keys mean anything.
+        if (document.querySelector(".palette, .modal-backdrop")) return;
+        if (e.key === "Escape") setGrow(null);
+        else if (e.key === " " && el.tagName !== "BUTTON") {
+          e.preventDefault();
+          setGrow({ ...grow, playing: !grow.playing });
+        }
+        return;
+      }
       const typing = el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
       if (e.key === "Escape") {
         if (typing && el === searchRef.current) {
@@ -292,7 +369,7 @@ export const MapView: React.FC<MapViewProps> = ({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menu, help, sim, route, routeFrom, routeMiss, lens, selected, layout, analysis, select, runSim, canTeach]);
+  }, [grow, menu, help, sim, route, routeFrom, routeMiss, lens, selected, layout, analysis, select, runSim, canTeach]);
 
   const lenses: { id: Lens; label: string; count: number; key: string }[] = [
     { id: "mastery", label: "Lit", count: lit, key: "1" },
@@ -303,7 +380,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const empty = graph.concepts.length === 0;
   const subjects = SUBJECTS.map(({ id, label }) => {
     const own = graph.concepts.filter((c) => c.subject === id);
-    return { id: id as string | null, label, lit: own.filter((c) => c.mastery >= LIT).length, total: own.length };
+    return { id: id as string | null, label, lit: own.filter((c) => masteryNow(c) >= LIT).length, total: own.length };
   }).filter((s) => s.total > 0 || s.id === subject);
   const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
   // On a narrow window an open inspector leaves no room for the notices.
@@ -320,7 +397,7 @@ export const MapView: React.FC<MapViewProps> = ({
     return () => ro.disconnect();
   }, []);
   return (
-    <section className={`map-view ${selected ? "has-inspector" : ""}`} aria-label="Your map">
+    <section className={`map-view ${selected ? "has-inspector" : ""} ${grow ? "is-growing" : ""}`} aria-label="Your map">
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {said}
       </p>
@@ -328,13 +405,14 @@ export const MapView: React.FC<MapViewProps> = ({
         ref={sky}
         graph={shown}
         analysis={analysis}
-        shadows={shadows}
+        shadows={grow ? NO_SHADOWS : shadows}
         path={path}
         route={route}
         routeFrom={routeFrom}
         selectedId={selected}
-        onSelect={select}
+        onSelect={grow ? ignore : select}
         onContext={(id, x, y) => {
+          if (grow) return;
           if (id) setSelected(id);
           setMenu({ id, x, y });
         }}
@@ -349,6 +427,7 @@ export const MapView: React.FC<MapViewProps> = ({
         matches={matches}
         sim={sim}
         similar={similarIds}
+        masteries={then}
       />
 
       <header className="map-head">
@@ -484,6 +563,27 @@ export const MapView: React.FC<MapViewProps> = ({
             </button>
           ))}
         </div>
+
+        {!empty && (
+          <div className="tool-cluster map-show">
+            {canGrow && (
+              <button
+                type="button"
+                className={`tool ${grow ? "on" : ""}`}
+                aria-pressed={!!grow}
+                onClick={() => (grow ? setGrow(null) : startGrowing())}
+                title="Watch your map light up, in the order you learned it"
+              >
+                <Play size={14} />
+                <span>Watch it grow</span>
+              </button>
+            )}
+            <button type="button" className="tool" onClick={() => setSharing(true)} title="Save or copy a picture of your map">
+              <Share2 size={14} />
+              <span>Share</span>
+            </button>
+          </div>
+        )}
 
         <div className="tool-cluster">
           <button
@@ -624,7 +724,17 @@ export const MapView: React.FC<MapViewProps> = ({
       </div>
 
       <div className="map-dock" ref={dockRef}>
-        {showDock && (
+        {grow && (
+          <GrowBar
+            growth={growth}
+            at={grow.at}
+            playing={grow.playing}
+            onSeek={(at) => setGrow((g) => g && { ...g, at })}
+            onPlay={(playing) => setGrow((g) => g && { ...g, playing })}
+            onClose={() => setGrow(null)}
+          />
+        )}
+        {showDock && !grow && (
           <div className="notices">
             {worst && (
               <div className="notice is-shadow">
@@ -680,15 +790,26 @@ export const MapView: React.FC<MapViewProps> = ({
             )}
           </div>
         )}
-        <Composer
-          placeholder="What do you want to understand?"
-          onSend={onSend}
-          busy={busy}
-          disabled={!canTeach}
-          disabledHint="The tutor runs in the desktop app. Start it with npm run tauri:dev."
-          large
-        />
+        {!grow && (
+          <Composer
+            placeholder="What do you want to understand?"
+            onSend={onSend}
+            busy={busy}
+            disabled={!canTeach}
+            disabledHint="The tutor runs in the desktop app. Start it with npm run tauri:dev."
+            large
+          />
+        )}
       </div>
+
+      {sharing && (
+        <ShareSky
+          graph={shown}
+          growth={growth}
+          subject={subject ? (SUBJECTS.find((s) => s.id === subject)?.label ?? null) : null}
+          onClose={() => setSharing(false)}
+        />
+      )}
 
       {menu && (
         <ContextMenu

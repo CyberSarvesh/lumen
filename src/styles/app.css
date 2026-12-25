@@ -3776,6 +3776,229 @@ input[type="range"]:disabled {
   }
 }
 
+/* Two things to do with the whole map: watch it light up, and show it to someone. */
+.map-show .tool {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 540;
+  white-space: nowrap;
+}
+
+@media (max-width: 1340px) {
+  .map-show .tool span {
+    display: none;
+  }
+}
+
+@media (max-width: 1860px) {
+  .map-view.has-inspector .map-show .tool span {
+    display: none;
+  }
+}
+
+/* The map's history, played where the question box was. */
+.grow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 12px 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow: var(--elev-2);
+  animation: fade 260ms var(--ease) both;
+}
+
+.grow-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: transform 200ms var(--spring), box-shadow var(--t-med);
+}
+
+.grow-play:hover {
+  box-shadow: 0 0 22px -4px var(--accent-glow);
+}
+
+.grow-play:active {
+  transform: scale(0.94);
+}
+
+.grow-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.grow-body p {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 6px;
+}
+
+.grow-body strong {
+  flex: none;
+  min-width: 8.2ch;
+  font-family: var(--font-text);
+  font-size: 23px;
+  font-weight: 450;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.015em;
+}
+
+.grow-body span {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Only what is lit has a history; the other three ways to look are about today. */
+.map-view.is-growing .lens:not(.on) {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+/* Sharing: the picture itself takes the room, its few choices sit beside it. */
+.share {
+  display: grid;
+  grid-template-columns: auto 320px;
+  max-width: 94vw;
+  max-height: 90vh;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sheet);
+  background: var(--glass-strong);
+  backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: var(--elev-3);
+  animation: sheet-in 460ms var(--spring) both;
+}
+
+.share-stage {
+  display: grid;
+  place-items: center;
+  width: min(560px, calc(94vw - 320px));
+  height: min(660px, 90vh);
+  padding: 26px;
+  background: color-mix(in srgb, var(--bg-deep) 60%, transparent);
+}
+
+.share-stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 6px;
+  box-shadow: var(--elev-2);
+}
+
+.share-stage.is-tall canvas {
+  height: 100%;
+}
+
+.share-stage.is-wide {
+  height: min(470px, 90vh);
+}
+
+.share-stage.is-wide canvas {
+  width: 100%;
+}
+
+.share-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 30px 28px 24px;
+  overflow-y: auto;
+}
+
+.share-x {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.share h3 {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 28px;
+  font-weight: 450;
+  letter-spacing: -0.015em;
+}
+
+.share p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.share-name {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.share-do {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  width: 100%;
+}
+
+.share-do .btn {
+  justify-content: center;
+}
+
+.share-do .btn svg {
+  flex: none;
+}
+
+.share-film {
+  position: relative;
+  grid-column: 1 / -1;
+  overflow: hidden;
+}
+
+.share-film::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
+.share .share-note {
+  min-height: 1.55em;
+  overflow-wrap: anywhere;
+}
+
+.share-note .link-btn {
+  margin-left: 8px;
+}
+
+.share .share-note.is-bad {
+  color: var(--shadow-text);
+}
+
 .map-search {
   position: relative;
   display: flex;

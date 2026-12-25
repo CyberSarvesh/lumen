@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus, Flame, FolderInput, NotebookPen, Orbit, Palette, Plus, Settings, Sparkles } from "lucide-react";
+import { BookOpen, FilePlus, Flame, FolderInput, NotebookPen, Orbit, Palette, Play, Plus, Settings, Share2, Sparkles } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -102,6 +102,7 @@ export const App: React.FC = () => {
   }, []);
   const [showPalette, setShowPalette] = useState(false);
   const [settingsStart, setSettingsStart] = useState<SettingsSection>();
+  const [mapShow, setMapShow] = useState<"grow" | "share" | null>(null);
   const [mapSelect, setMapSelect] = useState<{ id: string; n: number } | null>(null);
   // Put on before the first render: the map canvas reads its colours from the
   // CSS variables on mount, and an effect here would run after the child's.
@@ -1000,6 +1001,18 @@ export const App: React.FC = () => {
         },
       },
       { id: "review", group: "Do", icon: <Flame {...ICON} />, label: "Review what's fading", run: () => setShowReview(true) },
+      ...(graph?.concepts.length
+        ? (["grow", "share"] as const).map((what) => ({
+            id: what,
+            group: "Do",
+            icon: what === "grow" ? <Play {...ICON} /> : <Share2 {...ICON} />,
+            label: what === "grow" ? "Watch your map grow" : "Share a picture of your map",
+            run: () => {
+              setView("map");
+              setMapShow(what);
+            },
+          }))
+        : []),
       ...(desktop
         ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) }]
         : []),
@@ -1117,6 +1130,9 @@ export const App: React.FC = () => {
               theme={theme}
               canTeach={canTeach}
               selectRequest={mapSelect}
+              history={history}
+              showRequest={mapShow}
+              onShown={() => setMapShow(null)}
               onReview={() => setShowReview(true)}
               onRemoveIdea={removeIdea}
             />

@@ -36,6 +36,8 @@ export interface SkyHandle {
   flyTo(id: string, zoomIn?: boolean): void;
   /** The neighbour of `id` lying most nearly in screen direction (dx, dy). */
   step(id: string, dx: number, dy: number): string | null;
+  /** A brief flare on one idea, `k` from 0 to 1. */
+  flare(id: string, k: number): void;
   isPinned(id: string): boolean;
   setPinned(id: string, pinned: boolean): void;
   unpinAll(): void;
@@ -64,6 +66,8 @@ interface SkyCanvasProps {
   sim: Simulation | null;
   /** Ideas close in meaning to the selected one that the map does not link yet. */
   similar?: string[];
+  /** Shown instead of today's mastery while the map's history plays. */
+  masteries?: Map<string, number> | null;
 }
 
 interface Pt {
@@ -79,6 +83,7 @@ interface Body {
   vy: number;
   depth: number;
   f: number; // displayed fade, eased toward its target each frame
+  m: number; // displayed mastery, eased the same way
   sx: number;
   sy: number;
   r: number;
@@ -271,6 +276,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           vy: 0,
           depth: placed.depth,
           f: 1,
+          m: P.current.masteries?.get(c.id) ?? c.mastery,
           sx: 0,
           sy: 0,
           r: 10,
@@ -480,6 +486,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       }
       return best;
     },
+    flare: (id, k) => void flashes.current.set(id, { at: performance.now(), k }),
     isPinned: (id) => bodies.current.get(id)?.pinned ?? false,
     setPinned: (id, pinned) => {
       const b = bodies.current.get(id);
@@ -705,7 +712,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         return f;
       };
       const masteryOf = (b: Body) => {
-        const m = b.c.mastery * ignition(b);
+        const m = b.m * ignition(b);
         return p.sim && b.c.id === p.sim.id ? lerp(m, 0.92, smooth(simT / 600)) : m;
       };
 
@@ -716,6 +723,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         b.sx = s.x;
         b.sy = s.y;
         b.f = lerp(b.f, targetFade(b.c.id, b.c), 0.14);
+        b.m = lerp(b.m, p.masteries?.get(b.c.id) ?? b.c.mastery, reduce ? 1 : 0.12);
         b.core = (2.6 + 3.4 * b.c.importance) * zs;
         b.r = Math.max(b.core + 8, 12);
       }
@@ -1238,7 +1246,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         if (traceOn && (up!.get(id) === 1 || down!.get(id) === 1)) return 4.3; // direct links first
         if (traceOn && (up!.has(id) || down!.has(id))) return 4;
         if (!traceOn && near.has(id)) return 4;
-        return b.c.importance + b.c.mastery * 0.5;
+        return b.c.importance + b.m * 0.5;
       };
       // How many ordinary labels the sky can hold at this zoom.
       let budget = Math.round(clamp(9 * zs * zs * clamp(k / 200, 1, 1.8), 7, 60));
@@ -1253,7 +1261,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         if (!special) {
           if (budget <= 0 || b.f < 0.55) continue;
           // Ideas you added yourself are named from the start.
-          if (zs < 1.3 && b.c.importance < 0.7 && b.c.mastery < 0.6 && !b.c.learner_added) continue;
+          if (zs < 1.3 && b.c.importance < 0.7 && b.m < 0.6 && !b.c.learner_added) continue;
         } else if (b.f < 0.25 && id !== p.selectedId) continue;
         const tw = ctx.measureText(b.c.name).width;
         const off = b.core + 6 + (roots.has(id) ? 5 : 0);
@@ -1303,7 +1311,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         const la = Math.min(1, (labelAlpha.current.get(id) ?? 0) + 0.09);
         labelAlpha.current.set(id, la);
         const emphasis = id === p.selectedId;
-        const m = b.c.mastery;
+        const m = b.m;
         const base = emphasis ? 1 : special ? 0.92 : night ? 0.5 + 0.35 * m : 0.65 + 0.3 * m;
         const al = base * (emphasis ? 1 : b.f) * la * Math.min(1, t * 1.5 + 0.3);
         ctx.textAlign = placed.align;
@@ -1405,7 +1413,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       ctx.stroke();
     }
     for (const b of bodies.current.values()) {
-      ctx.fillStyle = rgba(temperature(pl, b.c.mastery), 0.35 + 0.65 * b.f);
+      ctx.fillStyle = rgba(temperature(pl, b.m), 0.35 + 0.65 * b.f);
       ctx.beginPath();
       ctx.arc(mx(b.x), my(b.y), b.c.id === P.current.selectedId ? 3.2 : 1.8, 0, Math.PI * 2);
       ctx.fill();
