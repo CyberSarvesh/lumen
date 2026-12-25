@@ -97,6 +97,14 @@ Markdown notes with `[[links]]` and KaTeX. The tutor can suggest edits; you acce
 
 No model is called to do this. Only Markdown files (`.md`, `.markdown`) are read, up to 2,000 notes of 512 KB each.
 
+## 📦 Map packs: share a map, start from someone else's
+
+A map pack is a set of linked ideas in one small file. **Mechanics** and **Statistics** come with the app, and you can open any pack someone sends you. You look it over first, and every idea starts dark on your map. No API key is needed.
+
+Made a good map of your own course? **Make a pack** saves the ideas you choose, never your scores, answers, mix-ups or notes. Send it to a friend or a class, or [share it with everyone](map-packs/README.md). No code needed.
+
+Find both in the desktop app, under **Settings → Your data**.
+
 ## 🔌 Learn with the AI app you already have
 
 No API key? An AI app that supports local [MCP](https://modelcontextprotocol.io) servers can be the tutor. Ask it to teach you: it reads your map to find where to start, and your answers light the map up in Lumen as you give them. It is off until you turn it on. [How to connect one](#use-the-ai-app-you-already-have-no-api-key).
@@ -231,6 +239,7 @@ npm run tauri:build  # build the installer
 ```text
 components/            instruments: function plotter, gradient descent, reaction kinetics, cell explorer, motion lab
 data/                  learner.rl, seed.cypher, subject packs
+map-packs/             maps people have shared, one file each
 src/                   React front end: map, lesson, notes, drawings
 src-tauri/src/
 ├── graph/             everything that talks to Relate

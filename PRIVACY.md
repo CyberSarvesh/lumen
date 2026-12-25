@@ -25,6 +25,10 @@ When you map a syllabus or PDF, the file is read on your computer. The text of t
 
 What the provider does with this is covered by its own terms and privacy policy. If you use a model that runs on your own computer, such as through Ollama or LM Studio, none of this leaves your computer unless you have set the server address to another machine.
 
+## Map packs you make
+
+**Make a pack** saves a file on your computer with the ideas you tick, their descriptions, the links between them, and the title and name you type. It leaves out your scores, answers, misconceptions and notes. An idea made from a note may begin with a line of that note, and you can change every description before saving. Lumen sends the file nowhere: sharing it is up to you.
+
 ## Searches the tutor asks to make
 
 The tutor can ask to search Wikipedia, arXiv or Europe PMC. Lumen shows you the site and the exact words, and sends nothing until you press the search button. Only those words are sent, straight from your computer to that site, which can see your internet address as with any visit. The short extracts that come back go to your model provider as part of the lesson. If you don't answer, the search isn't made.
@@ -47,7 +51,7 @@ It cannot read your notes unless you also turn on **Let them read your notes**, 
 
 ## Removing your data
 
-Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
+Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and map packs you make to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
 
 ## Children
 

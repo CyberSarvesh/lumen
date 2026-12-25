@@ -15,6 +15,7 @@ Before you write any code, comment on the issue asking for it to be assigned to 
 | You want to | You edit | You need |
 |---|---|---|
 | Report something wrong or confusing | [an issue](https://github.com/CyberSarvesh/lumen/issues) | nothing |
+| **Share a map pack** | [`map-packs/`](map-packs/README.md), or nothing: the app makes the file | to know the topic. No code |
 | Fix or add ideas in a subject | `data/packs/*.cypher`, `data/seed.cypher` | to know the subject |
 | Add an instrument | a new folder in `components/` | TypeScript and React |
 | Change the app | `src/`, `src-tauri/` | TypeScript, or Rust |
@@ -38,6 +39,8 @@ If port 1420 is refused on Windows, see [Troubleshooting](README.md#-troubleshoo
 In development the desktop app keeps its data inside the repository, so using it changes `data/learner.rl` and may add files under `vault/` and `notebooks/`. **Leave those out of your commits.** To keep your own data elsewhere, set `LUMEN_HOME` to another folder.
 
 ## Add or fix ideas
+
+For a new course or topic, make a [map pack](map-packs/README.md): it is easier, and you can do it inside the app. This part is about the sample map that Lumen starts with.
 
 Maths, physics and AI live in `data/seed.cypher`. Chemistry and biology live in `data/packs/`. An idea looks like this:
 
