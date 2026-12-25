@@ -2059,71 +2059,185 @@ input[type="range"]:disabled {
   color: var(--text-soft);
 }
 
-/* What the map offers on an empty page: each row lit as brightly as the idea. */
+/* The last lesson, one press away. */
+.start-last {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 13px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 15px;
+  text-align: left;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.start-last:hover {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.start-last svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.start-last span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-last strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.start-last time {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+/* What the map offers first: the idea among its neighbours, lit as it is now. */
+.start-lead {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  align-items: center;
+  gap: 20px;
+  padding: 26px 22px 28px 30px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background:
+    radial-gradient(300px 220px at calc(100% - 157px) 50%, color-mix(in srgb, var(--glow) 20%, transparent), transparent),
+    var(--surface);
+  --glow: var(--c);
+}
+
+.start-lead.is-mixup {
+  --glow: var(--shadow);
+}
+
+.start-lead .ego {
+  width: 100%;
+  height: auto;
+}
+
+.start-lead h2 {
+  margin: 4px 0 12px;
+  font-family: var(--font-text);
+  font-size: 34px;
+  font-weight: 440;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.start-why {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+.start-lead.is-mixup .start-why {
+  color: var(--shadow-text);
+}
+
+.start-detail {
+  margin: 0 0 20px;
+  color: var(--text-soft);
+  font-family: var(--font-text);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
 .start-list {
   display: grid;
-  gap: 2px;
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .start-row {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
+  align-content: start;
+  gap: 3px;
   width: 100%;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: var(--r-panel);
+  height: 100%;
+  padding: 16px 18px 17px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: none;
   color: var(--text);
   text-align: left;
-  transition: background var(--t-fast);
+  transition: border-color var(--t-fast), background var(--t-fast);
 }
 
 .start-row:hover:not(:disabled) {
-  background: var(--surface-raised);
+  border-color: var(--line-strong);
+  background: var(--surface);
 }
 
-.start-light {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 14px currentColor;
-}
-
-.start-row.is-mixup .start-light {
-  border: 2px solid var(--shadow);
-  background: transparent;
-  box-shadow: 0 0 14px var(--shadow);
+.start-row svg {
+  margin-bottom: 10px;
+  color: var(--c);
 }
 
 .start-name {
   font-family: var(--font-text);
-  font-size: 21px;
+  font-size: 20px;
   line-height: 1.25;
 }
 
-.start-why {
+.start-row .start-why {
   color: var(--text-faint);
-  font-size: var(--fs-sm);
+  font-size: 13.5px;
 }
 
-.start-recent {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  margin-top: 40px;
+/* A short window: the suggestions themselves, without the sentence above them. */
+@media (max-height: 760px) {
+  .lesson-empty .prose {
+    display: none;
+  }
+
+  .start-lead {
+    padding-block: 20px 22px;
+  }
+
+  .start-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .start-row svg {
+    margin: 0;
+    align-self: center;
+  }
+
+  .start-row .start-why {
+    grid-column: 1 / -1;
+  }
 }
 
-.start-recent h2 {
-  margin: 0 0 4px;
-  color: var(--text-soft);
-  font-size: var(--fs-sm);
-  font-weight: 560;
+@media (max-width: 900px) {
+  .start-lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .start-lead .ego {
+    display: none;
+  }
 }
 
 .starters {

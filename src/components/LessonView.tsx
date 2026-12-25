@@ -20,15 +20,18 @@ import { formatMicros, summariseQueries, tokenizeCypher } from "../lib/cypherVie
 import { reportUrl } from "../lib/report";
 import { api } from "../lib/tauri";
 import { keepOffer, keepRequest } from "../lib/keep";
-import { suggestStarts } from "../lib/starts";
-import { BookmarkPlus, Check as CheckIcon, FileText } from "lucide-react";
+import { suggestStarts, type Start } from "../lib/starts";
+import { groupByDay } from "../lib/lessonDays";
+import { BookmarkPlus, BookOpen, Check as CheckIcon, FileText } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
+import { MathText } from "../lib/mathText";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
 import { masteryColor, masteryWord } from "../lib/light";
 import { CheckCard, type CheckAnswer } from "./CheckCard";
 import { Composer } from "./Composer";
 import { PathRail } from "./PathRail";
-import { LessonStrip } from "./LessonStrip";
+import { EgoMap, LessonStrip } from "./LessonStrip";
+import { SubjectIcon } from "./SubjectIcon";
 import { analyse, readyAfter, type Analysis } from "../lib/graphMath";
 import { CalibrationBadge } from "./CalibrationBadge";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
@@ -232,7 +235,9 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               focus={focus}
               graph={props.graph}
               onTeachIdea={props.onTeachIdea}
-              recent={(props.lessons ?? []).filter((l) => l.session_id !== props.lessonId).slice(0, 3)}
+              analysis={analysis}
+              onOpenConcept={props.onOpenConcept}
+              last={props.lessons?.find((l) => l.session_id !== props.lessonId)}
               onOpenLesson={props.onOpenLesson}
             />
           )}
@@ -567,17 +572,25 @@ const LightChange: React.FC<{ note: AssessorOutcome; name: string }> = ({ note, 
   );
 };
 
-/** An empty page offers what the map says is worth doing, and the lessons left open. */
+const LEAD_ACTION: Record<Start["kind"], string> = { mixup: "Clear it up", fading: "Quiz me on it", ready: "Teach me this" };
+
+/** An empty page offers what the map says is worth doing, and the last lesson left open. */
 const EmptyLesson: React.FC<{
   onSend: (t: string) => void;
   canTeach: boolean;
   focus: ConceptNode | null;
   graph: FullGraphResponse | null;
   onTeachIdea: (conceptId: string, name: string) => void;
-  recent: LessonSummary[];
+  analysis: Analysis;
+  onOpenConcept: (id: string) => void;
+  /** The newest saved lesson other than this one. */
+  last?: LessonSummary;
   onOpenLesson?: (id: string) => void;
-}> = ({ onSend, canTeach, focus, graph, onTeachIdea, recent, onOpenLesson }) => {
+}> = ({ onSend, canTeach, focus, graph, onTeachIdea, analysis, onOpenConcept, last, onOpenLesson }) => {
   const starts = useMemo(() => (graph && !focus ? suggestStarts(graph) : []), [graph, focus]);
+  const [lead, ...others] = starts;
+  const leadIdea = lead && analysis.byId.get(lead.conceptId);
+  const begin = (s: Start) => (s.kind === "ready" ? onTeachIdea(s.conceptId, s.name) : onSend(s.ask));
   const asks = focus
     ? [`Teach me ${focus.name}`, `What do I need before ${focus.name}?`, "Quiz me on what's fading"]
     : starts.length === 0
@@ -587,20 +600,48 @@ const EmptyLesson: React.FC<{
     <div className="lesson-empty">
       <p className="prose">
         {starts.length > 0
-          ? "Pick one from your map, or ask about anything below."
+          ? "Your map suggests this. Or ask about anything below."
           : "Ask about anything below. Lumen starts from what you already understand."}
       </p>
-      {starts.length > 0 && (
+      {last && (
+        <button type="button" className="start-last" onClick={() => onOpenLesson?.(last.session_id)}>
+          <BookOpen size={18} strokeWidth={1.6} aria-hidden="true" />
+          <span>
+            Carry on with <strong>{last.title}</strong>
+          </span>
+          <time dateTime={last.started_at}>{groupByDay([last])[0].label}</time>
+        </button>
+      )}
+      {lead && leadIdea && (
+        <section className={`start-lead is-${lead.kind}`} style={{ ["--c" as string]: masteryColor(lead.mastery) }}>
+          <div className="start-lead-text">
+            <p className="start-why">{lead.why}</p>
+            <h2>{lead.name}</h2>
+            {lead.detail && (
+              <p className="start-detail">
+                {lead.kind === "mixup" && "You may be thinking: "}
+                <MathText text={lead.detail} />
+              </p>
+            )}
+            <button type="button" className="btn btn-primary" disabled={!canTeach} onClick={() => begin(lead)}>
+              {LEAD_ACTION[lead.kind]}
+            </button>
+          </div>
+          <EgoMap focus={leadIdea} analysis={analysis} onOpen={onOpenConcept} />
+        </section>
+      )}
+      {others.length > 0 && (
         <ul className="start-list">
-          {starts.map((s) => (
+          {others.map((s) => (
             <li key={s.conceptId}>
               <button
                 type="button"
-                className={`start-row is-${s.kind}`}
+                className="start-row"
+                style={{ ["--c" as string]: masteryColor(s.mastery) }}
                 disabled={!canTeach}
-                onClick={() => (s.kind === "ready" ? onTeachIdea(s.conceptId, s.name) : onSend(s.ask))}
+                onClick={() => begin(s)}
               >
-                <i className="start-light" style={{ color: masteryColor(s.mastery) }} aria-hidden="true" />
+                <SubjectIcon subject={analysis.byId.get(s.conceptId)?.subject} size={18} />
                 <span className="start-name">{s.name}</span>
                 <span className="start-why">{s.why}</span>
               </button>
@@ -616,16 +657,6 @@ const EmptyLesson: React.FC<{
             </button>
           ))}
         </div>
-      )}
-      {recent.length > 0 && (
-        <section className="start-recent" aria-labelledby="start-recent-title">
-          <h2 id="start-recent-title">Carry on where you left off</h2>
-          {recent.map((l) => (
-            <button key={l.session_id} type="button" className="link-btn" onClick={() => onOpenLesson?.(l.session_id)}>
-              {l.title}
-            </button>
-          ))}
-        </section>
       )}
     </div>
   );

@@ -114,13 +114,13 @@ export const LessonStrip: React.FC<LessonStripProps> = ({
 };
 
 /** The idea, the ideas it rests on (left) and the ideas it opens (right). */
-const EgoMap: React.FC<{
+export const EgoMap: React.FC<{
   focus: ConceptNode;
   analysis: Analysis;
-  onHover: (id: string | null) => void;
+  onHover?: (id: string | null) => void;
   onOpen: (id: string) => void;
-  pointed: string | null;
-}> = ({ focus, analysis, onHover, onOpen, pointed }) => {
+  pointed?: string | null;
+}> = ({ focus, analysis, onHover, onOpen, pointed = null }) => {
   const W = 236,
     H = 72;
   // When the idea brightens (a check went well), light runs from it along each
@@ -152,8 +152,8 @@ const EgoMap: React.FC<{
       key={c.id}
       className={`ego-node ${big ? "is-focus" : ""} ${c.id === pointed ? "is-pointed" : ""}`}
       transform={`translate(${x} ${y})`}
-      onMouseEnter={() => onHover(c.id)}
-      onMouseLeave={() => onHover(null)}
+      onMouseEnter={() => onHover?.(c.id)}
+      onMouseLeave={() => onHover?.(null)}
       onClick={() => onOpen(c.id)}
       role="button"
       aria-label={`${c.name}, ${Math.round(c.mastery * 100)}%`}

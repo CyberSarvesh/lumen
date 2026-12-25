@@ -9,6 +9,8 @@ export interface Start {
   mastery: number;
   /** Why it is offered, in the learner's words. */
   why: string;
+  /** What the idea is or, for a mix-up, what the learner has been thinking. */
+  detail: string;
   /** What is sent to the tutor. */
   ask: string;
 }
@@ -35,6 +37,7 @@ export function suggestStarts(graph: FullGraphResponse): Start[] {
       name: c.name,
       mastery: c.mastery,
       why: "Clear up a misconception",
+      detail: open.statement,
       ask: `Help me fix my misconception about ${c.name} (\`${c.id}\`): "${open.statement}"`,
     });
   }
@@ -47,6 +50,7 @@ export function suggestStarts(graph: FullGraphResponse): Start[] {
       name: fading.name,
       mastery: fading.mastery,
       why: "Fading since you last saw it",
+      detail: fading.description,
       ask: `Quiz me on ${fading.name} (\`${fading.id}\`).`,
     });
   }
@@ -61,6 +65,7 @@ export function suggestStarts(graph: FullGraphResponse): Start[] {
         name: c.name,
         mastery: c.mastery,
         why: "Ready to learn",
+        detail: c.description,
         ask: `Teach me ${c.name} (\`${c.id}\`).`,
       })
     );
