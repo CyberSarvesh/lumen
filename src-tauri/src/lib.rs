@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod graph;
+pub mod mcp;
 pub mod paths;
 pub mod storage;
 
@@ -14,8 +15,8 @@ use crate::storage::vault::{self, VaultNote, VaultSuggestion};
 use crate::storage::{append_session_log, list_notebook_pages, AgentActionLogEntry, NotebookPage};
 use chrono::Utc;
 use serde_json::{json, Value as JsonValue};
-use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 
 pub struct AppState {
@@ -30,6 +31,10 @@ pub struct AppState {
     pub manifests: Mutex<Vec<ComponentManifest>>,
     pub active_components: Mutex<serde_json::Map<String, JsonValue>>,
     pub recent_events: Mutex<Vec<InteractionEvent>>,
+    /// The line other AI apps come in on, while the learner allows it.
+    pub mcp: Mutex<Option<mcp::link::Link>>,
+    /// The last of them to ask for something, and when.
+    pub mcp_last: Arc<Mutex<Option<(String, String)>>>,
 }
 
 /// Save a picture or film of the map the learner asked for. The file is the
@@ -692,6 +697,57 @@ fn set_active_provider(provider_id: String) -> Result<(), String> {
     keychain::set_active_provider(provider(&provider_id)?).map_err(|e| e.to_string())
 }
 
+/// Let AI apps in, or hang up on them.
+fn switch_mcp(app: &AppHandle, on: bool) -> anyhow::Result<()> {
+    let state = app.state::<AppState>();
+    let mut line = state.mcp.lock().map_err(|e| anyhow::anyhow!("{e}"))?;
+    if !on {
+        *line = None;
+        return Ok(());
+    }
+    if line.is_some() {
+        return Ok(());
+    }
+    let (app, store, last) = (app.clone(), state.store.clone(), state.mcp_last.clone());
+    let handler = move |ask: &mcp::link::Ask| {
+        if let Ok(mut l) = last.lock() {
+            *l = Some((ask.app.clone(), Utc::now().to_rfc3339()));
+        }
+        match mcp::tools::call(&store, &ask.app, &ask.tool, &ask.args) {
+            Ok((result, events)) => {
+                if ask.tool == "add_idea" {
+                    // A [[link]] in a note may name this idea now.
+                    store.mirror_vault(&vault::vault_dir());
+                }
+                for (event, payload) in events {
+                    let _ = app.emit(event, payload);
+                }
+                mcp::link::Reply { result, is_error: false }
+            }
+            Err(e) => mcp::link::Reply { result: json!(e.to_string()), is_error: true },
+        }
+    };
+    *line = Some(mcp::link::open(&mcp::address_file(), Arc::new(handler))?);
+    Ok(())
+}
+
+#[tauri::command]
+fn get_mcp_status(state: State<AppState>) -> JsonValue {
+    let last = state.mcp_last.lock().ok().and_then(|l| l.clone());
+    json!({
+        "on": state.mcp.lock().is_ok_and(|l| l.is_some()),
+        "setup": mcp::setup(),
+        "last": last.map(|(app, at)| json!({ "app": app, "at": at })),
+    })
+}
+
+#[tauri::command]
+fn set_mcp(app: AppHandle, state: State<AppState>, on: bool) -> Result<JsonValue, String> {
+    switch_mcp(&app, on).map_err(|e| e.to_string())?;
+    mcp::set_on(on).map_err(|e| e.to_string())?;
+    Ok(get_mcp_status(state))
+}
+
 #[tauri::command]
 fn get_start_state(state: State<AppState>) -> Result<String, String> {
     state.store.start_state().map_err(|e| e.to_string())
@@ -734,10 +790,20 @@ pub fn run() {
         manifests: Mutex::new(Vec::new()),
         active_components: Mutex::new(serde_json::Map::new()),
         recent_events: Mutex::new(Vec::new()),
+        mcp: Mutex::new(None),
+        mcp_last: Arc::default(),
     };
 
     tauri::Builder::default()
         .manage(app_state)
+        .setup(|app| {
+            if mcp::is_on() {
+                if let Err(e) = switch_mcp(app.handle(), true) {
+                    eprintln!("[lumen] could not let AI apps in: {e}");
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             open_external,
             save_share,
@@ -784,7 +850,14 @@ pub fn run() {
             set_active_provider,
             get_start_state,
             start_learner,
+            get_mcp_status,
+            set_mcp,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Lumen Tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running Lumen Tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                let _ = switch_mcp(app, false);
+            }
+        });
 }

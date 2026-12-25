@@ -22,3 +22,6 @@ vault/.suggestions/
 
 # Notes deleted in Lumen (recoverable by hand)
 vault/.trash/
+
+# The switch and one-time token for AI apps connecting to Lumen (per machine)
+data/mcp*.json

@@ -5,6 +5,12 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
 
+    // An AI app is on the other end: nothing else may be printed, and the map
+    // belongs to the open window.
+    if cmd == "mcp" {
+        return Ok(lumen_lib::mcp::serve()?);
+    }
+
     let store_path = GraphStore::resolve_store_path();
     let seed_path = lumen_lib::paths::data_root().join("data").join("seed.cypher");
 
@@ -101,6 +107,7 @@ fn main() -> Result<()> {
             println!("  lumen-cli seed         Build data/learner.rl from data/seed.cypher");
             println!("  lumen-cli reset        Restore data/learner.rl to the initial seeded state");
             println!("  lumen-cli info         Show summary counts for the active store");
+            println!("  lumen-cli mcp          Let an AI app use the open Lumen window (MCP on stdin/stdout)");
             println!("  lumen-cli export-demo  Write seeded graph JSON for the browser demo mode");
         }
     }
