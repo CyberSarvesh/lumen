@@ -388,7 +388,7 @@ impl GraphStore {
                 correct,
                 misconception.as_ref().map(|m| m.id.as_str()),
             )?;
-            if reflection.confidence.is_some() || reflection.reasoning.is_some() {
+            if reflection.confidence.is_some() || reflection.reasoning.is_some() || reflection.via.is_some() {
                 let mut p = BTreeMap::new();
                 p.insert("id".to_string(), v_str(check.id.as_str()));
                 p.insert(
@@ -399,8 +399,9 @@ impl GraphStore {
                     "reasoning".to_string(),
                     reflection.reasoning.as_deref().map(v_str).unwrap_or(Value::Null),
                 );
+                p.insert("via".to_string(), reflection.via.as_deref().map(v_str).unwrap_or(Value::Null));
                 conn.traced_with_params(
-                    "MATCH (k:Check {id: $id}) SET k.confidence = $confidence, k.reasoning = $reasoning",
+                    "MATCH (k:Check {id: $id}) SET k.confidence = $confidence, k.reasoning = $reasoning, k.via = $via",
                     p,
                 )
                 .map_err(|e| anyhow!("{}", e))?;
@@ -409,6 +410,7 @@ impl GraphStore {
                 let source = match kind {
                     "review" => "review",
                     "explain" => "explain",
+                    "outside" => "outside",
                     _ => "check",
                 };
                 tx_update_mastery(conn, concept_id, mastery_delta, evidence, source)?
@@ -774,7 +776,7 @@ impl GraphStore {
 
         let k_res = self.query_params(
             "MATCH (k:Check)-[:TESTED]->(c:Concept {id: $id})
-             RETURN k.id, c.id, k.prompt, k.kind, k.answer_given, k.correct, k.at, k.graded
+             RETURN k.id, c.id, k.prompt, k.kind, k.answer_given, k.correct, k.at, k.graded, k.via
              ORDER BY k.at DESC",
             p.clone(),
         )?;
@@ -791,6 +793,7 @@ impl GraphStore {
                 at: val_str(&r[6]),
                 // Checks written before `graded` existed were always graded.
                 graded: !matches!(r[7], Value::Bool(false)),
+                via: Some(val_str(&r[8])).filter(|v| !matches!(r[8], Value::Null) && !v.is_empty()),
             })
             .collect();
 
@@ -1237,6 +1240,7 @@ pub(crate) fn tx_log_check(
         correct: correct.unwrap_or(false),
         at: now,
         graded: correct.is_some(),
+        via: None,
     })
 }
 

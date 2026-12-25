@@ -55,6 +55,9 @@ pub struct CheckNode {
     /// `false` when the answer could not be graded automatically
     /// (then `correct` is `false` and carries no meaning).
     pub graded: bool,
+    /// The AI app the answer was given in, when it wasn't Lumen.
+    #[serde(default)]
+    pub via: Option<String>,
 }
 
 /// What the learner said about their own answer: how sure they were, and why.
@@ -63,6 +66,9 @@ pub struct CheckReflection {
     /// 0..1
     pub confidence: Option<f64>,
     pub reasoning: Option<String>,
+    /// The AI app the answer was given in, when it wasn't Lumen.
+    #[serde(default)]
+    pub via: Option<String>,
 }
 
 /// Result of the Assessor's single-transaction write.
@@ -164,7 +170,8 @@ pub struct MasteryPoint {
     pub delta: f64,
     /// RFC 3339 timestamp.
     pub at: String,
-    /// "check" (Assessor), "review" (self-review) or "tutor" (update_mastery tool).
+    /// "check" (Assessor), "review" (self-review) or "tutor" (update_mastery tool)
+    /// or "outside" (an AI app connected to Lumen).
     pub source: String,
     pub evidence: String,
 }

@@ -141,6 +141,7 @@ fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorO
                 .map(str::trim)
                 .filter(|r| !r.is_empty())
                 .map(str::to_string),
+            via: None,
         },
     )?;
 
@@ -184,6 +185,103 @@ fn assess_review(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<As
         misconception_recorded: None,
         transaction_mode: "Single Relate ACID transaction".to_string(),
     })
+}
+
+/// An answer given in another AI app that is connected to Lumen.
+pub const OUTSIDE_KIND: &str = "outside";
+/// The most one idea can gain in a day from other apps. Lumen can't see that
+/// conversation, so it takes the app's word only so far.
+const OUTSIDE_DAILY_GAIN: f64 = 0.30;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    Correct,
+    Wrong,
+    Unsure,
+}
+
+#[derive(Debug, Clone)]
+pub struct OutsideAnswer {
+    pub concept_id: String,
+    pub question: String,
+    /// What the learner said, in their words.
+    pub answer: String,
+    pub verdict: Verdict,
+    /// How sure the learner was, 0..1, if they said.
+    pub confidence: Option<f64>,
+    /// The mistaken belief a wrong answer showed, if it showed one.
+    pub mix_up: Option<String>,
+    /// The app it was given in.
+    pub app: String,
+}
+
+/// Record an answer another app judged. Its judgement is weaker evidence than
+/// the Assessor's own, so it moves mastery less, and only so far in a day.
+/// `None` when this answer was already recorded today: apps retry.
+pub fn assess_outside(store: &GraphStore, a: &OutsideAnswer) -> anyhow::Result<Option<AssessorOutcome>> {
+    // One at a time, so two answers sent together can't both use up the same
+    // allowance, or both be the first.
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+
+    let (question, answer) = (a.question.trim(), a.answer.trim());
+    anyhow::ensure!(!question.is_empty(), "Give the question the learner was asked.");
+    anyhow::ensure!(!answer.is_empty(), "Give the learner's own answer. Without one there is nothing to record.");
+
+    let detail = store.get_concept_detail(&a.concept_id)?;
+    let day_ago = Utc::now() - chrono::Duration::hours(24);
+    let recent = |at: &str| chrono::DateTime::parse_from_rfc3339(at).is_ok_and(|t| t > day_ago);
+    if detail.checks.iter().any(|c| {
+        c.kind == OUTSIDE_KIND
+            && recent(&c.at)
+            && normalize(&c.prompt) == normalize(question)
+            && normalize(&c.answer_given) == normalize(answer)
+    }) {
+        return Ok(None);
+    }
+
+    let gained: f64 = detail
+        .history
+        .iter()
+        .filter(|p| p.source == OUTSIDE_KIND && p.delta > 0.0 && recent(&p.at))
+        .map(|p| p.delta)
+        .sum();
+    let correct = a.verdict == Verdict::Correct;
+    let delta = (mastery_delta(Some(correct), a.verdict == Verdict::Unsure, a.confidence) * 2.0 / 3.0)
+        .min((OUTSIDE_DAILY_GAIN - gained).max(0.0));
+
+    let known = |s: &str| detail.misconceptions.iter().any(|m| !m.resolved && normalize(&m.statement) == normalize(s));
+    let mix_up = a.mix_up.as_deref().filter(|s| a.verdict == Verdict::Wrong && !known(s));
+    let judged = match a.verdict {
+        Verdict::Correct => "a right answer",
+        Verdict::Wrong => "a wrong answer",
+        Verdict::Unsure => "not sure yet",
+    };
+    let assessed = store.assess_check(
+        &a.concept_id,
+        question,
+        OUTSIDE_KIND,
+        answer,
+        Some(correct),
+        mix_up,
+        delta,
+        &format!("{} recorded {judged}: {answer}", a.app),
+        &CheckReflection {
+            confidence: a.confidence.map(|c| c.clamp(0.0, 1.0)),
+            reasoning: None,
+            via: Some(a.app.clone()),
+        },
+    )?;
+    Ok(Some(AssessorOutcome {
+        concept_id: a.concept_id.clone(),
+        graded: true,
+        correct,
+        mastery_delta: assessed.change,
+        new_mastery: assessed.concept.mastery,
+        check_id: assessed.check.id,
+        misconception_recorded: assessed.misconception.map(|m| m.id),
+        transaction_mode: "Single Relate ACID transaction".to_string(),
+    }))
 }
 
 /// Grade an answer against the expected answer.
@@ -316,6 +414,54 @@ mod tests {
         assert!(sure_wrong < unsure_wrong && unsure_wrong < 0.0);
         assert_eq!(mastery_delta(Some(true), true, Some(1.0)), UNSURE_DELTA);
         assert_eq!(mastery_delta(None, false, Some(1.0)), 0.0);
+    }
+
+    fn outside(question: &str, verdict: Verdict) -> OutsideAnswer {
+        OutsideAnswer {
+            concept_id: "slope".into(),
+            question: question.into(),
+            answer: "rise over run".into(),
+            verdict,
+            confidence: None,
+            mix_up: Some("thinks slope is a height".into()),
+            app: "Some App".into(),
+        }
+    }
+
+    #[test]
+    fn another_apps_word_goes_only_so_far() {
+        let store = GraphStore::open_memory().unwrap();
+        store.add_concept("slope", "Slope", "maths", "", 0.1, 0.8).unwrap();
+
+        let first = assess_outside(&store, &outside("What is slope?", Verdict::Correct)).unwrap().unwrap();
+        assert!(first.mastery_delta > 0.0 && first.mastery_delta < CORRECT_DELTA);
+        assert!(first.misconception_recorded.is_none(), "a right answer shows no mix-up");
+        // The same answer sent again changes nothing.
+        assert!(assess_outside(&store, &outside(" what is SLOPE? ", Verdict::Correct)).unwrap().is_none());
+
+        for i in 0..8 {
+            assess_outside(&store, &outside(&format!("Question {i}"), Verdict::Correct)).unwrap();
+        }
+        let d = store.get_concept_detail("slope").unwrap();
+        assert!((d.concept.mastery - (0.1 + OUTSIDE_DAILY_GAIN)).abs() < 1e-6, "{}", d.concept.mastery);
+        assert!(d.checks.iter().all(|c| c.via.as_deref() == Some("Some App")));
+        assert!(d.history.iter().all(|p| p.source == OUTSIDE_KIND));
+    }
+
+    #[test]
+    fn outside_answers_need_the_learners_words_and_record_a_mix_up_once() {
+        let store = GraphStore::open_memory().unwrap();
+        store.add_concept("slope", "Slope", "maths", "", 0.5, 0.8).unwrap();
+        let empty = OutsideAnswer { answer: "  ".into(), ..outside("Q", Verdict::Correct) };
+        assert!(assess_outside(&store, &empty).is_err());
+
+        let unsure = assess_outside(&store, &outside("Q1", Verdict::Unsure)).unwrap().unwrap();
+        assert!(unsure.misconception_recorded.is_none());
+        let wrong = assess_outside(&store, &outside("Q2", Verdict::Wrong)).unwrap().unwrap();
+        assert!(wrong.misconception_recorded.is_some() && wrong.mastery_delta < 0.0);
+        let again = assess_outside(&store, &outside("Q3", Verdict::Wrong)).unwrap().unwrap();
+        assert!(again.misconception_recorded.is_none());
+        assert_eq!(store.get_concept_detail("slope").unwrap().misconceptions.len(), 1);
     }
 
     #[test]
