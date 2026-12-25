@@ -5,6 +5,9 @@ import type {
   VaultRenamed,
   ApiKeyStatus,
   AiAppsStatus,
+  DocumentReader,
+  MapProposal,
+  ProposedIdea,
   LlmProvider,
   ProviderSettings,
   ImportPlan,
@@ -219,6 +222,11 @@ export const api = {
   /** Desktop only: other AI apps using this map, over MCP. */
   getAiApps: () => invoke<AiAppsStatus>("get_mcp_status"),
   setAiApps: (on: boolean, notes: boolean) => invoke<AiAppsStatus>("set_mcp", { on, notes }),
+
+  /** Desktop only: a document read into ideas. Proposing changes nothing. */
+  documentReader: () => invoke<DocumentReader | null>("document_reader"),
+  proposeMap: (title: string, text: string, fresh: boolean) => invoke<MapProposal>("propose_map", { title, text, fresh }),
+  addProposedIdeas: (ideas: ProposedIdea[]) => invoke<{ ideas: string[]; links: number }>("add_proposed_ideas", { ideas }),
 
   /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
   listObsidianVaults: () => invoke<{ name: string; path: string }[]>("list_obsidian_vaults"),

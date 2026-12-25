@@ -26,6 +26,7 @@ interface SettingsModalProps {
   onSelectProvider: (provider: LlmProvider) => Promise<void>;
   onStartOver: () => void;
   onBringNotes: () => void;
+  onMapDocument: () => void;
   onReplayTour: () => void;
   onClose: () => void;
 }
@@ -145,6 +146,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                 <Row title="Bring your notes" hint="Add an Obsidian vault or a folder of Markdown notes to your map.">
                   <button type="button" className="btn btn-sm" onClick={props.onBringNotes}>
                     Choose a folder…
+                  </button>
+                </Row>
+                <Row title="Map a syllabus or PDF" hint="Turn a course outline, a chapter or a paper into ideas on your map. You choose which to add.">
+                  <button type="button" className="btn btn-sm" onClick={props.onMapDocument}>
+                    Choose a file…
                   </button>
                 </Row>
                 <AiApps />

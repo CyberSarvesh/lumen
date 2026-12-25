@@ -8823,6 +8823,53 @@ mark.find {
   color: var(--accent);
 }
 
+.doc-drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-panel);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.doc-drop:hover,
+.doc-drop.is-over {
+  border-color: var(--accent);
+}
+.doc-drop svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.doc-drop span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-drop small {
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+.doc-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+}
+.doc-pages input {
+  width: 72px;
+}
+/* What an idea says and rests on is what the learner is choosing by. */
+.bring-list small.doc-about {
+  overflow: visible;
+  white-space: normal;
+}
+
 /* Cell explorer */
 .cx-stage { padding: 8px 12px; background: var(--canvas-bg); }
 .cx-svg { display: block; width: 100%; height: auto; max-height: min(52vh, 440px); }

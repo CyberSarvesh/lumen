@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus, Flame, FolderInput, NotebookPen, Orbit, Palette, Play, Plus, Settings, Share2, Sparkles } from "lucide-react";
+import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Palette, Play, Plus, Settings, Share2, Sparkles } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -51,6 +51,7 @@ import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
 import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
 import { BringNotes } from "./components/BringNotes";
+import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
@@ -156,6 +157,8 @@ export const App: React.FC = () => {
   const [startState, setStartState] = useState<StartState | null>(desktop ? null : "sample");
   const [startingOver, setStartingOver] = useState(false);
   const [bringingNotes, setBringingNotes] = useState(false);
+  /** Reading a document onto this map, or onto a new one. */
+  const [mappingDocument, setMappingDocument] = useState<"add" | "fresh" | null>(null);
   const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
@@ -1021,6 +1024,12 @@ export const App: React.FC = () => {
     [graph, focusId, path]
   );
 
+  /** Needs a model to read it: without one, that comes first. */
+  const mapDocument = useCallback(
+    (onto: "add" | "fresh") => (apiKeyStatus.configured ? setMappingDocument(onto) : setShowSettings(true)),
+    [apiKeyStatus.configured]
+  );
+
   const hasMap = !!graph?.concepts.length;
   const canGrow = useMemo(() => !!graph && canReplay(growthOf(graph.concepts, history)), [graph, history]);
   const paletteActions: PaletteAction[] = useMemo(
@@ -1052,7 +1061,8 @@ export const App: React.FC = () => {
           }))
         : []),
       ...(desktop
-        ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) }]
+        ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) },
+            { id: "map-document", group: "Do", icon: <FileText {...ICON} />, label: "Map a syllabus or PDF", run: () => mapDocument("add") }]
         : []),
       { id: "go-map", group: "Go to", icon: <Orbit {...ICON} />, label: "Your map", hint: "Ctrl+1", run: () => setView("map") },
       { id: "go-lesson", group: "Go to", icon: <BookOpen {...ICON} />, label: "The lesson", hint: "Ctrl+2", run: () => setView("lesson") },
@@ -1101,7 +1111,7 @@ export const App: React.FC = () => {
         run: () => chooseTheme({ ...choice, id: t.id }),
       })),
     ],
-    [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson, hasMap, canGrow]
+    [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson, hasMap, canGrow, mapDocument]
   );
 
   const windowTitle =
@@ -1291,13 +1301,15 @@ export const App: React.FC = () => {
         <WelcomeTour onDone={() => setShowTour(false)} />
       )}
 
-      {(startState === "pending" || startingOver) && !showSettings && (
+      {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && (
         <StartChooser
           again={startingOver}
           onChoose={begin}
           onClose={() => setStartingOver(false)}
           // Their notes come first: an empty map, then the folder.
           onBringNotes={desktop ? () => begin("blank").then(() => setBringingNotes(true)) : undefined}
+          onMapDocument={desktop ? () => mapDocument("fresh") : undefined}
+          hasModel={apiKeyStatus.configured}
         />
       )}
 
@@ -1325,6 +1337,19 @@ export const App: React.FC = () => {
           }}
         />
         </Suspense>
+      )}
+
+      {mappingDocument && (
+        <MapDocument
+          fresh={mappingDocument === "fresh"}
+          onFresh={() => begin("blank")}
+          onClose={() => setMappingDocument(null)}
+          onAdded={refreshGraph}
+          onShowMap={() => {
+            setMappingDocument(null);
+            setView("map");
+          }}
+        />
       )}
 
       {bringingNotes && (
@@ -1362,6 +1387,10 @@ export const App: React.FC = () => {
           start={settingsStart}
           choice={choice}
           onTheme={chooseTheme}
+          onMapDocument={() => {
+            setShowSettings(false);
+            mapDocument("add");
+          }}
           onBringNotes={() => {
             setShowSettings(false);
             setBringingNotes(true);

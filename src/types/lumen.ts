@@ -151,6 +151,33 @@ export interface VaultSuggestion {
   via?: string;
 }
 
+/** The model that would read a document. */
+export interface DocumentReader {
+  provider: string;
+  model: string;
+  /** It runs on this computer. */
+  local: boolean;
+  /** How many characters it can take at once. */
+  room: number;
+}
+
+/** An idea the model found in a document, before the learner has agreed to it. */
+export interface ProposedIdea {
+  name: string;
+  /** Empty when none of the subjects fits. */
+  subject: string;
+  about: string;
+  rests_on: string[];
+  /** Its id, when it is on the map already. */
+  on_map: string | null;
+}
+
+export interface MapProposal {
+  ideas: ProposedIdea[];
+  /** The model stopped partway. */
+  cut: boolean;
+}
+
 /** Other AI apps using this map, over MCP. */
 export interface AiAppsStatus {
   on: boolean;

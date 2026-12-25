@@ -6,6 +6,9 @@ interface StartChooserProps {
   onChoose: (kind: "blank" | "sample") => Promise<void>;
   onClose: () => void;
   onBringNotes?: () => Promise<void>;
+  /** Opens the document reader, or Settings when there is no model to read it. */
+  onMapDocument?: () => void;
+  hasModel?: boolean;
 }
 
 const CHOICES = [
@@ -21,7 +24,7 @@ const CHOICES = [
   },
 ];
 
-export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose, onBringNotes }) => {
+export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose, onBringNotes, onMapDocument, hasModel }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +54,15 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onC
             <span>{c.body}</span>
           </button>
         ))}
+        {onMapDocument && (
+          <button type="button" className="start-choice" disabled={busy} onClick={onMapDocument}>
+            <strong>Start from a syllabus or PDF</strong>
+            <span>
+              The tutor's model suggests the ideas in it and how they build on each other, and you choose which to keep.
+              {!hasModel && " Needs a model: set one up first."}
+            </span>
+          </button>
+        )}
         {onBringNotes && (
           <button type="button" className="start-choice" disabled={busy} onClick={() => run(onBringNotes)}>
             <strong>Start from your notes</strong>
