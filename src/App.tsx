@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Palette, Play, Plus, Settings, Share2, Sparkles } from "lucide-react";
+import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Settings, Share2, Sparkles } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -46,6 +46,8 @@ import type { ReviewRating } from "./components/ReviewMode";
 const LessonView = lazy(() => import("./components/LessonView").then((m) => ({ default: m.LessonView })));
 const NotesView = lazy(() => import("./components/NotesView").then((m) => ({ default: m.NotesView })));
 const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ default: m.VaultView })));
+const OpenPack = lazy(() => import("./components/OpenPack").then((m) => ({ default: m.OpenPack })));
+const MakePack = lazy(() => import("./components/MakePack").then((m) => ({ default: m.MakePack })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
@@ -159,6 +161,8 @@ export const App: React.FC = () => {
   const [bringingNotes, setBringingNotes] = useState(false);
   /** Reading a document onto this map, or onto a new one. */
   const [mappingDocument, setMappingDocument] = useState<"add" | "fresh" | null>(null);
+  const [openingPack, setOpeningPack] = useState<"add" | "fresh" | null>(null);
+  const [makingPack, setMakingPack] = useState(false);
   const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
@@ -1062,7 +1066,9 @@ export const App: React.FC = () => {
         : []),
       ...(desktop
         ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) },
-            { id: "map-document", group: "Do", icon: <FileText {...ICON} />, label: "Map a syllabus or PDF", run: () => mapDocument("add") }]
+            { id: "map-document", group: "Do", icon: <FileText {...ICON} />, label: "Map a syllabus or PDF", run: () => mapDocument("add") },
+            { id: "open-pack", group: "Do", icon: <PackageOpen {...ICON} />, label: "Add a map pack", run: () => setOpeningPack("add") },
+            ...(hasMap ? [{ id: "make-pack", group: "Do" as const, icon: <Package {...ICON} />, label: "Make a map pack to share", run: () => setMakingPack(true) }] : [])]
         : []),
       { id: "go-map", group: "Go to", icon: <Orbit {...ICON} />, label: "Your map", hint: "Ctrl+1", run: () => setView("map") },
       { id: "go-lesson", group: "Go to", icon: <BookOpen {...ICON} />, label: "The lesson", hint: "Ctrl+2", run: () => setView("lesson") },
@@ -1301,7 +1307,7 @@ export const App: React.FC = () => {
         <WelcomeTour onDone={() => setShowTour(false)} />
       )}
 
-      {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && (
+      {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && !openingPack && (
         <StartChooser
           again={startingOver}
           onChoose={begin}
@@ -1310,7 +1316,29 @@ export const App: React.FC = () => {
           onBringNotes={desktop ? () => begin("blank").then(() => setBringingNotes(true)) : undefined}
           onMapDocument={desktop ? () => mapDocument("fresh") : undefined}
           hasModel={apiKeyStatus.configured}
+          onOpenPack={desktop ? () => setOpeningPack("fresh") : undefined}
         />
+      )}
+
+      {openingPack && (
+        <Suspense fallback={null}>
+          <OpenPack
+            fresh={openingPack === "fresh"}
+            onFresh={() => begin("blank")}
+            onClose={() => setOpeningPack(null)}
+            onAdded={refreshGraph}
+            onShowMap={() => {
+              setOpeningPack(null);
+              setView("map");
+            }}
+          />
+        </Suspense>
+      )}
+
+      {makingPack && graph && (
+        <Suspense fallback={null}>
+          <MakePack graph={graph} onClose={() => setMakingPack(false)} />
+        </Suspense>
       )}
 
       {showReview && graph && (
@@ -1391,6 +1419,18 @@ export const App: React.FC = () => {
             setShowSettings(false);
             mapDocument("add");
           }}
+          onOpenPack={() => {
+            setShowSettings(false);
+            setOpeningPack("add");
+          }}
+          onMakePack={
+            hasMap
+              ? () => {
+                  setShowSettings(false);
+                  setMakingPack(true);
+                }
+              : undefined
+          }
           onBringNotes={() => {
             setShowSettings(false);
             setBringingNotes(true);

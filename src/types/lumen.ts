@@ -178,6 +178,31 @@ export interface MapProposal {
   cut: boolean;
 }
 
+/** An idea in a map pack. Links name other ideas, in the pack or on the map. */
+export interface PackIdea {
+  name: string;
+  /** Empty when it isn't one of Lumen's subjects. */
+  subject: string;
+  about: string;
+  rests_on?: string[];
+  part_of?: string[];
+  applies_to?: string[];
+  related_to?: string[];
+  contrasts_with?: string[];
+  /** Its id, when it is on the map already. */
+  on_map?: string;
+}
+
+/** A map pack, checked against the map. */
+export interface MapPack {
+  title: string;
+  by: string;
+  about: string;
+  ideas: PackIdea[];
+  /** What was wrong in the file and left out, in plain words. */
+  problems: string[];
+}
+
 /** Other AI apps using this map, over MCP. */
 export interface AiAppsStatus {
   on: boolean;

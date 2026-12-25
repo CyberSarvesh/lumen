@@ -6,7 +6,9 @@ import type {
   ApiKeyStatus,
   AiAppsStatus,
   DocumentReader,
+  MapPack,
   MapProposal,
+  PackIdea,
   ProposedIdea,
   LlmProvider,
   ProviderSettings,
@@ -230,6 +232,17 @@ export const api = {
   documentReader: () => invoke<DocumentReader | null>("document_reader"),
   proposeMap: (title: string, text: string, fresh: boolean) => invoke<MapProposal>("propose_map", { title, text, fresh }),
   addProposedIdeas: (ideas: ProposedIdea[]) => invoke<{ ideas: string[]; links: number }>("add_proposed_ideas", { ideas }),
+
+  /** Desktop only: part of a map in a file. Reading one changes nothing. */
+  readMapPack: (text: string, fresh: boolean) => invoke<MapPack>("read_map_pack", { text, fresh }),
+  addMapPack: (title: string, ideas: PackIdea[]) => invoke<{ ideas: string[]; links: number }>("add_map_pack", { title, ideas }),
+  /** Resolves with where the file went. */
+  saveMapPack: (title: string, by: string, about: string, ideas: { id: string; about: string }[]) =>
+    invoke<string>("save_map_pack", { title, by, about, ideas }),
+  listAddedPacks: () => invoke<{ title: string; ideas: number }[]>("list_added_packs"),
+  /** Resolves with how many ideas went and how many stayed. */
+  removeMapPack: (title: string) => invoke<[number, number]>("remove_map_pack", { title }),
+  openPacksFolder: () => invoke<void>("open_packs_folder"),
 
   /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
   listObsidianVaults: () => invoke<{ name: string; path: string }[]>("list_obsidian_vaults"),

@@ -3161,6 +3161,8 @@ input[type="range"]:disabled {
   flex-direction: column;
   gap: 14px;
   width: min(480px, 92vw);
+  max-height: 94vh;
+  overflow-y: auto;
   padding: 28px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-sheet);
@@ -8868,6 +8870,48 @@ mark.find {
 .bring-list small.doc-about {
   overflow: visible;
   white-space: normal;
+}
+
+/* Map packs. */
+.pack-fields,
+.pack-filter {
+  display: flex;
+  gap: 8px;
+}
+.pack-filter {
+  align-items: center;
+}
+.pack-fields input,
+.pack-filter input {
+  flex: 1;
+  min-width: 0;
+}
+.pack-idea {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.pack-idea textarea {
+  width: calc(100% - 30px);
+  margin-left: 30px;
+  font-size: 13px;
+  resize: vertical;
+}
+.pack-problems {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.pack-problems summary {
+  color: var(--accent-danger);
+  cursor: pointer;
+}
+.pack-problems ul {
+  max-height: 120px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  overflow-y: auto;
 }
 
 .lookup-sources {

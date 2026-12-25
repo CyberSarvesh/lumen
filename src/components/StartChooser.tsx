@@ -9,6 +9,7 @@ interface StartChooserProps {
   /** Opens the document reader, or Settings when there is no model to read it. */
   onMapDocument?: () => void;
   hasModel?: boolean;
+  onOpenPack?: () => void;
 }
 
 const CHOICES = [
@@ -24,7 +25,7 @@ const CHOICES = [
   },
 ];
 
-export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose, onBringNotes, onMapDocument, hasModel }) => {
+export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onClose, onBringNotes, onMapDocument, hasModel, onOpenPack }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,6 +55,12 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, onChoose, onC
             <span>{c.body}</span>
           </button>
         ))}
+        {onOpenPack && (
+          <button type="button" className="start-choice" disabled={busy} onClick={onOpenPack}>
+            <strong>Start from a map pack</strong>
+            <span>A set of linked ideas someone made to share, such as mechanics or statistics. You choose which to keep.</span>
+          </button>
+        )}
         {onMapDocument && (
           <button type="button" className="start-choice" disabled={busy} onClick={onMapDocument}>
             <strong>Start from a syllabus or PDF</strong>

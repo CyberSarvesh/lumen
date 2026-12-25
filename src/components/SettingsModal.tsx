@@ -27,6 +27,9 @@ interface SettingsModalProps {
   onStartOver: () => void;
   onBringNotes: () => void;
   onMapDocument: () => void;
+  onOpenPack: () => void;
+  /** Not there while the map is empty. */
+  onMakePack?: () => void;
   onReplayTour: () => void;
   onClose: () => void;
 }
@@ -153,6 +156,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                     Choose a file…
                   </button>
                 </Row>
+                <MapPacks onOpen={props.onOpenPack} onMake={props.onMakePack} />
                 <AiApps />
                 <Row
                   title="Start over"
@@ -217,6 +221,63 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
 };
 
 /** Let other AI apps teach from this map, and copy what they need to find it. */
+const MapPacks: React.FC<{ onOpen: () => void; onMake?: () => void }> = ({ onOpen, onMake }) => {
+  const [added, setAdded] = useState<{ title: string; ideas: number }[]>([]);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const ideas = (n: number) => `${n} idea${n === 1 ? "" : "s"}`;
+
+  const load = () => api.listAddedPacks().then(setAdded, (e) => setSaid(String(e)));
+  useEffect(() => void load(), []);
+
+  const remove = async (title: string) => {
+    setAsking(null);
+    try {
+      const [gone, stayed] = await api.removeMapPack(title);
+      setSaid(`${ideas(gone)} taken off your map.${stayed ? ` ${ideas(stayed)} stayed, because you have used them or something you kept rests on them.` : ""}`);
+      await load();
+    } catch (e) {
+      setSaid(String(e));
+    }
+  };
+
+  return (
+    <>
+      <Row title="Map packs" hint="Add a set of linked ideas someone made, or save part of your map as a file for someone else.">
+        <button type="button" className="btn btn-sm" onClick={onOpen}>
+          Add a pack…
+        </button>
+        {onMake && (
+          <button type="button" className="btn btn-sm" onClick={onMake}>
+            Make a pack…
+          </button>
+        )}
+      </Row>
+      {added.map((p) => (
+        <Row
+          key={p.title}
+          title={p.title}
+          hint={asking === p.title ? "Ideas you have answered, written about or built on stay. The rest go." : `${ideas(p.ideas)} on your map from this pack.`}
+        >
+          {asking === p.title && (
+            <button type="button" className="btn btn-sm" onClick={() => setAsking(null)}>
+              Keep it
+            </button>
+          )}
+          <button type="button" className="btn btn-sm set-danger" onClick={() => (asking === p.title ? void remove(p.title) : setAsking(p.title))}>
+            {asking === p.title ? "Remove its ideas" : "Remove…"}
+          </button>
+        </Row>
+      ))}
+      {said && (
+        <p className="set-note" role="status">
+          {said}
+        </p>
+      )}
+    </>
+  );
+};
+
 const AiApps: React.FC = () => {
   const [status, setStatus] = useState<AiAppsStatus | null>(null);
   const [said, setSaid] = useState<string | null>(null);
