@@ -5,8 +5,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, Flame, MessageCircleQuestion, X } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import type { ConceptNode } from "../types/lumen";
-import { masteryColor, masteryWord } from "../lib/light";
+import { masteryColor } from "../lib/light";
 import { subjectLabel } from "../lib/subjects";
+import { SubjectIcon } from "./SubjectIcon";
 
 export type ReviewRating = "Forgot" | "Shaky" | "Got it";
 const RATINGS: { r: ReviewRating; key: string; hint: string }[] = [
@@ -124,9 +125,6 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [done, revealed, rate, onClose]);
 
-  const progress = deck.length ? Math.min(i, deck.length) / deck.length : 1;
-  const R = 22;
-  const C = 2 * Math.PI * R;
   const weak = useMemo(() => results.filter((r) => r.rating !== "Got it").map((r) => r.name), [results]);
   const cueNames = card ? cues(card.id).slice(0, 4) : [];
   const note = card && revealed ? noteOf?.(card.id) ?? null : null;
@@ -134,23 +132,10 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({
   return (
     <div className="review" role="dialog" aria-modal="true" aria-label="Review what's fading">
       <header className="review-head">
-        <svg className="review-ring" viewBox="0 0 56 56" aria-hidden="true">
-          <circle cx="28" cy="28" r={R} className="review-ring-track" />
-          <circle
-            cx="28"
-            cy="28"
-            r={R}
-            className="review-ring-fill"
-            strokeDasharray={C}
-            strokeDashoffset={C * (1 - progress)}
-          />
-        </svg>
-        <div>
-          <p className="review-k">Review</p>
-          <p className="review-count">
-            {done ? `${deck.length} fading ideas, all reviewed` : `${i + 1} of ${deck.length} fading ideas`}
-          </p>
-        </div>
+        <h1 className="review-k">Review</h1>
+        <p className="review-count">
+          {done ? `${deck.length} fading ideas, all reviewed` : `${i + 1} of ${deck.length} fading ideas`}
+        </p>
         {streak > 0 && (
           <span className="review-streak" title="Days in a row you've reviewed">
             <Flame size={14} /> {streak} day{streak > 1 ? "s" : ""}
@@ -159,6 +144,16 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({
         <button type="button" className="icon-btn review-close" onClick={onClose} aria-label="Close review">
           <X size={18} />
         </button>
+        {/* The whole deck, a light for each idea: as bright as you left it. */}
+        <ol className="review-deck" aria-hidden="true">
+          {deck.map((c, n) => (
+            <li
+              key={c.id}
+              className={n < i ? "is-done" : n === i ? "is-now" : ""}
+              style={{ ["--c" as string]: masteryColor(results[n]?.after ?? c.mastery) }}
+            />
+          ))}
+        </ol>
       </header>
 
       {deck.length === 0 ? (
@@ -173,8 +168,10 @@ export const ReviewMode: React.FC<ReviewModeProps> = ({
             className={`review-card ${revealed ? "is-revealed" : ""}`}
             style={{ ["--c" as string]: masteryColor(card.mastery) }}
           >
+            <i className="review-star" aria-hidden="true" />
             <p className="review-meta">
-              <span className="review-dot" /> {subjectLabel(card.subject)} · {Math.round(card.mastery * 100)}%, {masteryWord(card.mastery)}
+              <SubjectIcon subject={card.subject} size={15} />
+              {subjectLabel(card.subject)}, {Math.round(card.mastery * 100)}% understood
             </p>
             <h2 className="review-name">{card.name}</h2>
             {!revealed ? (
