@@ -48,6 +48,20 @@ export function isTauriRuntime(): boolean {
 }
 
 export const api = {
+  /** Save a picture or film of the map. Resolves with its path, or null in the browser preview. */
+  saveShare: async (blob: Blob, name: string): Promise<string | null> => {
+    if (isTauriRuntime())
+      return invoke<string>("save_share", new Uint8Array(await blob.arrayBuffer()), { headers: { "x-name": name } });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return null;
+  },
+  openShares: () => invoke<void>("open_shares"),
+
   getFullGraph: (subject?: string | null) =>
     isTauriRuntime()
       ? invoke<FullGraphResponse>("get_full_graph", { subject: subject ?? null })

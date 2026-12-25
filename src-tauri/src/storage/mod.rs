@@ -1,6 +1,7 @@
 pub mod import;
 pub mod lessons;
 
+pub mod shares;
 pub mod vault;
 
 use anyhow::Result;

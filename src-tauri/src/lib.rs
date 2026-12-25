@@ -32,6 +32,44 @@ pub struct AppState {
     pub recent_events: Mutex<Vec<InteractionEvent>>,
 }
 
+/// Save a picture or film of the map the learner asked for. The file is the
+/// request's body and its name is in the `x-name` header. Returns where it went.
+#[tauri::command]
+async fn save_share(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let name = request
+        .headers()
+        .get("x-name")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("The file needs a name")?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("The file arrived empty".into());
+    };
+    let dir = storage::shares::folder().map_err(|e| e.to_string())?;
+    storage::shares::save(&dir, name, bytes)
+        .map(|p| p.display().to_string())
+        .map_err(|e| e.to_string())
+}
+
+/// Open the folder those pictures and films are saved in.
+#[tauri::command]
+fn open_shares() -> Result<(), String> {
+    let dir = storage::shares::folder().map_err(|e| e.to_string())?;
+    if !dir.is_dir() {
+        return Err("Nothing has been saved yet".into());
+    }
+    #[cfg(target_os = "windows")]
+    let opener = "explorer";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let opener = "xdg-open";
+    std::process::Command::new(opener)
+        .arg(&dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Open a web or mail link in the system browser. Only http(s) and mailto,
 /// passed as one argument (no shell), so a link can never run anything.
 #[tauri::command]
@@ -702,6 +740,8 @@ pub fn run() {
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             open_external,
+            save_share,
+            open_shares,
             delete_vault_note,
             restore_vault_note,
             rename_vault_note,
