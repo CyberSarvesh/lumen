@@ -1012,7 +1012,7 @@ input[type="range"]:disabled {
 .preview-blank-note {
   position: absolute;
   top: 46%;
-  left: 50%;
+  left: calc(50% + 148px);
   max-width: 34ch;
   margin: 0;
   transform: translate(-50%, -50%);
@@ -1136,37 +1136,7 @@ input[type="range"]:disabled {
   border-radius: 50%;
 }
 
-.map-head {
-  position: absolute;
-  top: 52px;
-  left: 52px;
-  max-width: 360px;
-}
-
-.map-title {
-  margin: 0 0 12px;
-  font-family: var(--font-text);
-  font-size: 42px;
-  font-weight: 420;
-  line-height: 1.04;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
-.map-count {
-  font-variant-numeric: lining-nums proportional-nums;
-}
-
-.map-sub {
-  max-width: 310px;
-  margin: 0 0 22px;
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-/* Subject filter: a segmented control with a thumb that slides. */
+/* A segmented control with a thumb that slides. */
 .seg-group {
   position: relative;
   display: inline-flex;
@@ -1209,89 +1179,20 @@ input[type="range"]:disabled {
   color: var(--text);
 }
 
-.path-clear {
-  display: flex;
-  margin-top: 10px;
-  margin-left: -10px;
-  color: var(--accent);
-}
-
-/* The key: how to read the map, kept out of the way in the top-right corner. */
-.map-key {
-  position: absolute;
-  top: 58px;
-  right: 44px;
-  display: grid;
-  gap: 12px;
-  width: 200px;
-  color: var(--text-faint);
-  font-size: 11.5px;
-  line-height: 1.4;
-  pointer-events: none;
-  transition: opacity var(--t-med);
-}
-
-.map-view.has-inspector .map-key {
-  opacity: 0;
-}
-
-.key-row {
-  display: grid;
-  gap: 6px;
-}
-
-.key-ramp {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--k1000),
-    var(--k1800),
-    var(--k2500),
-    var(--k3500),
-    var(--k5000),
-    var(--k6500)
-  );
-}
-
-[data-theme="night"] .key-ramp,
-:root:not([data-theme="day"]) .key-ramp {
-  box-shadow: 0 0 10px -2px var(--accent-glow);
-}
-
-.key-ends {
-  display: flex;
-  justify-content: space-between;
-}
-
-.key-shadow {
-  grid-template-columns: 14px 1fr;
-  align-items: center;
-  gap: 8px;
-}
-
-.key-ring {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--shadow);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--shadow-soft);
-}
-
 .map-dock {
   position: absolute;
   bottom: 22px;
-  left: 50%;
+  left: calc((100% + var(--head-w)) / 2);
   display: grid;
   gap: 12px;
-  width: min(720px, calc(100% - 104px));
+  width: min(660px, calc(100% - var(--head-w) - 56px));
   transform: translateX(-50%);
   transition: left 420ms var(--ease), width 420ms var(--ease);
 }
 
 .map-view.has-inspector .map-dock {
-  left: calc((100% - 400px) / 2);
-  width: min(620px, calc(100% - 400px - 64px));
+  left: calc((100% + var(--head-w) - 400px) / 2);
+  width: min(620px, calc(100% - var(--head-w) - 400px - 48px));
 }
 
 /* What happened since last time: one slim line, so the map keeps the room. */
@@ -3308,25 +3209,6 @@ input[type="range"]:disabled {
 
 /* ------------------------------------------------------------- small widths */
 
-@media (max-width: 1240px) {
-  .map-key {
-    display: none;
-  }
-}
-
-/* On a narrow window the open inspector needs the room: the headline steps aside. */
-@media (max-width: 1380px) {
-  .map-head {
-    transition: opacity var(--t-med), transform var(--t-med);
-  }
-
-  .map-view.has-inspector .map-head {
-    opacity: 0;
-    transform: translateX(-12px);
-    pointer-events: none;
-  }
-}
-
 @media (max-width: 1180px) {
   .lesson {
     grid-template-columns: minmax(0, 1fr);
@@ -3338,19 +3220,6 @@ input[type="range"]:disabled {
 }
 
 @media (max-width: 900px) {
-  .map-head {
-    left: 24px;
-    top: 40px;
-  }
-
-  .map-title {
-    font-size: 32px;
-  }
-
-  .map-sub {
-    display: none;
-  }
-
   .lesson-doc {
     padding: 56px 24px 180px;
   }
@@ -3457,7 +3326,7 @@ input[type="range"]:disabled {
 
 .sky-mini {
   position: absolute;
-  bottom: 22px;
+  top: 96px;
   z-index: 4;
   width: 176px;
   height: 116px;
@@ -3467,8 +3336,18 @@ input[type="range"]:disabled {
   backdrop-filter: blur(10px);
   box-shadow: var(--elev-2);
   cursor: crosshair;
-  transition: right 420ms var(--ease), opacity var(--t-med);
-  animation: rise 600ms var(--ease) 700ms both;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: right 420ms var(--ease), opacity var(--t-med), transform var(--t-med), visibility 0s 260ms;
+}
+
+/* The map in small is worth its room only when you can't see all of it. */
+.sky-mini.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
 }
 
 @media (max-width: 1180px) {
@@ -3477,23 +3356,34 @@ input[type="range"]:disabled {
   }
 }
 
-/* With the Inspector open the sky narrows, and below ~1540px the dock and the
-   composer's send button reach under the minimap. Step it aside until there's
-   room again. */
-@media (max-width: 1540px) {
-  .map-view.has-inspector .sky-mini {
-    opacity: 0;
-    pointer-events: none;
-  }
+/* The column: how much is lit, four ways to look at it, and each subject. The
+   sky starts to its right (HEAD_W in SkyCanvas.tsx is the same width). */
+.map-view {
+  --head-w: 296px;
 }
 
-/* headline column */
 .map-head {
+  position: absolute;
   top: 44px;
-  left: 48px;
+  bottom: 20px;
+  left: 0;
   z-index: 3;
-  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  width: var(--head-w);
+  padding: 0 20px 0 34px;
   pointer-events: none;
+  transition: opacity var(--t-med), transform var(--t-med);
+}
+
+/* Stars that drift under the column dim, so its words stay readable. */
+.map-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -44px -90px -20px 0;
+  background: linear-gradient(90deg, var(--bg) 62%, transparent);
+  opacity: 0.86;
 }
 
 .map-head > * {
@@ -3501,134 +3391,217 @@ input[type="range"]:disabled {
 }
 
 .map-title {
-  margin-bottom: 14px;
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 40px;
+  font-weight: 420;
+  font-variant-numeric: lining-nums proportional-nums;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
   pointer-events: none;
 }
 
-.lumen-meter {
-  position: relative;
-  height: 4px;
-  margin: 0 0 18px;
-  border-radius: 2px;
-  background: var(--line);
-  max-width: 300px;
+.map-title span {
+  display: block;
 }
 
-.lumen-meter span {
+.map-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 22px;
+  color: var(--text-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.meter {
+  flex: 1;
   display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.meter i {
+  display: block;
+  width: calc(var(--v) * 100%);
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--k1000), var(--k2500), var(--k3500), var(--k5000));
-  box-shadow: 0 0 12px -1px var(--accent-glow);
+  background: linear-gradient(90deg, var(--k1800), var(--k2500), var(--k3500), var(--k5000));
+  background-size: calc(100% / max(var(--v), 0.01)) 100%;
   transform-origin: left;
-  animation: fill-in 1400ms var(--ease) 200ms both;
+  transition: width 700ms var(--ease);
+  animation: fill-in 1100ms var(--ease) 200ms both;
 }
 
-.lumen-meter em {
-  position: absolute;
-  top: 9px;
-  right: 0;
-  color: var(--text-faint);
-  font-size: 11px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
+.map-meter .meter {
+  overflow: visible;
 }
 
-.lens-group {
+.map-meter .meter i {
+  box-shadow: 0 0 14px -1px var(--accent-glow);
+}
+
+.lens-group,
+.subject-list {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: 2px;
+  margin-inline: -12px;
 }
 
-.lens {
-  position: relative;
+.lens,
+.subject-row {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 7px;
+  grid-template-columns: 18px 1fr auto;
   align-items: center;
-  padding: 8px 10px 7px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--bg-deep) 50%, transparent);
-  backdrop-filter: blur(8px);
+  column-gap: 10px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 540;
   text-align: left;
-  transition: border-color var(--t-fast), background var(--t-med), transform 260ms var(--spring),
-    box-shadow var(--t-med);
+  transition: background var(--t-fast), color var(--t-fast);
 }
 
-.lens:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
+.lens:hover,
+.subject-row:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
 }
 
-.lens:active {
-  transform: scale(0.97);
+.lens.on,
+.subject-row.on {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
 }
 
 .lens i {
-  grid-row: 1;
-  width: 8px;
-  height: 8px;
+  justify-self: center;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
 }
 
 .lens strong {
-  grid-row: 1;
   font-family: var(--font-text);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 450;
-  line-height: 1;
   font-variant-numeric: lining-nums;
-}
-
-.lens span {
-  grid-column: 1 / -1;
-  margin-top: 3px;
-  color: var(--text-faint);
-  font-size: 11.5px;
-  font-weight: 560;
-  white-space: nowrap;
+  line-height: 1;
 }
 
 .lens-mastery i {
   background: var(--k5000);
-  box-shadow: 0 0 8px var(--k3500);
+  box-shadow: 0 0 9px 1px var(--k3500);
 }
+
 .lens-frontier i {
   border: 1.5px dashed var(--accent);
 }
+
 .lens-review i {
   background: var(--k1800);
-  box-shadow: 0 0 8px var(--k1800);
+  box-shadow: 0 0 9px var(--k1800);
 }
+
 .lens-shadows i {
   border: 2px solid var(--shadow);
 }
 
-.lens.on {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent), 0 10px 30px -14px var(--accent-glow);
-}
-
 .lens-shadows.on {
-  border-color: color-mix(in srgb, var(--shadow) 60%, transparent);
   background: var(--shadow-soft);
-  box-shadow: 0 0 0 3px var(--shadow-soft);
 }
 
-.lens.on span {
+/* What the chosen lens shows, under its own name. */
+.lens small {
+  grid-column: 2 / -1;
+  margin: 3px 0 2px;
   color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation: fade-up 300ms var(--ease) both;
 }
 
-.map-head .map-sub {
-  max-width: 330px;
-  min-height: 42px;
-  margin-bottom: 16px;
-  font-size: 13.5px;
-  animation: fade-up 300ms var(--ease) both;
+.subject-list {
+  min-height: 0;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.subject-row {
+  grid-template-columns: 18px 1fr 46px 40px;
+}
+
+.subject-row svg {
+  justify-self: center;
+  color: var(--text-faint);
+  transition: color var(--t-fast);
+}
+
+.subject-row.on svg {
+  color: var(--accent);
+}
+
+.subject-row em {
+  color: var(--text-faint);
+  font-size: 12.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.path-clear {
+  align-self: flex-start;
+  margin: 14px 0 0 -14px;
+  color: var(--accent);
+}
+
+/* An open inspector needs the room on all but the widest windows: the column
+   steps aside (WIDE in MapView.tsx is the same width). */
+@media (max-width: 1559px) {
+  .map-view.has-inspector {
+    --head-w: 0px;
+  }
+
+  .map-view.has-inspector .map-head {
+    width: 296px;
+    opacity: 0;
+    transform: translateX(-12px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity var(--t-med), transform var(--t-med), visibility 0s 260ms;
+  }
+}
+
+/* A short window keeps the counts and lets the sentence go. */
+@media (max-height: 740px) {
+  .map-title {
+    font-size: 34px;
+  }
+
+  .map-meter {
+    margin: 14px 0 14px;
+  }
+
+  .lens,
+  .subject-row {
+    padding-block: 5px;
+  }
+
+  .subject-list {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
 }
 
 /* tools, top right */
@@ -3647,7 +3620,7 @@ input[type="range"]:disabled {
   right: 424px;
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1240px) {
   .layout-btn span {
     display: none;
   }
@@ -3656,13 +3629,6 @@ input[type="range"]:disabled {
 /* The inspector takes 400px; without this the toolbar runs into the headline. */
 @media (max-width: 1640px) {
   .map-view.has-inspector .layout-btn span {
-    display: none;
-  }
-}
-
-/* A narrow window stacks the headline over the map, so it has to be shorter. */
-@media (max-width: 1100px) {
-  .map-head .map-sub {
     display: none;
   }
 }
@@ -3877,21 +3843,20 @@ input[type="range"]:disabled {
 .map-banners {
   position: absolute;
   top: 96px;
-  /* Centre in the sky right of the headline column (lens cards end ~440px in). */
-  left: calc(440px + (100% - 440px) / 2);
+  left: calc((100% + var(--head-w)) / 2);
   z-index: 5;
   display: grid;
   gap: 8px;
-  width: min(560px, calc(100% - 488px));
+  width: min(560px, calc(100% - var(--head-w) - 48px));
   transform: translateX(-50%);
   transition: left 420ms var(--ease);
 }
 
 .map-view.has-inspector .map-banners {
   /* Centre in the sky left of the Inspector, never under it. */
-  left: calc((100% - 400px) / 2);
+  left: calc((100% + var(--head-w) - 400px) / 2);
   min-width: 0;
-  width: min(560px, calc(100% - 448px));
+  width: min(560px, calc(100% - var(--head-w) - 448px));
 }
 
 .banner {
@@ -4332,33 +4297,13 @@ input[type="range"]:disabled {
 
 @media (max-width: 1240px) {
   .map-tools {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
+    right: 24px;
   }
-  .map-view.has-inspector .map-tools {
-    right: 420px;
-  }
+
   .map-search,
   .map-search:focus-within,
   .map-search.has-q {
     width: 180px;
-  }
-  .map-banners {
-    top: auto;
-    bottom: 290px;
-    left: 50%;
-    min-width: 0;
-    width: min(560px, calc(100% - 120px));
-  }
-}
-
-@media (max-width: 1100px) {
-  .map-head .map-title {
-    font-size: 34px;
-  }
-  .map-head {
-    max-width: 330px;
   }
 }
 
@@ -4367,14 +4312,6 @@ input[type="range"]:disabled {
 }
 .map-search-results {
   z-index: 10;
-}
-
-@media (max-width: 1240px) {
-  .map-view.has-inspector .map-banners {
-    bottom: 118px;
-    left: calc((100% - 400px) / 2);
-    width: min(520px, calc(100% - 440px));
-  }
 }
 
 /* ================================================== lesson: live strip */

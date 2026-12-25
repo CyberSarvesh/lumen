@@ -54,6 +54,8 @@ interface SkyCanvasProps {
   flashId?: string | null;
   bottomInset?: number;
   rightInset?: number;
+  /** Room the column on the left takes, while it shows. */
+  leftInset?: number;
   theme: string;
   layout: MapLayout;
   lens: Lens;
@@ -83,6 +85,9 @@ interface Body {
   core: number;
   pinned: boolean;
 }
+
+/** The width of the map's left column (--head-w in app.css). */
+export const HEAD_W = 296;
 
 const IGNITE_MS = 1800;
 const FLASH_MS = 1400;
@@ -279,10 +284,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph.concepts, radial]);
 
-  /** How much wider than tall the dial is drawn. The inspector doesn't count, so opening it moves nothing. */
+  /** How much wider than tall the dial is drawn. The inspector doesn't count, so opening it reshapes nothing. */
   function stretch() {
     const { w, h } = size.current;
-    return dialStretch(w - 240, h - 72 - (P.current.bottomInset ?? 0) - 90);
+    return dialStretch(w - HEAD_W - 240, h - 72 - (P.current.bottomInset ?? 0) - 90);
   }
 
   function targetOf(id: string): Pt | null {
@@ -335,33 +340,11 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     const { w, h } = size.current;
     const p = P.current;
     const right = p.rightInset ?? 0;
-    const x0 = 24;
+    const x0 = 24 + (p.leftInset ?? 0);
     const x1 = w - right - 24;
     const y0 = 92; // below the toolbar
     const y1 = h - (p.bottomInset ?? 0);
     return { x0, x1, y0, y1, ox: (x0 + x1) / 2, oy: (y0 + y1) / 2 + 10 };
-  };
-
-  /** The headline block (title, lenses, subjects) in canvas pixels, if it's showing. */
-  const hudBox = () => {
-    const wrap = wrapRef.current?.getBoundingClientRect();
-    const head = document.querySelector(".map-head");
-    if (!wrap || !head) return null;
-    if (Number(getComputedStyle(head).opacity) < 0.2) return null;
-    let x0 = Infinity,
-      y0 = Infinity,
-      x1 = -Infinity,
-      y1 = -Infinity;
-    for (const el of head.children) {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      x0 = Math.min(x0, r.left);
-      y0 = Math.min(y0, r.top);
-      x1 = Math.max(x1, r.right);
-      y1 = Math.max(y1, r.bottom);
-    }
-    if (!isFinite(x0)) return null;
-    return { x0: x0 - wrap.left - 12, y0: y0 - wrap.top - 12, x1: x1 - wrap.left + 20, y1: y1 - wrap.top + 16 };
   };
 
   const fitTarget = () => {
@@ -371,10 +354,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       y0 = Infinity,
       x1 = -Infinity,
       y1 = -Infinity;
-    const pts: Pt[] = [];
     for (const [id, b] of bodies.current) {
       const t = targetOf(id) ?? b;
-      pts.push(t);
       x0 = Math.min(x0, t.x);
       x1 = Math.max(x1, t.x);
       y0 = Math.min(y0, t.y);
@@ -399,48 +380,11 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           : { l: 110, r: 110, t: 40, b: 36 };
     const bw = Math.max(x1 - x0, 0.01);
     const bh = Math.max(y1 - y0, 0.01);
-    const fitIn = (r: { x0: number; x1: number; y0: number; y1: number }, scale = 1) => {
-      const k = clamp(Math.min((r.x1 - r.x0 - pad.l - pad.r) / bw, (r.y1 - r.y0 - pad.t - pad.b) / bh) * scale, 60, 2400);
-      // screen centre of the padded box inside r, mapped back through the view origin
-      const cx = (r.x0 + pad.l + r.x1 - pad.r) / 2;
-      const cy = (r.y0 + pad.t + r.y1 - pad.b) / 2;
-      return { x: (x0 + x1) / 2 - (cx - u.ox) / k, y: (y0 + y1) / 2 - (cy - u.oy) / k, k };
-    };
-
-    const hud = hudBox();
-    const centred = fitIn(u);
-    if (!hud) return centred;
-    // Does any idea (with room for its name) land under the headline?
-    const clashes = (c: { x: number; y: number; k: number }) =>
-      pts.some((t) => {
-        const sx = u.ox + (t.x - c.x) * c.k;
-        const sy = u.oy + (t.y - c.y) * c.k;
-        return sx + 70 > hud.x0 && sx - 70 < hud.x1 && sy + 14 > hud.y0 && sy - 14 < hud.y1;
-      });
-    // Prefer the map centred in the whole sky, a little smaller if that keeps it
-    // clear of the headline; otherwise the best of beside it or below it.
-    // Try a little smaller and a little to the right or down, and take the
-    // least change that clears it.
-    let best: { x: number; y: number; k: number } | null = null;
-    let bestCost = Infinity;
-    for (const s of [1, 0.95, 0.9, 0.85, 0.8])
-      for (const dx of [0, 40, 80, 120, 160])
-        for (const dy of [0, 30, 60]) {
-          const c = fitIn({ x0: u.x0 + dx, x1: u.x1 + dx, y0: u.y0 + dy, y1: u.y1 + dy }, s);
-          const cost = (1 - s) * 4 + (dx + dy) / 400;
-          // the shifted map must still fit the sky on the right and bottom
-          const right = u.ox + (x1 - c.x) * c.k + pad.r;
-          const bottom = u.oy + (y1 - c.y) * c.k + pad.b;
-          if (right > u.x1 + 24 || bottom > u.y1 + 12) continue;
-          if (cost < bestCost && !clashes(c)) {
-            best = c;
-            bestCost = cost;
-          }
-        }
-    if (best) return best;
-    const beside = fitIn({ ...u, x0: Math.max(u.x0, hud.x1) });
-    const below = fitIn({ ...u, y0: Math.max(u.y0, hud.y1) });
-    return beside.k >= below.k ? beside : below;
+    const k = clamp(Math.min((u.x1 - u.x0 - pad.l - pad.r) / bw, (u.y1 - u.y0 - pad.t - pad.b) / bh), 60, 2400);
+    // The screen centre of the padded box, mapped back through the view origin.
+    const cx = (u.x0 + pad.l + u.x1 - pad.r) / 2;
+    const cy = (u.y0 + pad.t + u.y1 - pad.b) / 2;
+    return { x: (x0 + x1) / 2 - (cx - u.ox) / k, y: (y0 + y1) / 2 - (cy - u.oy) / k, k };
   };
 
   const fit = (instant = false) => {
@@ -1403,6 +1347,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   const drawMini = (pl: Palette, u: ReturnType<typeof usable>) => {
     const c = miniRef.current;
     if (!c) return;
+    // Only once you've moved in: until then it repeats the map beside it.
+    const zoomed = !autoFit.current && cam.current.k > kRef.current * 1.12;
+    c.classList.toggle("is-on", zoomed);
+    if (!zoomed) return;
     const MW = 176,
       MH = 116;
     const dpr = window.devicePixelRatio || 1;

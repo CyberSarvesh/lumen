@@ -21,11 +21,12 @@ import type { FullGraphResponse, LearningPathResponse, SimilarIdea, StartupRecal
 import { api } from "../lib/tauri";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { masteryWord } from "../lib/light";
-import { SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
+import { HEAD_W, SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
 import { SlidingThumb } from "./SlidingThumb";
-import { SUBJECTS as ALL_SUBJECTS } from "../lib/subjects";
+import { SubjectIcon } from "./SubjectIcon";
+import { SUBJECTS } from "../lib/subjects";
 
 interface MapViewProps {
   graph: FullGraphResponse;
@@ -48,10 +49,8 @@ interface MapViewProps {
   onRemoveIdea?: (id: string) => Promise<void>;
 }
 
-const SUBJECTS: { id: string | null; label: string }[] = [
-  { id: null, label: "Everything" },
-  ...ALL_SUBJECTS.map((s) => ({ id: s.id, label: s.label })),
-];
+/** From this width up, the column stays when the inspector opens (see app.css). */
+const WIDE = 1560;
 
 const LAYOUTS: { id: MapLayout; label: string; Icon: typeof Sun; hint: string }[] = [
   { id: "radiant", label: "Radiant", Icon: Sun, hint: "Foundations at the centre, one ring per step" },
@@ -117,9 +116,10 @@ export const MapView: React.FC<MapViewProps> = ({
   const similarIds = useMemo(() => similarOpen.map((s) => s.id), [similarOpen]);
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [help, setHelp] = useState(false);
-  const [compact, setCompact] = useState(() => window.innerWidth < 1240);
+  const [width, setWidth] = useState(() => window.innerWidth);
+  const compact = width < 1240;
   useEffect(() => {
-    const on = () => setCompact(window.innerWidth < 1240);
+    const on = () => setWidth(window.innerWidth);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
@@ -169,8 +169,8 @@ export const MapView: React.FC<MapViewProps> = ({
   );
 
   const lit = graph.concepts.filter((c) => c.mastery >= LIT).length;
-  const due = recall?.due_concepts ?? [];
-  const dueCount = graph.concepts.filter((c) => c.due_for_review).length;
+  // From the map, not from recall: recall carries only the first five.
+  const due = graph.concepts.filter((c) => c.due_for_review);
   const worst = recall?.unresolved_misconceptions
     .slice()
     .sort((a, b) => b.blocked_concepts.length - a.blocked_concepts.length)[0];
@@ -297,9 +297,14 @@ export const MapView: React.FC<MapViewProps> = ({
   const lenses: { id: Lens; label: string; count: number; key: string }[] = [
     { id: "mastery", label: "Lit", count: lit, key: "1" },
     { id: "frontier", label: "Ready next", count: analysis.frontier.size, key: "2" },
-    { id: "review", label: "Fading", count: dueCount, key: "3" },
+    { id: "review", label: "Fading", count: due.length, key: "3" },
     { id: "shadows", label: "In shadow", count: shadowCount, key: "4" },
   ];
+  const empty = graph.concepts.length === 0;
+  const subjects = SUBJECTS.map(({ id, label }) => {
+    const own = graph.concepts.filter((c) => c.subject === id);
+    return { id: id as string | null, label, lit: own.filter((c) => c.mastery >= LIT).length, total: own.length };
+  }).filter((s) => s.total > 0 || s.id === subject);
   const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
   // On a narrow window an open inspector leaves no room for the notices.
   const showDock = !!(worst || due.length > 0) && !(compact && selected);
@@ -336,6 +341,7 @@ export const MapView: React.FC<MapViewProps> = ({
         flashId={flashId}
         bottomInset={dockH > 0 ? Math.max(100, dockH + 22 + 14) : showDock ? 160 : 100}
         rightInset={selected ? 400 : 0}
+        leftInset={selected && width < WIDE ? 0 : HEAD_W}
         theme={theme}
         layout={layout}
         lens={lens}
@@ -347,47 +353,65 @@ export const MapView: React.FC<MapViewProps> = ({
 
       <header className="map-head">
         <h1 className="map-title">
-          <span className="map-count">{lit}</span> of {graph.concepts.length} ideas are lit
+          {empty ? (
+            "No ideas yet"
+          ) : (
+            <>
+              <span>
+                {lit} of {graph.concepts.length}
+              </span>{" "}
+              ideas are lit
+            </>
+          )}
         </h1>
-        <div className="lumen-meter" aria-label={`Overall understanding ${Math.round(avg * 100)}%`}>
-          <span style={{ width: `${avg * 100}%` }} />
-          <em>{Math.round(avg * 100)}% overall</em>
-        </div>
+        {!empty && (
+          <>
+            <p className="map-meter">
+              <Meter value={avg} />
+              {Math.round(avg * 100)}% overall
+            </p>
 
-        <div className="lens-group" role="group" aria-label="Lens">
-          {lenses.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              className={`lens lens-${l.id} ${lens === l.id ? "on" : ""}`}
-              aria-pressed={lens === l.id}
-              onClick={() => setLens(lens === l.id && l.id !== "mastery" ? "mastery" : l.id)}
-              title={`${LENS_TEXT[l.id]}  (${l.key})`}
-            >
-              <i aria-hidden="true" />
-              <strong>{l.count}</strong>
-              <span>{l.label}</span>
-            </button>
-          ))}
-        </div>
-        <p className="map-sub" key={lens}>
-          {LENS_TEXT[lens]}
-        </p>
+            <div className="lens-group" role="group" aria-label="Lens">
+              {lenses.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  className={`lens lens-${l.id} ${lens === l.id ? "on" : ""}`}
+                  aria-pressed={lens === l.id}
+                  onClick={() => setLens(lens === l.id && l.id !== "mastery" ? "mastery" : l.id)}
+                  title={`${LENS_TEXT[l.id]}  (${l.key})`}
+                >
+                  <i aria-hidden="true" />
+                  <span>{l.label}</span>
+                  <strong>{l.count}</strong>
+                  {lens === l.id && <small>{LENS_TEXT[l.id]}</small>}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
-        <div className="seg-group" role="group" aria-label="Show subject">
-          <SlidingThumb value={subject ?? "all"} />
-          {SUBJECTS.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              className={`seg ${subject === s.id ? "on" : ""}`}
-              aria-pressed={subject === s.id}
-              onClick={() => setSubject(s.id)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        {subjects.length > 1 && (
+          <div className="subject-list" role="group" aria-label="Show subject">
+            {[{ id: null, label: "Everything", lit, total: graph.concepts.length }, ...subjects].map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                className={`subject-row ${subject === s.id ? "on" : ""}`}
+                aria-pressed={subject === s.id}
+                aria-label={`${s.label}, ${s.lit} of ${s.total} lit`}
+                onClick={() => setSubject(s.id)}
+              >
+                <SubjectIcon subject={s.id} />
+                <span>{s.label}</span>
+                <Meter value={s.lit / Math.max(1, s.total)} />
+                <em>
+                  {s.lit}/{s.total}
+                </em>
+              </button>
+            ))}
+          </div>
+        )}
         {path && (
           <button type="button" className="btn btn-quiet path-clear" onClick={onClearPath}>
             Hide the path to {path.target_name}
@@ -635,19 +659,19 @@ export const MapView: React.FC<MapViewProps> = ({
                 <button
                   type="button"
                   className="notice-what"
-                  title={due.map((c) => c.name).join(", ")}
+                  title={some(due.map((c) => c.name))}
                   onClick={() => setLens("review")}
                 >
                   <span className="notice-mark" aria-hidden="true" />
                   <span>
-                    {due.length} fading since last time
+                    {due.length} {due.length === 1 ? "idea is" : "ideas are"} fading
                   </span>
                 </button>
                 <button
                   type="button"
                   className="btn btn-sm"
                   onClick={() =>
-                    onReview ? onReview() : onSend(`Quiz me on what's fading: ${due.map((c) => c.name).join(", ")}.`)
+                    onReview ? onReview() : onSend(`Quiz me on what's fading: ${due.slice(0, 5).map((c) => c.name).join(", ")}.`)
                   }
                 >
                   Review
@@ -731,6 +755,16 @@ export const MapView: React.FC<MapViewProps> = ({
     </section>
   );
 };
+
+/** A bar that fills with light, 0 to 1. */
+const Meter: React.FC<{ value: number }> = ({ value }) => (
+  <span className="meter" style={{ ["--v" as string]: value }} aria-hidden="true">
+    <i />
+  </span>
+);
+
+/** The first few names, and how many more. */
+const some = (names: string[]) => names.slice(0, 6).join(", ") + (names.length > 6 ? ` and ${names.length - 6} more` : "");
 
 interface MenuItem {
   label: string;
