@@ -31,6 +31,7 @@ import type {
   StartupRecall,
 } from "../types/lumen";
 import { demo } from "./demo";
+import type { Shelf } from "./plugins/shelf";
 import { previewHistory } from "./history";
 import { previewVault } from "./vault";
 
@@ -247,6 +248,17 @@ export const api = {
   /** Resolves with how many ideas went and how many stayed. */
   removeMapPack: (title: string) => invoke<[number, number]>("remove_map_pack", { title }),
   openPacksFolder: () => invoke<void>("open_packs_folder"),
+
+  /** Desktop only: use `shelf` in lib/plugins, which works in the preview too. */
+  plugins: {
+    list: () => invoke<Shelf>("list_plugins"),
+    add: (id: string, text: string) => invoke<void>("add_plugin", { id, text }),
+    remove: (id: string) => invoke<void>("remove_plugin", { id }),
+    pause: (id: string, paused: boolean) => invoke<void>("pause_plugin", { id, paused }),
+    setOn: (on: boolean) => invoke<void>("set_plugins_on", { on }),
+    save: (id: string, value: string) => invoke<void>("save_for_plugin", { id, value }),
+    load: (id: string) => invoke<string | null>("load_for_plugin", { id }),
+  },
 
   /** Desktop only: a folder of the learner's notes. Previewing changes nothing. */
   listObsidianVaults: () => invoke<{ name: string; path: string }[]>("list_obsidian_vaults"),

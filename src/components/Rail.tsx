@@ -1,7 +1,15 @@
 import React from "react";
 import { BookOpen, NotebookPen, Orbit, Palette, Plus, Search, Settings } from "lucide-react";
 
-export type View = "map" | "lesson" | "notes";
+import type { Plugin } from "../lib/plugins/file";
+import { PLUGIN_ICONS } from "./pluginIcons";
+
+export type Room = "map" | "lesson" | "notes";
+/** One of Lumen's own rooms, or a plugin's. */
+export type View = Room | `plugin:${string}`;
+
+/** More plugin rooms than this and the rail runs out of height: the rest are in Ctrl+K. */
+const MOST_ROOMS = 3;
 
 interface RailProps {
   view: View;
@@ -14,6 +22,8 @@ interface RailProps {
   onOpenPalette: () => void;
   keyConfigured: boolean;
   lessonActive: boolean;
+  /** Running plugins with a room of their own. */
+  plugins: Plugin[];
   /** Suggested note changes nobody has looked at yet. */
   waiting: number;
   preview: boolean;
@@ -21,7 +31,7 @@ interface RailProps {
   previewMenu?: React.ReactNode;
 }
 
-const VIEWS: { id: View; label: string; Icon: typeof Orbit; key: string }[] = [
+const VIEWS: { id: Room; label: string; Icon: typeof Orbit; key: string }[] = [
   { id: "map", label: "Map", Icon: Orbit, key: "1" },
   { id: "lesson", label: "Lesson", Icon: BookOpen, key: "2" },
   { id: "notes", label: "Notes", Icon: NotebookPen, key: "3" },
@@ -38,11 +48,17 @@ export const Rail: React.FC<RailProps> = ({
   onOpenPalette,
   keyConfigured,
   lessonActive,
+  plugins,
   waiting,
   preview,
   previewMenu,
 }) => {
-  const index = VIEWS.findIndex((v) => v.id === view);
+  const rooms = plugins.filter((p) => p.room);
+  const shown = rooms.slice(0, MOST_ROOMS);
+  // The one you are in is always there, in the last place if need be.
+  const here = rooms.find((p) => view === `plugin:${p.id}`);
+  if (here && !shown.includes(here)) shown[MOST_ROOMS - 1] = here;
+  const index = [...VIEWS.map((v) => v.id as View), ...shown.map((p) => `plugin:${p.id}` as const)].indexOf(view);
 
   return (
     <nav className="rail" aria-label="Lumen">
@@ -83,6 +99,23 @@ export const Rail: React.FC<RailProps> = ({
             )}
           </button>
         ))}
+        {shown.map((p) => {
+          const Icon = PLUGIN_ICONS[p.room!.icon];
+          const on = p === here;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`rail-item ${on ? "is-on" : ""}`}
+              aria-current={on ? "page" : undefined}
+              onClick={() => onView(`plugin:${p.id}`)}
+              title={`${p.name}, a plugin by ${p.by}`}
+            >
+              <Icon size={19} strokeWidth={1.5} />
+              <span>{p.room!.name}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="rail-foot">

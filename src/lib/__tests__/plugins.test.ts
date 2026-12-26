@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { boxScript, buildBox, SANDBOX } from "../plugins/box";
 import { readPlugin, validId, type Plugin } from "../plugins/file";
+import { limiter, mapFor, plain, readAsk } from "../plugins/host";
+import type { ConceptNode, FullGraphResponse } from "../../types/lumen";
 import indexHtml from "../../../index.html?raw";
 import tauriConf from "../../../src-tauri/tauri.conf.json?raw";
 
@@ -86,5 +88,35 @@ describe("the sealed box", () => {
     expect(indexHtml).toContain(`<meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />`);
     const args = JSON.parse(tauriConf).app.windows[0].additionalBrowserArgs as string;
     expect(args).toContain('--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost"');
+  });
+});
+
+const concept = (id: string, mastery: number, due = false) =>
+  ({ id, name: id.toUpperCase(), subject: "maths", mastery, due_for_review: due, description: "secret", last_reviewed: "x" }) as unknown as ConceptNode;
+const graphOf = (concepts: ConceptNode[], edges: [string, string, string][] = []) =>
+  ({ concepts, edges: edges.map(([source, target, edge_type]) => ({ id: "", source, target, edge_type })), misconceptions: [], sessions: [], store_path: "p" }) as FullGraphResponse;
+
+describe("what a plugin and Lumen say to each other", () => {
+  it("only takes messages it knows", () => {
+    expect(readAsk({ lumen: 1, ask: "save", n: 3, value: "1" })).toEqual({ ask: "save", n: 3, value: "1" });
+    expect(readAsk({ lumen: 1, ask: "ready" })).toEqual({ ask: "ready", n: 0, value: "" });
+    for (const bad of [null, "ready", { ask: "ready" }, { lumen: 1, ask: "light_star" }, { lumen: 1, ask: "say", value: { a: 1 } }]) expect(readAsk(bad)).toBeNull();
+  });
+
+  it("gives the map without anything private", () => {
+    const m = mapFor(graphOf([concept("slope", 0.614), concept("derivative", 0.2, true)], [["slope", "derivative", "PREREQUISITE_OF"], ["slope", "gone", "RELATED_TO"], ["slope", "x", "HAS_MISCONCEPTION"]]));
+    expect(m.ideas[0]).toEqual({ id: "slope", name: "SLOPE", subject: "maths", light: 0.61, fading: false });
+    expect(m.links).toEqual([{ from: "derivative", to: "slope", kind: "rests-on" }]);
+    expect(JSON.stringify(m)).not.toMatch(/secret|last_reviewed|store_path/);
+  });
+
+  it("holds back a plugin that asks too often", () => {
+    const ok = limiter(2, 1000);
+    expect([ok(0), ok(10), ok(20), ok(1015)]).toEqual([true, true, false, true]);
+  });
+
+  it("shows a plugin's words as one plain line", () => {
+    expect(plain("a\n\u202Eb\u200B  c", 20)).toBe("a b c");
+    expect(plain("x".repeat(30), 10)).toBe(`${"x".repeat(9)}…`);
   });
 });

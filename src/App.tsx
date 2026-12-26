@@ -23,6 +23,8 @@ import type {
   ExplainOutcome,
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
+import { PluginRooms } from "./components/PluginRooms";
+import { usePlugins } from "./components/usePlugins";
 import { MapView } from "./components/MapView";
 import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
 import { normalizeCheckCard } from "./lib/checkCard";
@@ -105,6 +107,12 @@ export const App: React.FC = () => {
     if (v === viewRef.current) return;
     withTransition(() => setViewRaw(v));
   }, []);
+  const plugins = usePlugins();
+  const openRoom = plugins.running.find((p) => p.room && view === `plugin:${p.id}`) ?? null;
+  // Its room goes when a plugin is paused or removed.
+  useEffect(() => {
+    if (view.startsWith("plugin:") && !openRoom) setViewRaw("map");
+  }, [view, openRoom]);
   const [showPalette, setShowPalette] = useState(false);
   const [settingsStart, setSettingsStart] = useState<SettingsSection>();
   const [mapShow, setMapShow] = useState<"grow" | "share" | null>(null);
@@ -1124,7 +1132,13 @@ export const App: React.FC = () => {
   );
 
   const windowTitle =
-    view === "lesson" && focus ? `Lumen  ·  ${focus.name}` : view === "notes" ? "Lumen  ·  Notes" : "Lumen";
+    view === "lesson" && focus
+      ? `Lumen  ·  ${focus.name}`
+      : view === "notes"
+        ? "Lumen  ·  Notes"
+        : openRoom
+          ? `Lumen  ·  ${openRoom.name}`
+          : "Lumen";
 
   return (
     <div className={`app ${desktop ? "is-desktop" : "is-preview"}`}>
@@ -1160,6 +1174,7 @@ export const App: React.FC = () => {
         onOpenSettings={() => setShowSettings(true)}
         keyConfigured={apiKeyStatus.configured || !desktop}
         lessonActive={isStreaming || turns.length > 0}
+        plugins={plugins.running}
         waiting={suggestions.length}
       />
 
@@ -1306,6 +1321,9 @@ export const App: React.FC = () => {
         )}
         </Suspense>
       </main>
+
+      {/* Beside the stage, not in it, so a plugin keeps running while you are in another room. */}
+      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} onTrouble={plugins.setTrouble} />
 
       {showTour && view === "map" && graph && startState && startState !== "pending" && !startingOver && !showReview && !showSettings && (
         <WelcomeTour onDone={() => setShowTour(false)} />
