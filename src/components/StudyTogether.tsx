@@ -88,11 +88,11 @@ export const StudyTogether: React.FC<StudyTogetherProps> = ({ graph, onClose, on
               Swap a small file with a friend and see both your skies on one map: what you both know, and what each of you could
               teach the other. You pass the files yourselves, by message, email or USB stick. Nothing is uploaded.
             </p>
-            <button type="button" className="doc-drop study-make" onClick={() => setMaking(true)}>
+            <button type="button" className="doc-drop study-make" disabled={!graph.concepts.length} onClick={() => setMaking(true)}>
               <Users size={20} strokeWidth={1.5} aria-hidden="true" />
               <span>
                 <strong>Make a file for your friend</strong>
-                <small>You choose which ideas are in it</small>
+                <small>{graph.concepts.length ? "You choose which ideas are in it" : "Your map has no ideas yet. You can open a friend's file already."}</small>
               </span>
             </button>
             <button

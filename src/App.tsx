@@ -1070,8 +1070,8 @@ export const App: React.FC = () => {
         ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) },
             { id: "map-document", group: "Do", icon: <FileText {...ICON} />, label: "Map a syllabus or PDF", run: () => mapDocument("add") },
             { id: "open-pack", group: "Do", icon: <PackageOpen {...ICON} />, label: "Add a map pack", run: () => setOpeningPack("add") },
-            ...(hasMap ? [{ id: "make-pack", group: "Do" as const, icon: <Package {...ICON} />, label: "Make a map pack to share", run: () => setMakingPack(true) },
-                { id: "study-together", group: "Do" as const, icon: <Users {...ICON} />, label: "Study together: compare maps with a friend", run: () => setStudying(true) }] : [])]
+            ...(hasMap ? [{ id: "make-pack", group: "Do" as const, icon: <Package {...ICON} />, label: "Make a map pack to share", run: () => setMakingPack(true) }] : []),
+            { id: "study-together", group: "Do", icon: <Users {...ICON} />, label: "Study together: compare maps with a friend", run: () => setStudying(true) }]
         : []),
       { id: "go-map", group: "Go to", icon: <Orbit {...ICON} />, label: "Your map", hint: "Ctrl+1", run: () => setView("map") },
       { id: "go-lesson", group: "Go to", icon: <BookOpen {...ICON} />, label: "The lesson", hint: "Ctrl+2", run: () => setView("lesson") },
@@ -1449,14 +1449,10 @@ export const App: React.FC = () => {
                 }
               : undefined
           }
-          onStudy={
-            hasMap
-              ? () => {
-                  setShowSettings(false);
-                  setStudying(true);
-                }
-              : undefined
-          }
+          onStudy={() => {
+            setShowSettings(false);
+            setStudying(true);
+          }}
           onBringNotes={() => {
             setShowSettings(false);
             setBringingNotes(true);

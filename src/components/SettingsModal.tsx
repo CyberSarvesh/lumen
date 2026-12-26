@@ -30,8 +30,7 @@ interface SettingsModalProps {
   onOpenPack: () => void;
   /** Not there while the map is empty. */
   onMakePack?: () => void;
-  /** Missing while there is no map. */
-  onStudy?: () => void;
+  onStudy: () => void;
   onReplayTour: () => void;
   onClose: () => void;
 }
@@ -159,13 +158,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                   </button>
                 </Row>
                 <MapPacks onOpen={props.onOpenPack} onMake={props.onMakePack} />
-                {props.onStudy && (
-                  <Row title="Study together" hint="Swap a file with a friend to see both your skies on one map, and what you could teach each other.">
-                    <button type="button" className="btn btn-sm" onClick={props.onStudy}>
-                      Compare maps…
-                    </button>
-                  </Row>
-                )}
+                <Row title="Study together" hint="Swap a file with a friend to see both your skies on one map, and what you could teach each other.">
+                  <button type="button" className="btn btn-sm" onClick={props.onStudy}>
+                    Compare maps…
+                  </button>
+                </Row>
                 <AiApps />
                 <Row
                   title="Start over"
