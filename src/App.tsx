@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Settings, Share2, Sparkles, Users } from "lucide-react";
+import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Puzzle, Settings, Share2, Sparkles, Users } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -51,6 +51,7 @@ const NotesView = lazy(() => import("./components/NotesView").then((m) => ({ def
 const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ default: m.VaultView })));
 const OpenPack = lazy(() => import("./components/OpenPack").then((m) => ({ default: m.OpenPack })));
 const StudyTogether = lazy(() => import("./components/StudyTogether").then((m) => ({ default: m.StudyTogether })));
+const AddPlugin = lazy(() => import("./components/AddPlugin").then((m) => ({ default: m.AddPlugin })));
 const MakePack = lazy(() => import("./components/MakePack").then((m) => ({ default: m.MakePack })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
@@ -114,6 +115,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (view.startsWith("plugin:") && !openRoom) setViewRaw("map");
   }, [view, openRoom]);
+  const [addingPlugin, setAddingPlugin] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [showPalette, setShowPalette] = useState(false);
   const [settingsStart, setSettingsStart] = useState<SettingsSection>();
@@ -1120,6 +1122,9 @@ export const App: React.FC = () => {
           window.setTimeout(() => setShowTour(true), 450);
         },
       },
+      ...(plugins.supported
+        ? [{ id: "add-plugin", group: "Do", icon: <Puzzle {...ICON} />, label: "Add a plugin", quiet: true, run: () => setAddingPlugin(true) }]
+        : []),
       ...plugins.running.flatMap((p) => {
         const Icon = PLUGIN_ICONS[p.room?.icon ?? "puzzle"];
         const room = () => p.room && setView(`plugin:${p.id}`);
@@ -1154,7 +1159,7 @@ export const App: React.FC = () => {
         run: () => chooseTheme({ ...choice, id: t.id }),
       })),
     ],
-    [choice, chooseTheme, desktop, setView, plugins.running, lessons, openLesson, startLesson, hasMap, canGrow, mapDocument]
+    [choice, chooseTheme, desktop, setView, plugins.supported, plugins.running, lessons, openLesson, startLesson, hasMap, canGrow, mapDocument]
   );
 
   const windowTitle =
@@ -1397,6 +1402,19 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
+      {addingPlugin && (
+        <Suspense fallback={null}>
+          <AddPlugin
+            plugins={plugins}
+            onClose={() => setAddingPlugin(false)}
+            onOpen={(id) => {
+              setAddingPlugin(false);
+              setView(`plugin:${id}`);
+            }}
+          />
+        </Suspense>
+      )}
+
       {makingPack && graph && (
         <Suspense fallback={null}>
           <MakePack graph={graph} onClose={() => setMakingPack(false)} />
@@ -1493,6 +1511,11 @@ export const App: React.FC = () => {
                 }
               : undefined
           }
+          plugins={plugins}
+          onAddPlugin={() => {
+            setShowSettings(false);
+            setAddingPlugin(true);
+          }}
           onStudy={() => {
             setShowSettings(false);
             setStudying(true);

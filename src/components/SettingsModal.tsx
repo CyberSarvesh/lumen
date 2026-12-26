@@ -1,15 +1,16 @@
 // One window for everything that is set once: the tutor's model and key, the
 // look, the learner's data, the keys, and what this is.
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, Bot, Database, Info, Keyboard, Palette, Server, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Bot, Database, Info, Keyboard, Palette, Puzzle, Server, Trash2, X } from "lucide-react";
 import type { AiAppsStatus, ApiKeyStatus, LlmProvider, ProviderInfo, ProviderSettings } from "../types/lumen";
 import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
 import { LumenMark } from "./Rail";
+import type { Plugins } from "./usePlugins";
 import { CUSTOM_ID, modeOf, THEMES, tokens, type Choice, type Mode, type Trio } from "../lib/themes";
 
-export type SettingsSection = "tutor" | "appearance" | "data" | "shortcuts" | "about";
+export type SettingsSection = "tutor" | "appearance" | "data" | "plugins" | "shortcuts" | "about";
 
 
 interface SettingsModalProps {
@@ -31,6 +32,8 @@ interface SettingsModalProps {
   /** Not there while the map is empty. */
   onMakePack?: () => void;
   onStudy: () => void;
+  plugins: Plugins;
+  onAddPlugin: () => void;
   onReplayTour: () => void;
   onClose: () => void;
 }
@@ -39,6 +42,7 @@ const SECTIONS: { id: SettingsSection; label: string; Icon: typeof Bot; desktopO
   { id: "tutor", label: "Tutor", Icon: Bot, desktopOnly: true },
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "data", label: "Your data", Icon: Database, desktopOnly: true },
+  { id: "plugins", label: "Plugins", Icon: Puzzle },
   { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
   { id: "about", label: "About", Icon: Info },
 ];
@@ -179,6 +183,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
               </>
             )}
 
+            {section === "plugins" && <PluginList plugins={props.plugins} onAdd={props.onAddPlugin} />}
+
             {section === "shortcuts" && (
               <div className="set-shortcuts">
                 {SHORTCUTS.map(({ group, keys }) => (
@@ -278,6 +284,67 @@ const MapPacks: React.FC<{ onOpen: () => void; onMake?: () => void }> = ({ onOpe
       {said && (
         <p className="set-note" role="status">
           {said}
+        </p>
+      )}
+    </>
+  );
+};
+
+const PluginList: React.FC<{ plugins: Plugins; onAdd: () => void }> = ({ plugins, onAdd }) => {
+  const [asking, setAsking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const attempt = (change: Promise<void>) => {
+    setError(null);
+    setAsking(null);
+    change.catch((e) => setError(String(e)));
+  };
+
+  if (!plugins.supported) return <p className="set-note">Plugins work in Lumen on Windows for now.</p>;
+  return (
+    <>
+      <Row title="Plugins" hint="Games, tools and rooms other people made. A plugin can't use the internet, read your notes or keys, or light a star.">
+        {plugins.added.length > 0 && !plugins.heldBack && (
+          <button type="button" className="btn btn-sm" onClick={() => attempt(plugins.setOn(!plugins.on))}>
+            {plugins.on ? "Turn all off" : "Turn on"}
+          </button>
+        )}
+        <button type="button" className="btn btn-sm" onClick={onAdd}>
+          Add a plugin…
+        </button>
+      </Row>
+      {plugins.heldBack && <p className="set-note">Lumen was opened without plugins, so none are running. Close it and open it as usual to bring them back.</p>}
+      {plugins.added.map(({ id, plugin, paused }) => (
+        <Row
+          key={id}
+          title={plugin?.name ?? id}
+          hint={
+            asking === id
+              ? "Everything it saved goes too."
+              : !plugin
+                ? "Its file can't be read any more. Remove it, then add it again."
+                : (plugins.trouble[id] && !paused && plugins.on ? `Something went wrong in it: ${plugins.trouble[id]}` : `${plugin.about} By ${plugin.by}.`)
+          }
+        >
+          {asking === id ? (
+            <button type="button" className="btn btn-sm" onClick={() => setAsking(null)}>
+              Keep it
+            </button>
+          ) : (
+            plugin && (
+              <button type="button" className="btn btn-sm" disabled={!plugins.on || plugins.heldBack} onClick={() => attempt(plugins.pause(id, !paused))}>
+                {paused ? "Resume" : "Pause"}
+              </button>
+            )
+          )}
+          <button type="button" className="btn btn-sm set-danger" onClick={() => (asking === id ? attempt(plugins.remove(id)) : setAsking(id))}>
+            {asking === id ? "Remove" : "Remove…"}
+          </button>
+        </Row>
+      ))}
+      {plugins.added.length === 0 && <p className="set-note">You haven't added any yet.</p>}
+      {error && (
+        <p className="set-note set-error" role="alert">
+          {error}
         </p>
       )}
     </>

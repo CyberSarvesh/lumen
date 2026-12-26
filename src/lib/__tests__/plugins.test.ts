@@ -57,6 +57,15 @@ describe("reading a plugin file", () => {
   });
 });
 
+describe("the plugins that come with Lumen", () => {
+  const files = import.meta.glob<string>("../../../plugins/*.plugin.html", { query: "?raw", import: "default", eager: true });
+  it.each(Object.entries(files))("%s can be added", (path, text) => {
+    expect(problems(text)).toBe("");
+    expect(path.split("/").pop(), "a plugin's file is named after its id").toBe(`${read(text).id}.plugin.html`);
+  });
+  it("has at least one", () => expect(Object.keys(files).length).toBeGreaterThan(0));
+});
+
 describe("the sealed box", () => {
   it("runs one script, named by its hash, with WebRTC gone first", async () => {
     const plugin = read(file());

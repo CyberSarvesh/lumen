@@ -8949,6 +8949,43 @@ mark.find {
   white-space: normal;
 }
 
+/* Plugins: choosing one, and what it can and can't do. */
+.bring-vaults .plugin-pick {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.plugin-pick svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.plugin-pick span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.plugin-does h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.plugin-does ul,
+.plugin-problems ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.plugin-does ul + h4 {
+  margin-top: 16px;
+}
+.plugin-problems strong {
+  font-size: 14px;
+  font-weight: 560;
+}
+
 /* Map packs. */
 .pack-fields,
 .pack-filter {
