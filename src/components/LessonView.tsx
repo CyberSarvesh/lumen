@@ -114,6 +114,13 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     [props.graph, props.concepts]
   );
 
+  /** For the instruments menu. An idea the learner added has no instrument of its own, but it has a subject. */
+  const topic = useMemo(() => {
+    const id = focus?.id ?? path?.target_id;
+    const idea = id ? (analysis.byId.get(id) ?? focus) : null;
+    return id && idea ? { id, subject: idea.subject, under: path?.target_id === id ? path.steps.map((s) => s.id) : (analysis.prereqs.get(id) ?? []) } : null;
+  }, [focus, path, analysis]);
+
   const conceptList = useMemo(() => [...analysis.byId.values()], [analysis]);
   const matcher = useConceptMatcher(conceptList);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -326,6 +333,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
       <PathRail
         path={path}
         focusId={focus?.id ?? null}
+        topic={topic}
         instrumentAnchors={props.instrumentAnchors}
         onOpenInstrument={props.onOpenInstrument}
         onTeach={(name) => onSend(`Teach me ${name}.`)}

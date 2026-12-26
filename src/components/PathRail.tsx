@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import type { LessonSummary } from "../lib/tauri";
-import { registeredComponents } from "@components/index";
+import { allManifests } from "@components/index";
+import type { ComponentManifest } from "@components/types";
+import { instrumentMenu, type Topic } from "../lib/instruments";
 import type { LearningPathResponse } from "../types/lumen";
 import { masteryColor } from "../lib/light";
 import { groupByDay } from "../lib/lessonDays";
@@ -10,6 +12,8 @@ import { SubjectIcon } from "./SubjectIcon";
 interface PathRailProps {
   path: LearningPathResponse | null;
   focusId: string | null;
+  /** What the lesson is about, so the instruments that suit it come first. */
+  topic: Topic | null;
   instrumentAnchors: Record<string, string>;
   onOpenInstrument: (componentId: string) => void;
   onTeach: (name: string) => void;
@@ -33,6 +37,7 @@ const READY = 0.6; // the same threshold the graph uses for "unmastered"
 export const PathRail: React.FC<PathRailProps> = ({
   path,
   focusId,
+  topic,
   instrumentAnchors,
   onOpenInstrument,
   onTeach,
@@ -46,6 +51,26 @@ export const PathRail: React.FC<PathRailProps> = ({
 }) => {
   // Deleting takes a second press on the same lesson.
   const [doomed, setDoomed] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
+  const { shown, more } = instrumentMenu(allManifests, topic, (id) => id in instrumentAnchors);
+  const instrument = (manifest: ComponentManifest) => {
+    const open = manifest.id in instrumentAnchors;
+    return (
+      <li key={manifest.id}>
+        <button
+          type="button"
+          className={`instrument-link ${open ? "is-open" : ""}`}
+          title={manifest.description}
+          aria-label={open ? `${manifest.title}, in the lesson: go to it` : `Add ${manifest.title} to the lesson`}
+          onClick={() => onOpenInstrument(manifest.id)}
+        >
+          <SubjectIcon subject={manifest.subject} />
+          <span>{manifest.title}</span>
+          {open ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+        </button>
+      </li>
+    );
+  };
   const steps = path
     ? [...path.steps]
         .map((s) => ({ ...s, mastery: liveMastery?.(s.id) ?? s.mastery }))
@@ -145,25 +170,18 @@ export const PathRail: React.FC<PathRailProps> = ({
 
       <section>
         <h2 className="rail-title">Instruments</h2>
+        {shown.length === 0 && <p className="rail-note">None was made for this topic. Ask the tutor to draw one for you.</p>}
         <ul className="instruments">
-          {registeredComponents.map(({ manifest }) => {
-            const open = manifest.id in instrumentAnchors;
-            return (
-              <li key={manifest.id}>
-                <button
-                  type="button"
-                  className={`instrument-link ${open ? "is-open" : ""}`}
-                  title={manifest.description}
-                  aria-label={open ? `${manifest.title}, in the lesson: go to it` : `Add ${manifest.title} to the lesson`}
-                  onClick={() => onOpenInstrument(manifest.id)}
-                >
-                  <SubjectIcon subject={manifest.subject} />
-                  <span>{manifest.title}</span>
-                  {open ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
-                </button>
-              </li>
-            );
-          })}
+          {shown.map(instrument)}
+          {showMore && more.map(instrument)}
+          {more.length > 0 && (
+            <li>
+              <button type="button" className={`instrument-more ${showMore ? "is-open" : ""}`} aria-expanded={showMore} onClick={() => setShowMore((s) => !s)}>
+                <ChevronDown size={15} aria-hidden="true" />
+                {showMore ? "Show fewer" : `${more.length} for other topics`}
+              </button>
+            </li>
+          )}
         </ul>
       </section>
     </aside>
