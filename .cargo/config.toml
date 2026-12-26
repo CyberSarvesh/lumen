@@ -1,0 +1,5 @@
+# Build Microsoft's C++ runtime into Lumen. Without this it needs
+# VCRUNTIME140.dll, which a new PC may not have, and then it doesn't open.
+# tauri-build reads this (src-tauri/build.rs).
+[env]
+STATIC_VCRUNTIME = "true"
