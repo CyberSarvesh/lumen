@@ -3424,6 +3424,25 @@ input[type="range"]:disabled {
 
 /* --------------------------------------------- desktop frame adjustments */
 
+/* Pages scroll below the window's title and buttons, never under them. */
+.is-desktop :is(.lesson-scroll, .note-page, .vault-page) {
+  margin-top: var(--titlebar-h);
+}
+
+.is-desktop :is(.lesson-doc, .note-page, .vault-page) {
+  padding-top: 46px;
+}
+
+.is-desktop .vault-page {
+  padding-top: 14px;
+}
+
+/* A border, since what scrolls is cut off inside it, in the panel's own colour. */
+.is-desktop .rail-right {
+  padding-top: calc(72px - var(--titlebar-h));
+  border-top: var(--titlebar-h) solid var(--surface);
+}
+
 .is-desktop .rail {
   padding-top: 14px;
 }
