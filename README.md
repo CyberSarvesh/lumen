@@ -105,6 +105,16 @@ Made a good map of your own course? **Make a pack** saves the ideas you choose, 
 
 Find both in the desktop app, under **Settings → Your data**.
 
+## 🧩 Plugins: change what Lumen is
+
+A plugin is one small file that adds a game, a tool or a whole new room to Lumen. **Constellations** comes with the app: it hides the links between a few ideas on your own map, and you draw them back in.
+
+<img src="docs/media/plugin.webp" alt="The Constellations plugin: ideas from the learner's map as stars, with some of the lines between them drawn in" width="100%">
+
+You see what a plugin can do before you add it. Each one runs in a sealed page of its own: it can't use the internet, read your notes or API keys, or light a star. Only a real answer does that.
+
+Find them in the desktop app under **Settings → Plugins**. They work on Windows for now. Can you write a web page? Then [you can make one](plugins/README.md), with no Rust, no React and nothing to build.
+
 ## 👥 Study together: two skies on one map
 
 Swap a small file with a friend and see both your maps as one sky. Each star is split: the left half is you, the right half is them.
@@ -252,6 +262,7 @@ npm run tauri:build  # build the installer
 components/            instruments: function plotter, gradient descent, reaction kinetics, cell explorer, motion lab
 data/                  learner.rl, seed.cypher, subject packs
 map-packs/             maps people have shared, one file each
+plugins/               plugins people have shared, one file each, and how to make one
 src/                   React front end: map, lesson, notes, drawings
 src-tauri/src/
 ├── graph/             everything that talks to Relate

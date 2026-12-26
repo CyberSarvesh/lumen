@@ -16,6 +16,7 @@ Before you write any code, comment on the issue asking for it to be assigned to 
 |---|---|---|
 | Report something wrong or confusing | [an issue](https://github.com/CyberSarvesh/lumen/issues) | nothing |
 | **Share a map pack** | [`map-packs/`](map-packs/README.md), or nothing: the app makes the file | to know the topic. No code |
+| **Make a plugin** | one file in [`plugins/`](plugins/README.md) | HTML and JavaScript. Nothing to build |
 | Fix or add ideas in a subject | `data/packs/*.cypher`, `data/seed.cypher` | to know the subject |
 | Add an instrument | a new folder in `components/` | TypeScript and React |
 | Change the app | `src/`, `src-tauri/` | TypeScript, or Rust |
@@ -67,6 +68,8 @@ MATCH (a:Concept {id: 'biological-molecules'}), (b:Concept {id: 'enzymes'}) CREA
 - Search by meaning needs an embedding for each idea (`data/embeddings.json`). Making one needs a Gemini key; if you do not have one, say so in your pull request and it will be done for you.
 
 ## Add an instrument
+
+An instrument is part of the app and the tutor can drive it. If you want a game, a tool or a room of your own, a [plugin](plugins/README.md) is much easier.
 
 A folder in `components/` is picked up automatically. `components/projectile_lab/` is a good one to copy:
 

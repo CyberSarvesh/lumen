@@ -35,6 +35,10 @@ When you open a friend's file, Lumen compares it with your map on your computer.
 
 **Make a pack** saves a file on your computer with the ideas you tick, their descriptions, the links between them, and the title and name you type. It leaves out your scores, answers, misconceptions and notes. An idea made from a note may begin with a line of that note, and you can change every description before saving. Lumen sends the file nowhere: sharing it is up to you.
 
+## Plugins you add
+
+A plugin runs on your computer in a sealed page. It has no way to use the internet, and can't read your notes, lessons, files or API keys. Before you add one, Lumen lists what it asked for. Some ask to see your ideas: their names, subjects, links and how brightly each is lit. Some hear when an idea gets brighter or begins to fade, or that a lesson has started, but never what is said in it. A plugin can save a little of its own on your computer, and that is deleted when you remove it.
+
 ## Searches the tutor asks to make
 
 The tutor can ask to search Wikipedia, arXiv or Europe PMC. Lumen shows you the site and the exact words, and sends nothing until you press the search button. Only those words are sent, straight from your computer to that site, which can see your internet address as with any visit. The short extracts that come back go to your model provider as part of the lesson. If you don't answer, the search isn't made.
