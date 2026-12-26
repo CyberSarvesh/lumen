@@ -224,6 +224,7 @@ A model writes the lessons, so wording and steps differ from run to run.
 |---|---|
 | Development (`npm run tauri:dev`) | this repository |
 | Installed app, Windows | `%APPDATA%\ai.lumen.learninglab` |
+| From the Microsoft Store | `Lumen` in your own folder, such as `C:\Users\you\Lumen`, so uninstalling leaves it alone |
 | Installed app, macOS (untested) | `~/Library/Application Support/ai.lumen.learninglab` |
 | Installed app, Linux (untested) | `~/.local/share/ai.lumen.learninglab` |
 | Anywhere you like | set `LUMEN_HOME` |
@@ -249,6 +250,7 @@ npm run inspect      # query a copy of the Relate store with the relate CLI
 npm run seed         # rebuild data/learner.rl from the seed and packs
 cargo run --manifest-path src-tauri/Cargo.toml --bin lumen-cli -- embed   # re-embed the sample ideas (needs a Gemini key)
 npm run tauri:build  # build the installer
+npm run store:package  # build the Microsoft Store package (see store/)
 ```
 
 > [!WARNING]
@@ -263,6 +265,7 @@ components/            instruments: function plotter, gradient descent, reaction
 data/                  learner.rl, seed.cypher, subject packs
 map-packs/             maps people have shared, one file each
 plugins/               plugins people have shared, one file each, and how to make one
+store/                 the Microsoft Store package and its page
 src/                   React front end: map, lesson, notes, drawings
 src-tauri/src/
 ├── graph/             everything that talks to Relate

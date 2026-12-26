@@ -1,6 +1,6 @@
 # Lumen privacy policy
 
-Last updated: 25 December 2026
+Last updated: 26 December 2026
 
 Lumen is a free, open-source desktop tutor published by CyberSarvesh. There is no Lumen account and no Lumen server. The developer does not receive, collect or sell any of your data, and the app has no analytics or advertising.
 
@@ -61,7 +61,7 @@ It cannot read your notes unless you also turn on **Let them read your notes**, 
 
 ## Removing your data
 
-Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and the map packs and study files you make go to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
+Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and the map packs and study files you make go to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind. The Microsoft Store version leaves it in the **Lumen** folder in your own user folder.
 
 ## Children
 

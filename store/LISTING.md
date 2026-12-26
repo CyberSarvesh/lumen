@@ -1,0 +1,57 @@
+# The Store page
+
+## Description
+
+Lumen is an AI tutor that remembers how your understanding is connected. Every idea you learn is a star, and it shines as brightly as you understand it. Lines show what rests on what, so Lumen can find the older idea that is really holding you back.
+
+You don't need an API key. Use a free model on your own computer with Ollama or LM Studio, connect an AI app you already have, or explore with a sample map. If you prefer a hosted model, you can add a key from a provider you choose.
+
+WHAT YOU CAN DO
+• See everything you know as a night sky across maths, physics, chemistry, biology and AI
+• Learn with instruments you can play with: a function plotter, a motion lab, reaction kinetics, a cell explorer and more
+• Answer checks that ask how sure you are and why, and watch ideas light up
+• Review ideas before they fade
+• Start from a syllabus, a PDF or your own Markdown notes
+• Compare maps with a friend by swapping a small file, and see what you could teach each other
+• Open map packs other people made, or share your own
+• Add plugins: small games and tools other people made, which run sealed off from your notes, your keys and the internet
+
+YOURS
+There is no account, no server, no ads and no tracking. Your map and notes stay on your computer. When you use a hosted model, your messages and the parts of your map and notes a lesson needs go to that provider.
+
+GOOD TO KNOW
+The tutor's replies are written live by an AI model and can be wrong. Every reply has a "Report this reply" link. Lessons, and turning a PDF into ideas, need a model: one on your own computer, an AI app you connect (lessons only), or a provider's key. The map, review, the built-in instruments, plugins, map packs and Study together work without one.
+
+Lumen is free and open source under the MIT license.
+
+## Short description
+
+An AI tutor that shows what you know as a night sky, finds the idea that is holding you back, and lights it up as you learn. Free, open source, and your data stays on your computer.
+
+## What's new
+
+The first version in the Microsoft Store.
+
+## Search terms (seven at most)
+
+ai tutor · study · knowledge map · maths · physics · chemistry · biology
+
+## Category
+
+Education
+
+## Why it needs `runFullTrust`
+
+Lumen is a Win32 desktop app built with Tauri (Rust and WebView2). It needs full trust to run as a desktop app, to keep the learner's map and Markdown notes in a folder they can open and back up, to read a notes folder or PDF they choose, to keep API keys in Windows Credential Manager, and to talk to a model server on the same computer such as Ollama. It doesn't ask for administrator rights.
+
+## Notes for certification
+
+No account or key is needed to test Lumen.
+
+1. On the first screen choose "Explore with a sample". This makes a map of 78 ideas for a made-up learner.
+2. Select any star to see what it rests on. Drag to move, scroll to zoom.
+3. Press Ctrl+K and type "Review what's fading" to review ideas and see them brighten. This needs no AI model.
+4. Settings, Plugins, Add a plugin, Constellations: a game made from the map. Plugins are single files the user picks. They run in a sandboxed frame with no network and no access to the app's commands, files or keys, and they only add games and tools like the ones described on this page. Nothing is downloaded by the app.
+5. Settings, Your data: map packs and Study together, both offline.
+
+AI lessons use a model the user supplies. To test them without paying for anything, install Ollama, download a model that supports tools, and choose Ollama in Settings, Tutor. Each AI reply has a "Report this reply" link that opens a filled-in report to the developer.
