@@ -23,8 +23,9 @@ import type {
   ExplainOutcome,
 } from "./types/lumen";
 import { Rail, type View } from "./components/Rail";
-import { PluginRooms } from "./components/PluginRooms";
+import { PluginRooms, type Picked } from "./components/PluginRooms";
 import { usePlugins } from "./components/usePlugins";
+import { PLUGIN_ICONS } from "./components/pluginIcons";
 import { MapView } from "./components/MapView";
 import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
 import { normalizeCheckCard } from "./lib/checkCard";
@@ -113,6 +114,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (view.startsWith("plugin:") && !openRoom) setViewRaw("map");
   }, [view, openRoom]);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [showPalette, setShowPalette] = useState(false);
   const [settingsStart, setSettingsStart] = useState<SettingsSection>();
   const [mapShow, setMapShow] = useState<"grow" | "share" | null>(null);
@@ -1118,6 +1120,23 @@ export const App: React.FC = () => {
           window.setTimeout(() => setShowTour(true), 450);
         },
       },
+      ...plugins.running.flatMap((p) => {
+        const Icon = PLUGIN_ICONS[p.room?.icon ?? "puzzle"];
+        const room = () => p.room && setView(`plugin:${p.id}`);
+        return [
+          ...(p.room ? [{ id: `plugin-${p.id}`, group: "Go to", icon: <Icon {...ICON} />, label: p.name, run: room }] : []),
+          ...p.commands.map((c) => ({
+            id: `plugin-${p.id}-${c.id}`,
+            group: `From ${p.name}`,
+            icon: <Icon {...ICON} />,
+            label: c.name,
+            run: () => {
+              room();
+              setPicked({ plugin: p.id, command: c.id, n: Date.now() });
+            },
+          })),
+        ];
+      }),
       ...lessons.map((l, i) => ({
         id: `lesson-${l.session_id}`,
         group: "Lessons",
@@ -1135,7 +1154,7 @@ export const App: React.FC = () => {
         run: () => chooseTheme({ ...choice, id: t.id }),
       })),
     ],
-    [choice, chooseTheme, desktop, setView, lessons, openLesson, startLesson, hasMap, canGrow, mapDocument]
+    [choice, chooseTheme, desktop, setView, plugins.running, lessons, openLesson, startLesson, hasMap, canGrow, mapDocument]
   );
 
   const windowTitle =
@@ -1330,7 +1349,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Beside the stage, not in it, so a plugin keeps running while you are in another room. */}
-      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} mapGen={mapGen} lessons={lessonsBegun} onTrouble={plugins.setTrouble} />
+      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} picked={picked} mapGen={mapGen} lessons={lessonsBegun} onTrouble={plugins.setTrouble} />
 
       {showTour && view === "map" && graph && startState && startState !== "pending" && !startingOver && !showReview && !showSettings && (
         <WelcomeTour onDone={() => setShowTour(false)} />

@@ -16,14 +16,22 @@ interface BoxProps {
   graph: FullGraphResponse | null;
   /** What just happened, sent on to plugins that asked to hear it. */
   news: News[];
+  picked: Picked | null;
   onSay: (from: string, text: string) => void;
   onTrouble: (id: string, what: string | null) => void;
+}
+
+/** A command the learner just picked. `n` tells two picks of the same one apart. */
+export interface Picked {
+  plugin: string;
+  command: string;
+  n: number;
 }
 
 /** How long a plugin has to start before Lumen says it didn't. */
 const START_MS = 6000;
 
-const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, onSay, onTrouble }) => {
+const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSay, onTrouble }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const [page, setPage] = useState<string | null>(null);
   /** Why there is nothing to see, when there isn't. */
@@ -130,6 +138,14 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, onSay, onTro
     if (ready && plugin.can.includes("map")) tell("map-changed");
   }, [ready, plugin, graph, tell]);
 
+  const done = useRef(picked);
+  useEffect(() => {
+    // One picked before the plugin was ready waits for it.
+    if (!ready || !picked || done.current === picked || picked.plugin !== plugin.id) return;
+    done.current = picked;
+    send({ command: picked.command });
+  }, [picked, ready, plugin, send]);
+
   const heard = useRef(news);
   useEffect(() => {
     // Only news from after it started, and each piece once.
@@ -166,7 +182,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, onSay, onTro
 /** How long a note stays. */
 const NOTE_MS = 8000;
 
-interface PluginRoomsProps extends Pick<BoxProps, "graph" | "onTrouble"> {
+interface PluginRoomsProps extends Pick<BoxProps, "graph" | "picked" | "onTrouble"> {
   running: Plugin[];
   /** Changes when a different map takes this one's place, which is not news. */
   mapGen: number;
@@ -176,7 +192,7 @@ interface PluginRoomsProps extends Pick<BoxProps, "graph" | "onTrouble"> {
   open: string | null;
 }
 
-export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, graph, mapGen, lessons, onTrouble }) => {
+export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, graph, picked, mapGen, lessons, onTrouble }) => {
   const [news, setNews] = useState<News[]>([]);
   const [note, setNote] = useState<{ from: string; text: string } | null>(null);
   const onSay = useCallback((from: string, text: string) => setNote({ from, text }), []);
@@ -200,7 +216,7 @@ export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, graph, 
     <>
       <div className="plugin-rooms" hidden={!open}>
         {running.map((p) => (
-          <PluginBox key={p.id} plugin={p} open={open === p.id} graph={graph} news={news} onSay={onSay} onTrouble={onTrouble} />
+          <PluginBox key={p.id} plugin={p} open={open === p.id} graph={graph} news={news} picked={picked} onSay={onSay} onTrouble={onTrouble} />
         ))}
       </div>
       <div className="plugin-note-spot" role="status">
