@@ -321,5 +321,4 @@ Add one in Settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>), or set the environment varia
 
 <div align="center">
 <br>
-<sub>Started for the Relate by Neo4j Hackathon</sub>
 </div>
