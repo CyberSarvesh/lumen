@@ -25,6 +25,12 @@ When you map a syllabus or PDF, the file is read on your computer. The text of t
 
 What the provider does with this is covered by its own terms and privacy policy. If you use a model that runs on your own computer, such as through Ollama or LM Studio, none of this leaves your computer unless you have set the server address to another machine.
 
+## Study files you swap with a friend
+
+**Study together** saves a file on your computer to give to a friend. Unlike a map pack, it does say how well you know things: it holds the name you type, the date, the ideas you tick, how brightly each is lit, and which of them rest on which. It leaves out descriptions, answers, misconceptions, notes and when you studied. You see every level before you save. Lumen sends the file nowhere, but anyone who has it can read it.
+
+When you open a friend's file, Lumen compares it with your map on your computer. It changes nothing on your map, keeps no copy, and gives none of it to the tutor or to connected AI apps. If you save a picture of the comparison, that picture shows both of you, so ask before you post it.
+
 ## Map packs you make
 
 **Make a pack** saves a file on your computer with the ideas you tick, their descriptions, the links between them, and the title and name you type. It leaves out your scores, answers, misconceptions and notes. An idea made from a note may begin with a line of that note, and you can change every description before saving. Lumen sends the file nowhere: sharing it is up to you.
@@ -51,7 +57,7 @@ It cannot read your notes unless you also turn on **Let them read your notes**, 
 
 ## Removing your data
 
-Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and map packs you make to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
+Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and the map packs and study files you make go to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind.
 
 ## Children
 

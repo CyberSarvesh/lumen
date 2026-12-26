@@ -105,6 +105,18 @@ Made a good map of your own course? **Make a pack** saves the ideas you choose, 
 
 Find both in the desktop app, under **Settings → Your data**.
 
+## 👥 Study together: two skies on one map
+
+Swap a small file with a friend and see both your maps as one sky. Each star is split: the left half is you, the right half is them.
+
+<img src="docs/media/together.webp" alt="Two maps as one sky, with each star split between you and a friend, and a list of what each could teach the other" width="100%">
+
+Lumen works out **what you could teach them, what they could teach you, and what to learn together**, starting with what each of you is ready for. You choose which ideas go in your file, and it shows how well you know each one before you save it. An idea a friend left out is shown as left out, never as something they don't know.
+
+There is no account and no server. You pass the files yourselves, by message, email or USB stick, and comparing them works offline. Opening one changes nothing on your map. No API key is needed.
+
+In the desktop app: press **Ctrl+K** and type *study together*, or go to **Settings → Your data**.
+
 ## 🔌 Learn with the AI app you already have
 
 No API key? An AI app that supports local [MCP](https://modelcontextprotocol.io) servers can be the tutor. Ask it to teach you: it reads your map to find where to start, and your answers light the map up in Lumen as you give them. It is off until you turn it on. [How to connect one](#use-the-ai-app-you-already-have-no-api-key).
