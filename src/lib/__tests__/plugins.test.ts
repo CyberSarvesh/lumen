@@ -1,0 +1,90 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { boxScript, buildBox, SANDBOX } from "../plugins/box";
+import { readPlugin, validId, type Plugin } from "../plugins/file";
+import indexHtml from "../../../index.html?raw";
+import tauriConf from "../../../src-tauri/tauri.conf.json?raw";
+
+const LABEL = { lumen_plugin: 1, id: "star-timer", name: "Star timer", by: "Asha", about: "Times you.", room: { name: "Timer", icon: "timer" } };
+const file = (label: object = {}, rest = "<style>p{color:red}</style><p>Hi</p><script>lumen.say('hi')</script>") =>
+  `<!doctype html><html><head><title>x</title><script type="application/json" id="lumen-plugin">${JSON.stringify({ ...LABEL, ...label })}</script></head><body>${rest}</body></html>`;
+const read = (text: string): Plugin => {
+  const r = readPlugin(text);
+  if (!r.ok) throw new Error(r.problems.join(" "));
+  return r.plugin;
+};
+const problems = (text: string) => {
+  const r = readPlugin(text);
+  return r.ok ? "" : r.problems.join(" ");
+};
+const THEME = { mode: "night" as const, colours: { sky: "#000", text: "red;}</style><script>" } };
+
+describe("reading a plugin file", () => {
+  it("takes the page apart", () => {
+    const p = read(file({ commands: [{ id: "go", name: "Go" }], reacts_to: ["star-brighter"], can: ["map"] }));
+    expect(p).toMatchObject({ id: "star-timer", name: "Star timer", by: "Asha", room: { name: "Timer", icon: "timer" }, can: ["map"] });
+    expect(p.style).toBe("p{color:red}");
+    expect(p.markup).toBe("<p>Hi</p>");
+    expect(p.script).toBe("lumen.say('hi')");
+  });
+
+  it("says what is wrong in one go", () => {
+    expect(problems("<p>hello</p>")).toMatch("isn't a Lumen plugin");
+    expect(problems(file({ lumen_plugin: 2 }))).toMatch("newer Lumen");
+    const all = problems(file({ id: "Bad Id", name: "", can: ["keys"], reacts_to: ["typing"], room: { name: "Far too long a name", icon: "<svg>" } }));
+    for (const said of ['"id"', '"name" is missing', '"keys"', '"typing"', "too long", "icon can be"]) expect(all).toMatch(said);
+    expect(problems(file({ room: undefined }))).toMatch("never do anything");
+  });
+
+  it("names what the box would refuse, instead of opening blank", () => {
+    const body = (b: string) => problems(file({}, b));
+    expect(body('<script src="a.js"></script>')).toMatch("another file");
+    expect(body('<script type="module">1</script>')).toMatch("module");
+    expect(body('<button onclick="x()">x</button><script>1</script>')).toMatch("addEventListener");
+    expect(body('<img src="https://a.b/c.png"><script>1</script>')).toMatch("data: address");
+    expect(body('<link rel=stylesheet href=x><script>1</script>')).toMatch("<style>");
+    expect(body("<script>let a = 1")).toMatch("never closed");
+    expect(body('<script>x = "<!--"</script>')).toMatch("<!--");
+    expect(body("<p>no code</p>")).toMatch("no script");
+    expect(body('<img src="data:image/png;base64,AA"><script>1</script>')).toBe("");
+  });
+
+  it("only takes ids that are safe file names", () => {
+    expect(["star-timer", "a1"].every(validId)).toBe(true);
+    for (const bad of ["", "a", "-a", "../up", "A", "con", "nul", "com1", "a.b", "a/b", "a".repeat(41)]) expect(validId(bad), bad).toBe(false);
+  });
+});
+
+describe("the sealed box", () => {
+  it("runs one script, named by its hash, with WebRTC gone first", async () => {
+    const plugin = read(file());
+    const box = await buildBox(plugin, THEME);
+    const script = boxScript(plugin);
+    expect(box.match(/<script/g)).toHaveLength(1);
+    expect(box).toContain(`<script>${script}</script>`);
+    expect(box).toContain(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`);
+    expect(script.startsWith("delete window.RTCPeerConnection;")).toBe(true);
+    expect(script.indexOf("window.lumen =")).toBeLessThan(script.indexOf("lumen.say('hi')"));
+  });
+
+  it("gives a file with Windows line endings the same box", async () => {
+    const text = file({}, "<p>a\nb</p>\n<script>\nlumen.say('hi')\n</script>");
+    const crlf = await buildBox(read(text.replace(/\n/g, "\r\n")), THEME);
+    expect(crlf).toBe(await buildBox(read(text), THEME));
+    expect(crlf).not.toContain("\r");
+  });
+
+  it("lets nothing load, and puts its policy before anything else", async () => {
+    const box = await buildBox(read(file()), THEME);
+    expect(box.indexOf("Content-Security-Policy")).toBeLessThan(box.indexOf("<style"));
+    expect(box).toContain("default-src 'none'");
+    expect(box).not.toMatch(/https?:|unsafe-eval|connect-src|script-src 'unsafe/);
+  });
+
+  it("keeps the guards outside the box in place", () => {
+    expect(SANDBOX).toBe("allow-scripts");
+    expect(indexHtml).toContain(`<meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />`);
+    const args = JSON.parse(tauriConf).app.windows[0].additionalBrowserArgs as string;
+    expect(args).toContain('--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost"');
+  });
+});

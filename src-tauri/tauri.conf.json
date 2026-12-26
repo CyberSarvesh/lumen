@@ -23,7 +23,8 @@
         "center": true,
         "label": "main",
         "backgroundColor": "#191724",
-        "shadow": true
+        "shadow": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost\""
       }
     ],
     "security": {

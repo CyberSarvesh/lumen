@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Plugins run in a sealed page of their own (src/lib/plugins/box.ts). This stops one from sending itself anywhere. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lumen</title>
     <meta name="color-scheme" content="dark light" />
