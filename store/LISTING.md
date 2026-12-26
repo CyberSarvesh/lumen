@@ -48,7 +48,7 @@ Lumen is a Win32 desktop app built with Tauri (Rust and WebView2). It needs full
 
 No account or key is needed to test Lumen.
 
-1. On the first screen choose "Explore with a sample". This makes a map of 78 ideas for a made-up learner.
+1. On the first screen choose "Just look around". This opens the map of Maya, a made-up learner with 78 ideas, at the idea she has wrong.
 2. Select any star to see what it rests on. Drag to move, scroll to zoom.
 3. Press Ctrl+K and type "Review what's fading" to review ideas and see them brighten. This needs no AI model.
 4. Settings, Plugins, Add a plugin, Constellations: a game made from the map. Plugins are single files the user picks. They run in a sandboxed frame with no network and no access to the app's commands, files or keys, and they only add games and tools like the ones described on this page. Nothing is downloaded by the app.

@@ -88,7 +88,7 @@ Markdown notes with `[[links]]` and KaTeX. The tutor can suggest edits; you acce
 
 **Start from a syllabus or a PDF.** In the desktop app, choose a course outline, a chapter or a paper (on a new map, in **Settings → Your data**, or <kbd>Ctrl</kbd>+<kbd>K</kbd>). Your model suggests up to 30 ideas and what each one rests on. You untick what you don't want, and only then is anything added. New ideas start dark. Scanned PDFs, which are pictures of pages, can't be read yet.
 
-**Bring the notes you already have.** In the desktop app, choose an Obsidian vault or any folder of Markdown notes (**Settings → Your data**, <kbd>Ctrl</kbd>+<kbd>K</kbd>, or **Start from your notes** on a new map). Lumen shows what it would add before adding anything:
+**Bring the notes you already have.** In the desktop app, choose an Obsidian vault or any folder of Markdown notes (**Settings → Your data**, <kbd>Ctrl</kbd>+<kbd>K</kbd>, or **Bring my own** on a new map). Lumen shows what it would add before adding anything:
 
 - Each note you tick is copied into Lumen's vault. Your folder is only read.
 - A note given one of the five subjects becomes an idea on your map, and `[[links]]` between notes become ties. A note can also come in as a note only.
@@ -164,7 +164,7 @@ npm run tauri:dev
 
 The first build compiles Rust and takes a few minutes. Then:
 
-1. Choose **Explore with a sample** or **Start from scratch**, if asked.
+1. Choose **Just look around** or **Learn something**, if asked.
 2. Open **Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>), pick a provider, and add its API key or point Lumen at a local model. Keys are kept in your system keychain, not in a file. **Load models** lists what the provider offers, so you can choose.
 
 | Provider | Environment variable (instead of Settings) | Default model |
@@ -207,7 +207,7 @@ When running from source, build the helper once first: `cargo build --manifest-p
 
 ## ⏱️ A five-minute tour
 
-In the desktop app, choose **Explore with a sample** (a made-up learner with 78 ideas and two open mix-ups) and add a key:
+In the desktop app, choose **Just look around** (the sky of Maya, a made-up learner with 78 ideas and two open mix-ups) and add a key:
 
 1. **See the shadow.** On the map, press **Mix-up on Derivative**.
 2. **Clear it up.** Press **Clear it up**. The tutor reads your map, plots a curve and draws the tangent.
