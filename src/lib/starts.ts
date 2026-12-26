@@ -1,6 +1,10 @@
 // Where an empty lesson can begin: what the map says is worth doing next.
-import type { FullGraphResponse } from "../types/lumen";
+import type { FullGraphResponse, StartupRecall } from "../types/lumen";
 import { analyse } from "./graphMath";
+
+/** The open mix-up holding back the most ideas. */
+export const heaviestMixup = (recall: StartupRecall | null) =>
+  recall?.unresolved_misconceptions.slice().sort((a, b) => b.blocked_concepts.length - a.blocked_concepts.length)[0];
 
 export interface Start {
   kind: "mixup" | "fading" | "ready";

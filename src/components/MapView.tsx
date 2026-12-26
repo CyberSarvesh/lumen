@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { FullGraphResponse, LearningPathResponse, MasteryPoint, SimilarIdea, StartupRecall } from "../types/lumen";
 import { api } from "../lib/tauri";
+import { heaviestMixup } from "../lib/starts";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { layoutConcepts, masteryWord } from "../lib/light";
 import { canReplay, growthOf, masteriesAfter, stepMs } from "../lib/growth";
@@ -56,6 +57,8 @@ interface MapViewProps {
   onStudy?: () => void;
   /** That request has been taken up. */
   onShown?: () => void;
+  /** This is the made-up learner's map, and nobody has said they know that yet. */
+  maya?: { onMine: () => void; onTour: () => void; onClose: () => void };
   /** Open the review room for fading ideas. */
   onReview?: () => void;
   /** Take an idea you added back off the map. */
@@ -85,6 +88,7 @@ const LAYOUT_KEY = "lumen.mapLayout";
 
 export const MapView: React.FC<MapViewProps> = ({
   graph,
+  maya,
   recall,
   path,
   onShowPath,
@@ -245,9 +249,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const lit = graph.concepts.filter((c) => masteryNow(c) >= LIT).length;
   // From the map, not from recall: recall carries only the first five.
   const due = graph.concepts.filter((c) => c.due_for_review);
-  const worst = recall?.unresolved_misconceptions
-    .slice()
-    .sort((a, b) => b.blocked_concepts.length - a.blocked_concepts.length)[0];
+  const worst = heaviestMixup(recall);
   const shadowCount = new Set(shadows.flatMap((s) => [s.rootId, ...s.blocked])).size;
   const avg = graph.concepts.reduce((s, c) => s + masteryNow(c), 0) / Math.max(1, graph.concepts.length);
 
@@ -742,7 +744,24 @@ export const MapView: React.FC<MapViewProps> = ({
             onClose={() => setGrow(null)}
           />
         )}
-        {showDock && !grow && (
+        {maya && !grow && (
+          <div className="maya" role="note">
+            <p>
+              <strong>This is Maya's sky.</strong> She's a made-up learner.
+            </p>
+            <button type="button" className="btn-ghost-sm" onClick={maya.onTour}>
+              Show me around
+            </button>
+            <button type="button" className="btn btn-sm" onClick={maya.onMine}>
+              Make my own
+            </button>
+            <button type="button" className="rail-icon" onClick={maya.onClose} aria-label="Close this message" title="Close">
+              <X size={14} strokeWidth={1.6} />
+            </button>
+          </div>
+        )}
+        {/* One thing at a time: her mix-up is open beside the map already. */}
+        {showDock && !grow && !maya && (
           <div className="notices">
             {worst && (
               <div className="notice is-shadow">

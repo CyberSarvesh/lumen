@@ -8154,7 +8154,213 @@ mark.find {
   opacity: 1;
 }
 
-/* First run and "Start over": the two ways to begin. */
+/* First run and "Start over": three pictures in a row, the first a little wider. */
+.modal-card.is-start {
+  gap: 20px;
+  width: min(900px, 94vw);
+}
+
+.modal-card.is-start h3 {
+  font-size: 30px;
+  text-align: center;
+}
+
+.modal-card.is-start .start-warn {
+  text-align: center;
+}
+
+.start-row-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.start-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 18px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.start-card:hover:not(:disabled),
+.start-card:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.start-card:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.start-card strong {
+  padding: 16px 18px 0;
+  font-size: 17px;
+  font-weight: 560;
+}
+
+.start-card span {
+  padding: 3px 18px 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.start-art {
+  display: block;
+  width: 100%;
+  height: 230px;
+  background: var(--bg-deep);
+}
+
+.art-far {
+  fill: var(--text-faint);
+  opacity: 0.6;
+}
+
+.art-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--k2500) 45%, transparent);
+  stroke-width: 1.3;
+}
+
+.art-way {
+  stroke: var(--text-faint);
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  transition: stroke var(--t-med);
+}
+
+.start-card:hover .art-way,
+.start-card:focus-visible .art-way {
+  stroke: var(--k3500);
+}
+
+.art-shadow {
+  fill: var(--shadow);
+  opacity: 0.45;
+  animation: art-breathe 2.8s var(--ease-in-out) infinite;
+}
+
+@keyframes art-breathe {
+  50% {
+    opacity: 0.12;
+  }
+}
+
+.art-page {
+  fill: var(--surface-raised);
+  stroke: var(--text-faint);
+}
+
+.art-words {
+  stroke: var(--text-faint);
+  stroke-width: 2;
+}
+
+.art-grow,
+.art-rise {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 700ms var(--ease);
+}
+
+.start-card:hover .art-grow,
+.start-card:focus-visible .art-grow {
+  transform: scale(1.05);
+}
+
+.start-card:hover .art-rise,
+.start-card:focus-visible .art-rise {
+  transform: translateY(-6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-shadow {
+    animation: none;
+  }
+
+  .art-grow,
+  .art-rise {
+    transition: none;
+  }
+}
+
+/* The question after a card. */
+.start-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.start-ask input {
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.start-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.start-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.start-actions .btn-primary-sm {
+  margin-left: auto;
+}
+
+/* Whose map this is, until they have read it. */
+.maya {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 6px;
+  padding: 7px 8px 7px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-panel);
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px) saturate(1.3);
+  animation: rise 600ms var(--ease) 300ms both;
+}
+
+.maya p {
+  margin: 0 8px 0 0;
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.maya strong {
+  color: var(--text);
+  font-weight: 560;
+}
+
+.maya button {
+  flex-shrink: 0;
+}
+
+.start-choice strong {
+  font-size: 15px;
+  font-weight: 560;
+}
+
 .start-choice {
   display: flex;
   flex-direction: column;

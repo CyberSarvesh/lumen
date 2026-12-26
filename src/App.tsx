@@ -42,6 +42,8 @@ import { PreviewMenu } from "./components/PreviewMenu";
 import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./lib/demoTutor";
 
 const DEMO_TUTOR_KEY = "lumen.demoTutor";
+/** Set when the made-up learner is chosen, until the learner has read whose map it is. */
+const MAYA_KEY = "lumen.maya";
 import type { ReviewRating } from "./components/ReviewMode";
 
 // The map is the front door; the other rooms (and KaTeX, which only they use)
@@ -60,6 +62,7 @@ import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeO
 import { BringNotes } from "./components/BringNotes";
 import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
+import { heaviestMixup } from "./lib/starts";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
 import { failedDrawings, replacementFor, swapDrawing } from "./lib/fences";
@@ -177,7 +180,16 @@ export const App: React.FC = () => {
   const [openingPack, setOpeningPack] = useState<"add" | "fresh" | null>(null);
   const [makingPack, setMakingPack] = useState(false);
   const [studying, setStudying] = useState(false);
-  const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
+  // In the app you ask for the tour. The browser preview has no start screen, so it opens with it.
+  const [showTour, setShowTour] = useState(() => !desktop && !localStorage.getItem(TOURED_KEY));
+  const [maya, setMaya] = useState(() => localStorage.getItem(MAYA_KEY) !== null);
+  const showMaya = useCallback((on: boolean) => {
+    if (on) localStorage.setItem(MAYA_KEY, "1");
+    else localStorage.removeItem(MAYA_KEY);
+    setMaya(on);
+  }, []);
+  /** What they said they were stuck on, before there was a model to teach it. */
+  const [stuckOn, setStuckOn] = useState<string | null>(null);
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
   // that remounts the rooms when it changes so nothing from the old data lingers.
@@ -492,14 +504,23 @@ export const App: React.FC = () => {
       }
       setStartState(kind);
       setStartingOver(false);
+      setStuckOn(null);
+      showMaya(kind === "sample");
       setView("map");
       await api.registerComponents(allManifests);
       refreshGraph();
       refreshVault();
       refreshNotes();
     },
-    [newLesson, refreshGraph, refreshVault, refreshNotes, setView]
+    [newLesson, refreshGraph, refreshVault, refreshNotes, setView, showMaya]
   );
+
+  /** Maya's sky, opened at the idea she has wrong: the point of Lumen in one look. */
+  const lookAround = useCallback(async () => {
+    await begin("sample");
+    const stuck = heaviestMixup(await api.getStartupRecall().catch(() => null));
+    if (stuck) setMapSelect({ id: stuck.root_concept_id, n: Date.now() });
+  }, [begin]);
 
   /**
    * Put an instrument into the lesson at the latest tutor turn (or a new block).
@@ -735,6 +756,13 @@ export const App: React.FC = () => {
     },
     [desktop, apiKeyStatus.configured, demoTutor, playDemo, newLesson]
   );
+
+  // The first lesson waits for a model, then starts by itself.
+  useEffect(() => {
+    if (!stuckOn || !apiKeyStatus.configured || showSettings) return;
+    setStuckOn(null);
+    void send(`I'm stuck on this: ${stuckOn}`);
+  }, [stuckOn, apiKeyStatus.configured, showSettings, send]);
 
   // A finished reply's broken drawings go back to the model, once each, and the
   // corrected ones take their place. Waits for both the last words on screen
@@ -1243,6 +1271,15 @@ export const App: React.FC = () => {
               onShown={() => setMapShow(null)}
               onReview={() => setShowReview(true)}
               onRemoveIdea={removeIdea}
+              maya={
+                maya
+                  ? {
+                      onMine: () => setStartingOver(true),
+                      onTour: () => setShowTour(true),
+                      onClose: () => showMaya(false),
+                    }
+                  : undefined
+              }
             />
           ) : (
             <div className="stage-empty">
@@ -1251,7 +1288,9 @@ export const App: React.FC = () => {
           ))}
         {view === "map" && desktop && startState === "blank" && graph?.concepts.length === 0 && (
           <p className="preview-blank-note">
-            Your map is empty. Ask the tutor about anything you want to learn, and the ideas will appear here.
+            {stuckOn
+              ? `Your map is empty. Choose a model in Settings, and Lumen will start on “${stuckOn}”.`
+              : "Your map is empty. Ask the tutor about anything you want to learn, and the ideas will appear here."}
           </p>
         )}
         {view === "map" && !desktop && graph?.concepts.length === 0 && (
@@ -1366,13 +1405,20 @@ export const App: React.FC = () => {
       {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && !openingPack && (
         <StartChooser
           again={startingOver}
-          onChoose={begin}
+          maya={maya}
+          onLook={lookAround}
+          onLearn={async (text) => {
+            await begin("blank");
+            if (!text) return;
+            setStuckOn(text);
+            if (!apiKeyStatus.configured) setShowSettings(true);
+          }}
           onClose={() => setStartingOver(false)}
           // Their notes come first: an empty map, then the folder.
-          onBringNotes={desktop ? () => begin("blank").then(() => setBringingNotes(true)) : undefined}
-          onMapDocument={desktop ? () => mapDocument("fresh") : undefined}
+          onBringNotes={() => begin("blank").then(() => setBringingNotes(true))}
+          onMapDocument={() => mapDocument("fresh")}
           hasModel={apiKeyStatus.configured}
-          onOpenPack={desktop ? () => setOpeningPack("fresh") : undefined}
+          onOpenPack={() => setOpeningPack("fresh")}
         />
       )}
 
