@@ -44,16 +44,30 @@ pub fn data_root() -> PathBuf {
 }
 
 /// Whether this copy was installed as a Windows package, as the Store does.
+///
+/// Being asked as a package isn't enough: a program started by a packaged app can
+/// carry that app's identity. This one has to be inside the package too.
 #[cfg(windows)]
 pub fn from_store() -> bool {
     #[link(name = "kernel32")]
     extern "system" {
-        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+        fn GetCurrentPackagePath(length: *mut u32, path: *mut u16) -> i32;
     }
-    const NO_PACKAGE: i32 = 15700;
-    let mut length = 0;
-    // SAFETY: a zero length and no buffer only asks how long the name is.
-    unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) != NO_PACKAGE }
+    let mut buffer = [0u16; 1024];
+    let mut length = buffer.len() as u32;
+    // SAFETY: `length` says how many letters `buffer` has room for.
+    if unsafe { GetCurrentPackagePath(&mut length, buffer.as_mut_ptr()) } != 0 {
+        return false; // Not a package.
+    }
+    let end = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
+    inside(&PathBuf::from(String::from_utf16_lossy(&buffer[..end])), std::env::current_exe().ok())
+}
+
+fn inside(package: &Path, exe: Option<PathBuf>) -> bool {
+    match (package.canonicalize(), exe.and_then(|e| e.canonicalize().ok())) {
+        (Ok(package), Some(exe)) => exe.starts_with(package),
+        _ => false,
+    }
 }
 
 #[cfg(not(windows))]
@@ -143,6 +157,10 @@ mod tests {
         assert_eq!(resolve(None, own.clone(), false, Some("appdata".into())), PathBuf::from("home").join("Lumen"));
         assert_eq!(resolve(Some("elsewhere".into()), own, false, None), PathBuf::from("elsewhere"));
         assert!(!from_store(), "the tests don't run from a package");
+        // Started by a packaged app, but not part of it.
+        let exe = std::env::current_exe().unwrap();
+        assert!(inside(exe.parent().unwrap(), Some(exe.clone())));
+        assert!(!inside(&std::env::temp_dir(), Some(exe)));
     }
 
     #[test]
