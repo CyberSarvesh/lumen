@@ -69,6 +69,42 @@ fn open_packs_folder() -> Result<(), String> {
     show_folder(storage::shares::packs_folder().map_err(|e| e.to_string())?)
 }
 
+/// The plugins the learner added. What each may do is decided on the page.
+#[tauri::command]
+fn list_plugins() -> storage::plugins::Shelf {
+    storage::plugins::shelf(&storage::plugins::folder())
+}
+
+#[tauri::command]
+fn add_plugin(id: String, text: String) -> Result<(), String> {
+    storage::plugins::add(&storage::plugins::folder(), &id, &text).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_plugin(id: String) -> Result<(), String> {
+    storage::plugins::remove(&storage::plugins::folder(), &id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn pause_plugin(id: String, paused: bool) -> Result<(), String> {
+    storage::plugins::pause(&storage::plugins::folder(), &id, paused).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_plugins_on(on: bool) -> Result<(), String> {
+    storage::plugins::set_on(&storage::plugins::folder(), on).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_for_plugin(id: String, value: String) -> Result<(), String> {
+    storage::plugins::save(&storage::plugins::folder(), &id, &value).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_for_plugin(id: String) -> Result<Option<String>, String> {
+    storage::plugins::load(&storage::plugins::folder(), &id).map_err(|e| e.to_string())
+}
+
 fn show_folder(dir: std::path::PathBuf) -> Result<(), String> {
     if !dir.is_dir() {
         return Err("Nothing has been saved yet".into());
@@ -950,6 +986,13 @@ pub fn run() {
             list_added_packs,
             remove_map_pack,
             open_packs_folder,
+            list_plugins,
+            add_plugin,
+            remove_plugin,
+            pause_plugin,
+            set_plugins_on,
+            save_for_plugin,
+            load_for_plugin,
             save_vault_note,
             create_vault_note,
             list_vault_suggestions,

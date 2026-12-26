@@ -1,5 +1,6 @@
 pub mod import;
 pub mod lessons;
+pub mod plugins;
 
 pub mod shares;
 pub mod vault;

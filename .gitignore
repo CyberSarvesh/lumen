@@ -25,3 +25,6 @@ vault/.trash/
 
 # The switch and one-time token for AI apps connecting to Lumen (per machine)
 data/mcp*.json
+
+# Plugins added in the app (the shared ones are in plugins/)
+data/installed-plugins/
