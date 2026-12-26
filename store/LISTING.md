@@ -2,9 +2,9 @@
 
 ## Description
 
-Lumen is an AI tutor that remembers how your understanding is connected. Every idea you learn is a star, and it shines as brightly as you understand it. Lines show what rests on what, so Lumen can find the older idea that is really holding you back.
+Before you start: lessons, and turning a PDF into ideas, need an AI model. It can be a free one on your own computer, with Ollama or LM Studio, or a hosted one with a key from a provider you choose. An AI app you already have can teach you too. The map, review, the built-in instruments, plugins, map packs and Study together need no model, and there is a sample map to explore.
 
-You don't need an API key. Use a free model on your own computer with Ollama or LM Studio, connect an AI app you already have, or explore with a sample map. If you prefer a hosted model, you can add a key from a provider you choose.
+Lumen is an AI tutor that remembers how your understanding is connected. Every idea you learn is a star, and it shines as brightly as you understand it. Lines show what rests on what, so Lumen can find the older idea that is really holding you back.
 
 WHAT YOU CAN DO
 • See everything you know as a night sky across maths, physics, chemistry, biology and AI
@@ -20,13 +20,13 @@ YOURS
 There is no account, no server, no ads and no tracking. Your map and notes stay on your computer. When you use a hosted model, your messages and the parts of your map and notes a lesson needs go to that provider.
 
 GOOD TO KNOW
-The tutor's replies are written live by an AI model and can be wrong. Every reply has a "Report this reply" link. Lessons, and turning a PDF into ideas, need a model: one on your own computer, an AI app you connect (lessons only), or a provider's key. The map, review, the built-in instruments, plugins, map packs and Study together work without one.
+The tutor's replies are written live by an AI model and can be wrong. Every reply has a "Report this reply" link. 
 
 Lumen is free and open source under the MIT license.
 
 ## Short description
 
-An AI tutor that shows what you know as a night sky, finds the idea that is holding you back, and lights it up as you learn. Free, open source, and your data stays on your computer.
+An AI tutor that shows what you know as a night sky, finds the idea that is holding you back, and lights it up as you learn. Free and open source, with no account and no tracking.
 
 ## What's new
 

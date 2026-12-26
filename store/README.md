@@ -16,7 +16,7 @@ How to make the package and submit it. For everyone else: this folder isn't need
 npm run store:package
 ```
 
-It builds Lumen and writes `store/out/Lumen_<version>_x64.msix`. It isn't signed, because the Store signs it. The Store doesn't take a version that starts with 0, so Lumen 0.2.0 goes in as 1.2.0.0. Raise the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` for every update.
+It builds Lumen and writes `store/out/Lumen_<version>_x64.msix`. It isn't signed, because the Store signs it. The Store doesn't take a version that starts with 0, so Lumen 0.2.0 goes in as 1.2.0.0. Raise the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` for every update, then run `npm install` and `cargo check --manifest-path src-tauri/Cargo.toml` so `package-lock.json` and `src-tauri/Cargo.lock` follow. Start with 0.2.0: 0.1.0 is already out, with different contents.
 
 ## Try it on your own computer
 
@@ -31,6 +31,10 @@ Lumen is in the Start menu. To take it away again:
 ```powershell
 Get-AppxPackage CyberSarvesh.Lumen | Remove-AppxPackage
 ```
+
+## Check it before you submit
+
+Microsoft's own checker finds problems the Store would turn the app down for. Open the **Windows App Cert Kit** from the Start menu (it comes with the Windows SDK and asks for administrator rights), choose **Validate Store App**, and pick the `.msix`.
 
 ## Submit it
 
@@ -49,6 +53,7 @@ The answers in the forms are declarations made in your name, so read each one yo
 
 ## What is different in the Store copy
 
-- **Data is in `Lumen` in the user's own folder**, not in AppData. Windows deletes a Store app's AppData when it is uninstalled, and that would take the learner's map with it. Someone who used the installer before has their map copied over the first time.
+- **It needs Windows 11**, which always has WebView2. On Windows 10, use the installer.
+- **Data is in `Lumen` in the user's own folder**, not in AppData. Windows deletes a Store app's AppData when it is uninstalled, and that would take the learner's map with it. Someone who used the installer before has their map copied over the first time. They should close the old Lumen first: if the copy fails, the Store one starts empty.
 - **AI apps** start the helper through an alias, `%LOCALAPPDATA%\Microsoft\WindowsApps\lumen-cli.exe`. The app's own folder is named after its version and changes with every update.
 - Updates come from the Store.
