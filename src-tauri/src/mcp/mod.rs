@@ -62,7 +62,15 @@ pub fn set_switches(on: bool, notes: bool) -> std::io::Result<()> {
 }
 
 /// `lumen-cli` beside this program, if it is there.
+///
+/// A Store copy lives in a folder named after its version, which goes at the
+/// next update, so there it is the alias Windows keeps for it.
 fn helper() -> Option<PathBuf> {
+    if crate::paths::from_store() {
+        let path = dirs::data_local_dir()?.join("Microsoft").join("WindowsApps").join("lumen-cli.exe");
+        // An alias is a link that `exists` can't follow.
+        return path.symlink_metadata().is_ok().then_some(path);
+    }
     let path = std::env::current_exe().ok()?.with_file_name(format!("lumen-cli{}", std::env::consts::EXE_SUFFIX));
     path.exists().then_some(path)
 }

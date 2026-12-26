@@ -4,7 +4,10 @@
 //! data root:
 //! 1. `LUMEN_HOME`, if set;
 //! 2. in a debug build, this repository, so development keeps using it;
-//! 3. otherwise the user's app-data folder (`%APPDATA%\\ai.lumen.learninglab`
+//! 3. from the Microsoft Store, `Lumen` in the user's own folder: Windows gives a
+//!    Store app a private copy of the app-data folder and deletes it when the
+//!    app is uninstalled, which would take the learner's map with it;
+//! 4. otherwise the user's app-data folder (`%APPDATA%\\ai.lumen.learninglab`
 //!    on Windows), wherever the app was started from.
 
 use std::path::{Path, PathBuf};
@@ -26,18 +29,74 @@ const STARTER: &[(&str, &str, &str)] = &[
 pub fn data_root() -> PathBuf {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
-        resolve(
-            std::env::var("LUMEN_HOME").ok(),
-            cfg!(debug_assertions),
-            dirs::data_dir(),
-        )
+        let own = dirs::home_dir().filter(|_| from_store()).map(|h| h.join("Lumen"));
+        let root = resolve(std::env::var("LUMEN_HOME").ok(), own.clone(), cfg!(debug_assertions), dirs::data_dir());
+        if own.as_ref() == Some(&root) {
+            if let Some(old) = dirs::data_dir().map(|d| d.join(APP_ID)) {
+                if let Err(e) = bring_over(&old, &root) {
+                    eprintln!("[lumen] could not bring over {}: {e}", old.display());
+                }
+            }
+        }
+        root
     })
     .clone()
 }
 
-fn resolve(home: Option<String>, dev: bool, app_data: Option<PathBuf>) -> PathBuf {
+/// Whether this copy was installed as a Windows package, as the Store does.
+#[cfg(windows)]
+pub fn from_store() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+    const NO_PACKAGE: i32 = 15700;
+    let mut length = 0;
+    // SAFETY: a zero length and no buffer only asks how long the name is.
+    unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) != NO_PACKAGE }
+}
+
+#[cfg(not(windows))]
+pub fn from_store() -> bool {
+    false
+}
+
+/// Someone who moves from the installer to the Store keeps their map. The old
+/// copy is only read. `data` goes last: once it is there, this is done.
+fn bring_over(old: &Path, new: &Path) -> std::io::Result<()> {
+    if new.join("data").exists() || !old.join("data").is_dir() {
+        return Ok(());
+    }
+    for folder in ["vault", "notebooks", "sessions"] {
+        if old.join(folder).is_dir() {
+            copy_folder(&old.join(folder), &new.join(folder))?;
+        }
+    }
+    let part = new.join("data.part");
+    copy_folder(&old.join("data"), &part)?;
+    std::fs::rename(part, new.join("data"))
+}
+
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+fn resolve(home: Option<String>, store: Option<PathBuf>, dev: bool, app_data: Option<PathBuf>) -> PathBuf {
     if let Some(h) = home.filter(|h| !h.trim().is_empty()) {
         return PathBuf::from(h.trim());
+    }
+    if let Some(own) = store {
+        return own;
     }
     if !dev {
         if let Some(d) = app_data {
@@ -72,10 +131,39 @@ mod tests {
     #[test]
     fn an_installed_copy_keeps_its_data_in_app_data() {
         let app = Some(PathBuf::from("appdata"));
-        assert_eq!(resolve(None, false, app.clone()), PathBuf::from("appdata").join(APP_ID));
-        assert_eq!(resolve(Some("elsewhere".into()), false, app.clone()), PathBuf::from("elsewhere"));
+        assert_eq!(resolve(None, None, false, app.clone()), PathBuf::from("appdata").join(APP_ID));
+        assert_eq!(resolve(Some("elsewhere".into()), None, false, app.clone()), PathBuf::from("elsewhere"));
         // Development stays in the repository, from any working directory.
-        assert!(resolve(None, true, app).join("data").join("seed.cypher").exists());
+        assert!(resolve(None, None, true, app).join("data").join("seed.cypher").exists());
+    }
+
+    #[test]
+    fn a_store_copy_keeps_its_data_where_uninstalling_leaves_it() {
+        let own = Some(PathBuf::from("home").join("Lumen"));
+        assert_eq!(resolve(None, own.clone(), false, Some("appdata".into())), PathBuf::from("home").join("Lumen"));
+        assert_eq!(resolve(Some("elsewhere".into()), own, false, None), PathBuf::from("elsewhere"));
+        assert!(!from_store(), "the tests don't run from a package");
+    }
+
+    #[test]
+    fn moving_to_the_store_copy_brings_the_map_once() {
+        let base = std::env::temp_dir().join(format!("lumen-move-{}", uuid::Uuid::new_v4()));
+        let (old, new) = (base.join("old"), base.join("new"));
+        bring_over(&old, &new).unwrap();
+        assert!(!new.exists(), "nothing to bring, nothing made");
+        for (file, text) in [("data/learner.rl", "map"), ("data/installed-plugins/a.plugin.html", "p"), ("vault/slope.md", "note")] {
+            std::fs::create_dir_all(old.join(file).parent().unwrap()).unwrap();
+            std::fs::write(old.join(file), text).unwrap();
+        }
+        bring_over(&old, &new).unwrap();
+        let read = |f: &str| std::fs::read_to_string(new.join(f)).unwrap();
+        assert_eq!((read("data/learner.rl"), read("vault/slope.md")), ("map".into(), "note".into()));
+        assert!(new.join("data/installed-plugins/a.plugin.html").exists() && old.join("data/learner.rl").exists());
+        // What is learned since then is never replaced by the old map.
+        std::fs::write(new.join("data/learner.rl"), "newer").unwrap();
+        bring_over(&old, &new).unwrap();
+        assert_eq!(read("data/learner.rl"), "newer");
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
