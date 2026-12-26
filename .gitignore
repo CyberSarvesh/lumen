@@ -6,6 +6,7 @@ src-tauri/gen/
 
 # Build outputs
 dist/
+store/out/
 *.tsbuildinfo
 
 # Logs & local env
