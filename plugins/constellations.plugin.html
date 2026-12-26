@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Constellations</title>
+<script type="application/json" id="lumen-plugin">
+{
+  "lumen_plugin": 1,
+  "id": "constellations",
+  "name": "Constellations",
+  "by": "Lumen",
+  "about": "A game made from your own map. The links between a few ideas are hidden, and you draw them back in.",
+  "version": "1.0",
+  "room": { "name": "Play", "icon": "star" },
+  "commands": [
+    { "id": "new", "name": "Draw a new constellation" },
+    { "id": "kept", "name": "See the constellations you finished" }
+  ],
+  "reacts_to": ["star-brighter"],
+  "can": ["map"]
+}
+</script>
+<style>
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+  [hidden] { display: none !important; }
+
+  header { padding: 22px 32px 0; min-height: 104px; }
+  h1 { margin: 0; font-size: 28px; }
+  #said { margin: 4px 0 0; max-width: 68ch; color: var(--soft); }
+
+  #sky { position: relative; margin: 0 24px; touch-action: none; user-select: none; }
+  #sky svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .far { fill: var(--faint); }
+  .link { stroke: var(--light-7); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+  [data-mode="day"] .link { stroke: var(--accent); }
+  .link.shown { stroke: var(--faint); stroke-dasharray: 2 7; }
+  .link.wrong { stroke: var(--faint); stroke-dasharray: 5 6; animation: away 900ms forwards; }
+  #reach { stroke: var(--soft); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+  .star { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: none; }
+  .star i { position: absolute; inset: 0; margin: auto; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c); transition: transform 200ms; }
+  [data-mode="day"] .star i { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); }
+  .star:hover i { transform: scale(1.25); }
+  .star.on::before { content: ""; position: absolute; inset: 7px; border: 1.5px solid var(--text); border-radius: 50%; }
+  .star.hint i { animation: pulse 900ms 4; }
+  .star span { position: absolute; top: 38px; left: 50%; width: max-content; max-width: 150px; translate: -50% 0; font-size: 13.5px; line-height: 1.25; text-align: center; text-shadow: 0 0 3px var(--sky), 0 0 4px var(--sky), 0 0 8px var(--sky); pointer-events: none; }
+
+  footer { display: flex; align-items: center; gap: 10px; padding: 14px 32px 24px; }
+  footer p { margin: 0 auto 0 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+  #kept { grid-row: 2 / 3; overflow-y: auto; margin: 0; padding: 12px 32px; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 24px; align-content: start; }
+  #kept svg { display: block; width: 100%; aspect-ratio: 3 / 2; overflow: visible; }
+  #kept .link { stroke-width: 1.2; opacity: .7; }
+  #kept strong { display: block; margin-top: 6px; font-weight: 560; }
+  #kept small { color: var(--faint); font-size: 13px; }
+
+  @keyframes away { to { opacity: 0; } }
+  @keyframes pulse { 50% { transform: scale(1.9); } }
+  @media (prefers-reduced-motion: reduce) { .star i { transition: none; } .star.hint i { animation: none; outline: 2px solid var(--text); outline-offset: 5px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Constellations</h1>
+  <p id="said" role="status"></p>
+</header>
+<div id="sky"><svg id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+<ul id="kept" hidden></ul>
+<footer>
+  <p id="count"></p>
+  <button id="hint">Give me a hint</button>
+  <button id="show">Show me the rest</button>
+  <button id="switch">Finished ones</button>
+  <button id="next" class="main">Next constellation</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const svg = (tag, attrs) => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+};
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+
+let map = { ideas: [], links: [] };
+let kept = [];
+let game = null; // { stars: [{ id, name, light, x, y }], links: [{ a, b, says, found }], misses, over, from }
+let after = null; // An idea that just got brighter: the next constellation is around it.
+
+/* ---- Choosing ideas and placing them ---- */
+
+/** What a link says, once you have found it. */
+const SAYS = {
+  "rests-on": (a, b) => `${a} rests on ${b}.`,
+  "part-of": (a, b) => `${a} is part of ${b}.`,
+  "applies-to": (a, b) => `${a} is used in ${b}.`,
+  related: (a, b) => `${a} and ${b} go together.`,
+  contrasts: (a, b) => `${a} and ${b} are easy to mix up, so your map keeps them side by side.`,
+};
+
+function neighbours() {
+  const near = new Map(map.ideas.map((i) => [i.id, new Set()]));
+  for (const l of map.links) {
+    near.get(l.from).add(l.to);
+    near.get(l.to).add(l.from);
+  }
+  return near;
+}
+
+/** Five to seven ideas joined up around one of them, or null if there aren't four. */
+function choose(near, start) {
+  const picked = [start];
+  const size = 5 + Math.floor(Math.random() * 3);
+  while (picked.length < size) {
+    const edge = [...new Set(picked.flatMap((id) => [...near.get(id)]))].filter((id) => !picked.includes(id));
+    if (!edge.length) break;
+    // Fewer ties to what is there already makes a shape, not a knot.
+    const ties = (id) => picked.filter((p) => near.get(id).has(p)).length + Math.random();
+    picked.push(edge.sort((a, b) => ties(a) - ties(b))[0]);
+  }
+  return picked.length >= 4 ? picked : null;
+}
+
+const crosses = (a, b, c, d) => {
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+};
+/** How far p is from the line between a and b. */
+const away = (p, a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+};
+
+/** Many tries at scattering the stars; the one with the fewest tangles wins. */
+function place(count, links) {
+  const w = $("sky").clientWidth || 1100, h = $("sky").clientHeight || 560;
+  let best = null, least = Infinity;
+  for (let tries = 0; tries < 400 && least > 0; tries++) {
+    const at = Array.from({ length: count }, () => ({ x: w * (0.09 + Math.random() * 0.82), y: h * (0.06 + Math.random() * 0.78) }));
+    let bad = 0;
+    for (let i = 0; i < count; i++)
+      for (let j = i + 1; j < count; j++) {
+        const dx = Math.abs(at[i].x - at[j].x), dy = Math.abs(at[i].y - at[j].y);
+        if (dx < 165 && dy < 95) bad += 5; // Names would touch.
+      }
+    links.forEach(([a, b], i) => {
+      for (let j = i + 1; j < links.length; j++) {
+        const [c, d] = links[j];
+        if (a !== c && a !== d && b !== c && b !== d && crosses(at[a], at[b], at[c], at[d])) bad += 2;
+      }
+      at.forEach((p, k) => { if (k !== a && k !== b && away(p, at[a], at[b]) < 40) bad += 3; });
+    });
+    if (bad < least) [best, least] = [at, bad];
+  }
+  return best.map((p) => ({ x: (p.x / w) * 100, y: (p.y / h) * 100 }));
+}
+
+function begin() {
+  const near = neighbours();
+  const linked = map.ideas.filter((i) => near.get(i.id).size).map((i) => i.id);
+  const done = new Set(kept.map((k) => k.around));
+  const fresh = linked.filter((id) => !done.has(id));
+  const order = [after, ...(fresh.length ? fresh : linked).sort(() => Math.random() - 0.5), ...linked].filter((id) => near.has(id));
+  after = null;
+  game = null;
+  for (const start of order) {
+    const ids = choose(near, start);
+    if (!ids) continue;
+    const ideas = ids.map((id) => map.ideas.find((i) => i.id === id));
+    const links = [];
+    for (const l of map.links) {
+      const a = ids.indexOf(l.from), b = ids.indexOf(l.to);
+      if (a < 0 || b < 0 || a === b || links.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))) continue;
+      links.push({ a, b, says: SAYS[l.kind](ideas[a].name, ideas[b].name), found: false });
+    }
+    const at = place(ids.length, links.map((l) => [l.a, l.b]));
+    game = { around: start, stars: ideas.map((i, n) => ({ id: i.id, name: i.name, light: i.light, ...at[n] })), links, misses: 0, over: false, from: null };
+    break;
+  }
+  see("sky");
+  draw();
+  if (!game) say("Constellations", "This game needs at least four linked ideas on your map. Learn a few more, or add a map pack, and come back.");
+  else say("Constellations", "These ideas are linked on your map, but the lines are gone. Drag from one star to another to draw a line, or pick two stars.");
+}
+
+/* ---- Drawing ---- */
+
+const say = (title, text) => { $("title").textContent = title; $("said").textContent = text; };
+
+/** A few faint stars behind, always in the same places. */
+const FAR = Array.from({ length: 90 }, (_, i) => {
+  const r = (n) => { const s = Math.sin((i + 1) * n) * 43758.5453; return s - Math.floor(s); };
+  return { left: r(12.9898) * 100, top: r(78.233) * 100, size: 1 + r(37.719) * 1.6, light: 0.15 + r(4.581) * 0.4 };
+});
+for (const f of FAR) {
+  const dot = document.createElement("i");
+  dot.style.cssText = `position:absolute;left:${f.left}%;top:${f.top}%;width:${f.size}px;height:${f.size}px;border-radius:50%;background:var(--faint);opacity:${f.light}`;
+  $("sky").prepend(dot);
+}
+
+const line = (a, b, cls) => svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: `link ${cls}` });
+const colour = (el, light) => el.style.setProperty("--c", lumen.lightColour(light));
+
+function draw() {
+  for (const el of document.querySelectorAll(".star")) el.remove();
+  $("lines").replaceChildren();
+  game?.stars.forEach((s, n) => {
+    const b = document.createElement("button");
+    b.className = "star";
+    b.dataset.n = n;
+    b.style.left = `${s.x}%`;
+    b.style.top = `${s.y}%`;
+    b.setAttribute("aria-pressed", "false");
+    colour(b, s.light);
+    const dot = document.createElement("i");
+    dot.style.width = dot.style.height = `${11 + s.light * 11}px`;
+    const name = document.createElement("span");
+    name.textContent = s.name;
+    b.append(dot, name);
+    $("sky").append(b);
+  });
+  count();
+}
+
+function count() {
+  const playing = game && !game.over;
+  const found = game ? game.links.filter((l) => l.found).length : 0;
+  $("count").textContent = !game ? "" : `${found} of ${game.links.length} links found`;
+  $("hint").hidden = $("show").hidden = !playing;
+  $("next").hidden = !game;
+  $("next").className = playing ? "" : "main";
+}
+
+function select(n) {
+  game.from = n;
+  document.querySelectorAll(".star").forEach((el) => {
+    const on = Number(el.dataset.n) === n;
+    el.classList.toggle("on", on);
+    el.classList.remove("hint");
+    el.setAttribute("aria-pressed", String(on));
+  });
+}
+
+/* ---- Playing ---- */
+
+function join(a, b) {
+  select(null);
+  if (a === b || !game || game.over) return;
+  const [s, t] = [game.stars[a], game.stars[b]];
+  const l = game.links.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  if (!l) {
+    game.misses++;
+    const el = line(s, t, "wrong");
+    $("lines").append(el);
+    setTimeout(() => el.remove(), 900);
+    return say("Not that one", `${s.name} and ${t.name} aren't linked directly on your map.`);
+  }
+  if (l.found) return say("You have that one", l.says);
+  l.found = true;
+  $("lines").append(line(s, t, ""));
+  if (game.links.every((x) => x.found)) finish();
+  else say("Yes", l.says);
+  count();
+}
+
+function finish() {
+  game.over = true;
+  const ties = (n) => game.links.filter((l) => l.a === n || l.b === n).length;
+  const middle = game.stars.reduce((best, _, n) => (ties(n) > ties(best) ? n : best), 0);
+  const name = game.stars[middle].name;
+  kept.unshift({
+    around: game.around,
+    name,
+    misses: game.misses,
+    stars: game.stars.map(({ x, y, light }) => ({ x: Math.round(x), y: Math.round(y), light })),
+    links: game.links.map((l) => [l.a, l.b]),
+  });
+  kept = kept.slice(0, 80);
+  lumen.save({ kept });
+  say(name, game.misses ? `You found every link, with ${game.misses} wrong ${game.misses === 1 ? "try" : "tries"}. It's with your finished ones now.` : "You found every link without one wrong try. It's with your finished ones now.");
+}
+
+let drag = null;
+const starAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest(".star");
+const spot = (e) => {
+  const r = $("sky").getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
+};
+$("sky").addEventListener("pointerdown", (e) => {
+  const star = e.target.closest(".star");
+  if (star && game && !game.over) drag = { from: Number(star.dataset.n), line: null };
+});
+addEventListener("pointermove", (e) => {
+  if (!drag || !game) return;
+  const s = game.stars[drag.from], p = spot(e);
+  if (!drag.line) {
+    if (starAt(e)?.dataset.n === String(drag.from)) return;
+    select(drag.from);
+    drag.line = svg("line", { id: "reach", x1: s.x, y1: s.y });
+    $("lines").append(drag.line);
+  }
+  drag.line.setAttribute("x2", p.x);
+  drag.line.setAttribute("y2", p.y);
+});
+addEventListener("pointerup", (e) => {
+  const d = drag;
+  drag = null;
+  if (!d?.line) return; // Not dragged: the click below has it.
+  d.line.remove();
+  const to = starAt(e);
+  if (to) join(d.from, Number(to.dataset.n));
+  else select(null);
+});
+addEventListener("pointercancel", () => { drag?.line?.remove(); drag = null; });
+// A press on a star, or Enter on one: the first picks it, the second draws the line.
+$("sky").addEventListener("click", (e) => {
+  const star = e.target.closest(".star");
+  if (!star || !game || game.over) return;
+  const n = Number(star.dataset.n);
+  if (game.from === null) select(n);
+  else join(game.from, n);
+});
+
+$("hint").addEventListener("click", () => {
+  const l = any(game.links.filter((x) => !x.found));
+  select(null);
+  const n = any([l.a, l.b]);
+  document.querySelector(`.star[data-n="${n}"]`).classList.add("hint");
+  say("A hint", `${game.stars[n].name} still has a line to find.`);
+});
+$("show").addEventListener("click", () => {
+  game.over = true;
+  select(null);
+  const missing = game.links.filter((l) => !l.found);
+  for (const l of missing) $("lines").append(line(game.stars[l.a], game.stars[l.b], "shown"));
+  say("Here they are", missing.map((l) => l.says).join(" "));
+  count();
+});
+$("next").addEventListener("click", begin);
+
+/* ---- The ones you finished ---- */
+
+function see(which) {
+  const sky = which === "sky";
+  $("sky").hidden = !sky;
+  $("kept").hidden = sky;
+  $("switch").textContent = sky ? "Finished ones" : "Back to the game";
+  if (sky) return count();
+  for (const id of ["hint", "show", "next"]) $(id).hidden = true;
+  $("count").textContent = "";
+  $("kept").replaceChildren(
+    ...kept.map((k) => {
+      const li = document.createElement("li");
+      const pic = svg("svg", { viewBox: "0 0 100 66", "aria-hidden": "true" });
+      const at = k.stars.map((s) => ({ x: s.x, y: s.y * 0.66, light: s.light }));
+      for (const [a, b] of k.links) pic.append(line(at[a], at[b], ""));
+      for (const s of at) {
+        const dot = svg("circle", { cx: s.x, cy: s.y, r: 1.4 + s.light * 1.4 });
+        dot.style.fill = lumen.lightColour(s.light);
+        pic.append(dot);
+      }
+      const name = document.createElement("strong");
+      name.textContent = k.name;
+      const how = document.createElement("small");
+      how.textContent = k.misses ? `${k.misses} wrong ${k.misses === 1 ? "try" : "tries"}` : "No wrong tries";
+      li.append(pic, name, how);
+      return li;
+    })
+  );
+}
+let was = null; // What the page said before you looked at the finished ones.
+function showKept() {
+  if (!$("kept").hidden) return;
+  was = [$("title").textContent, $("said").textContent];
+  see("kept");
+  say("Finished constellations", kept.length ? `${kept.length} so far. Each star is as bright as it was when you finished.` : "None yet. Find every link in one and it's kept here.");
+}
+$("switch").addEventListener("click", () => {
+  if (!$("kept").hidden) {
+    see("sky");
+    if (was) say(...was);
+  } else showKept();
+});
+
+/* ---- Lumen ---- */
+
+lumen.onCommand("new", begin);
+lumen.onCommand("kept", showKept);
+lumen.on("theme-changed", () => {
+  document.querySelectorAll(".star").forEach((el) => colour(el, game.stars[el.dataset.n].light));
+  if (!$("kept").hidden) see("kept");
+});
+lumen.on("star-brighter", (idea) => {
+  if (!neighbours().has(idea.id) || !choose(neighbours(), idea.id)) return;
+  after = idea.id;
+  lumen.say(`${idea.name} got brighter. Your next constellation is around it.`);
+});
+
+async function look() {
+  map = await lumen.map();
+  const now = new Map(map.ideas.map((i) => [i.id, i]));
+  if (!game || game.stars.some((s) => !now.has(s.id))) return begin();
+  // The same ideas, perhaps brighter: only the colours change under you.
+  document.querySelectorAll(".star").forEach((el) => {
+    const s = game.stars[el.dataset.n];
+    s.light = now.get(s.id).light;
+    colour(el, s.light);
+  });
+}
+(async () => {
+  kept = (await lumen.load())?.kept ?? [];
+  await look();
+  lumen.on("map-changed", look);
+})();
+</script>
+</body>
+</html>
