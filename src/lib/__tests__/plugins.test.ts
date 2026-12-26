@@ -52,6 +52,11 @@ describe("reading a plugin file", () => {
     expect(body('<img src="data:image/png;base64,AA"><script>1</script>')).toBe("");
   });
 
+  it("shows a name as it is, with nothing hidden or turned around in it", () => {
+    expect(read(file({ name: "Safe\u202E gnp.\u200Bexe", by: "a\n\tb" }))).toMatchObject({ name: "Safe gnp.exe", by: "a b" });
+    expect(read(file({ name: "\u0915\u094D\u200D\u0937" })).name).toBe("\u0915\u094D\u200D\u0937");
+  });
+
   it("only takes ids that are safe file names", () => {
     expect(["star-timer", "a1"].every(validId)).toBe(true);
     for (const bad of ["", "a", "-a", "../up", "A", "con", "nul", "com1", "a.b", "a/b", "a".repeat(41)]) expect(validId(bad), bad).toBe(false);
@@ -104,6 +109,7 @@ describe("the sealed box", () => {
     expect(SANDBOX).toBe("allow-scripts");
     expect(indexHtml).toContain(`<meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />`);
     const args = JSON.parse(tauriConf).app.windows[0].additionalBrowserArgs as string;
+    expect(args).toContain("IsolateSandboxedIframes:grouping/per-document");
     expect(args).toContain('--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost"');
   });
 });

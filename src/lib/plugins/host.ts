@@ -4,9 +4,9 @@
 import type { FullGraphResponse } from "../../types/lumen";
 import { masteryColor } from "../light";
 import type { PluginTheme } from "./box";
-import type { PluginEvent } from "./file";
+import { oneLine, type PluginEvent } from "./file";
 
-const ASKS = ["ready", "map", "save", "load", "say", "key", "trouble"] as const;
+const ASKS = ["ready", "pong", "map", "save", "load", "say", "key", "trouble"] as const;
 export interface Ask {
   ask: (typeof ASKS)[number];
   n: number;
@@ -25,9 +25,9 @@ export function readAsk(data: unknown): Ask | null {
   return { ask: ask as Ask["ask"], n: Number.isSafeInteger(n) ? (n as number) : 0, value: (value as string | undefined) ?? "" };
 }
 
-/** Plain text on one line: no hidden characters that could reorder what is around it. */
+/** A plugin's words, as Lumen shows them. */
 export const plain = (text: string, max: number) => {
-  const s = text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
+  const s = oneLine(text);
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 };
 

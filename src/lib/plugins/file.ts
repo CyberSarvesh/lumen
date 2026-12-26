@@ -4,7 +4,7 @@
 
 /** What a plugin may hear about, and what the add screen says about each. */
 export const EVENTS = {
-  "star-brighter": "Hears when an idea gets brighter, and which one",
+  "star-brighter": "Hears when an idea gets brighter, which one, and how bright it is",
   "star-fading": "Hears when an idea is due for review, and which one",
   "lesson-started": "Hears when a lesson starts, but nothing said in it",
 } as const;
@@ -47,6 +47,13 @@ export const MAX_FILE = 1_500_000;
 /** Names Windows keeps for itself. Must match `storage/plugins.rs`. */
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/;
 export const validId = (id: string) => /^[a-z0-9][a-z0-9-]{1,39}$/.test(id) && !RESERVED.test(id);
+
+/** Text on one line, without the marks that hide letters or turn them around. */
+export const oneLine = (text: string) =>
+  text
+    .replace(/[\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim();
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -92,7 +99,7 @@ export function readPlugin(raw: string): ReadPlugin {
   const say = (p: string) => void problems.push(p);
   /** One line of plain text, never more than `max` letters. */
   const line = (v: unknown, name: string, max: number, needed = true): string => {
-    const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+    const s = typeof v === "string" ? oneLine(v) : "";
     if (!s && (needed || v !== undefined)) say(`"${name}" is missing.`);
     if (s.length > max) say(`"${name}" is too long: ${max} letters at most.`);
     return s;

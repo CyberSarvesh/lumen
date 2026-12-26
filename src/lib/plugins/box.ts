@@ -10,6 +10,8 @@
 //    They come first and use nothing a plugin could have replaced.
 // 4. index.html forbids every other frame, so it can't send itself elsewhere.
 // 5. tauri.conf.json stops the window from looking up any name on the internet.
+//    It also gives every box a process of its own (IsolateSandboxedIframes), so
+//    one stuck in a loop doesn't freeze the others.
 import inside from "./inside.js?raw";
 import type { Plugin } from "./file";
 

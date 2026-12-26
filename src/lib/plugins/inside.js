@@ -38,6 +38,8 @@
       const w = waiting.get(m.reply);
       waiting.delete(m.reply);
       if (w) m.error ? w.reject(new Error(m.error)) : w.resolve(m.value);
+    } else if (m.ping) {
+      send({ ask: "pong" });
     } else if (m.command) {
       const f = commands.get(m.command);
       if (f) run(f);

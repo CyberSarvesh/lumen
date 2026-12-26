@@ -30,6 +30,9 @@ export interface Picked {
 
 /** How long a plugin has to start before Lumen says it didn't. */
 const START_MS = 6000;
+/** One that misses this many checks in a row is stuck, in a loop most likely. */
+const CHECK_MS = 4000;
+const MOST_MISSED = 4;
 
 const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSay, onTrouble }) => {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -38,6 +41,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
   const [down, setDown] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const loads = useRef(0);
+  const missed = useRef(0);
   const live = useRef({ open, graph });
   live.current = { open, graph };
 
@@ -97,8 +101,9 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
         case "say": {
           const text = plain(value, 160);
           if (!text) throw new Error("There was nothing to say.");
-          if (!maySpeak()) throw new Error("A plugin can show one note every 5 seconds.");
-          return onSay(plugin.name, text);
+          // Too soon after the last: left out, which is no fault in the plugin.
+          if (maySpeak()) onSay(plugin.name, text);
+          return;
         }
       }
     };
@@ -109,6 +114,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
       const m = readAsk(e.data);
       if (!m) return;
       if (m.ask === "ready") return setReady(true);
+      if (m.ask === "pong") return void (missed.current = 0);
       if (m.ask === "trouble") return onTrouble(plugin.id, plain(m.value, 200));
       if (m.ask === "key") {
         // Only for the room on screen, and only the keys that move around Lumen.
@@ -126,6 +132,17 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [page, plugin, onSay, onTrouble, send, stop]);
+
+  useEffect(() => {
+    if (!page || !ready) return;
+    missed.current = 0;
+    const t = window.setInterval(() => {
+      // Counted, not timed, so waking the computer up isn't mistaken for it.
+      if (++missed.current > MOST_MISSED) stop("It stopped responding.");
+      else send({ ping: 1 });
+    }, CHECK_MS);
+    return () => window.clearInterval(t);
+  }, [page, ready, send, stop]);
 
   useEffect(() => {
     if (!ready) return;
