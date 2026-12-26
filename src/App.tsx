@@ -179,6 +179,9 @@ export const App: React.FC = () => {
   // that remounts the rooms when it changes so nothing from the old data lingers.
   const [pack, setPack] = useState<PackId>(() => currentPack().id);
   const [dataGen, setDataGen] = useState(0);
+  // For plugins: a new map is not news, and a lesson beginning is.
+  const [mapGen, setMapGen] = useState(0);
+  const [lessonsBegun, setLessonsBegun] = useState(0);
   // Browser preview only: the scripted demo tutor answers in the lesson (on unless turned off).
   const [demoTutor, setDemoTutor] = useState(() => !desktop && localStorage.getItem(DEMO_TUTOR_KEY) !== "off");
   const stopDemo = useRef<(() => void) | null>(null);
@@ -479,6 +482,7 @@ export const App: React.FC = () => {
       await newLesson();
       setFocusId(null);
       setGraph(g);
+      setMapGen((n) => n + 1);
       setStartState(kind);
       setStartingOver(false);
       setView("map");
@@ -685,9 +689,11 @@ export const App: React.FC = () => {
     async (text: string, opts?: { stay?: boolean; shown?: string; fresh?: boolean }) => {
       // An idea's id goes to the tutor, but is not something the learner said.
       const said = opts?.shown ?? text.replace(/ ?\(`[^`]*`\)/g, "");
+      const begins = opts?.fresh || turnsRef.current.length === 0;
       if (!desktop) {
         if (!demoTutor) return;
         if (!opts?.stay) setView("lesson");
+        if (begins) setLessonsBegun((n) => n + 1);
         setTurns((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", text: said, tools: [], timestamp: new Date().toISOString() }]);
         playDemo(demoReply(text, { graph: graphRef.current, focusId: focusRef.current }));
         return;
@@ -703,6 +709,7 @@ export const App: React.FC = () => {
       const now = new Date().toISOString();
       const replyId = `a-${Date.now() + 1}`;
       if (!opts?.stay) setView("lesson");
+      if (begins) setLessonsBegun((n) => n + 1);
       setTurns((prev) => [
         ...prev,
         { id: `u-${Date.now()}`, role: "user", text: said, tools: [], timestamp: now },
@@ -1323,7 +1330,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Beside the stage, not in it, so a plugin keeps running while you are in another room. */}
-      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} onTrouble={plugins.setTrouble} />
+      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} mapGen={mapGen} lessons={lessonsBegun} onTrouble={plugins.setTrouble} />
 
       {showTour && view === "map" && graph && startState && startState !== "pending" && !startingOver && !showReview && !showSettings && (
         <WelcomeTour onDone={() => setShowTour(false)} />

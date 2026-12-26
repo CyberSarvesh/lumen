@@ -1,11 +1,12 @@
 // Every running plugin has one box, kept for as long as it runs: walking out of
 // its room hides it, so a game is where you left it and reactions keep working.
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import type { FullGraphResponse } from "../types/lumen";
 import { buildBox, SANDBOX } from "../lib/plugins/box";
 import type { Plugin } from "../lib/plugins/file";
 import { boxFonts } from "../lib/plugins/fonts";
-import { limiter, mapFor, MAX_SAVE, plain, readAsk, themeNow, type Ask } from "../lib/plugins/host";
+import { limiter, mapFor, MAX_SAVE, newsBetween, plain, readAsk, themeNow, type Ask, type News } from "../lib/plugins/host";
 import { shelf } from "../lib/plugins/shelf";
 
 interface BoxProps {
@@ -13,13 +14,16 @@ interface BoxProps {
   /** Its room is the one on screen. */
   open: boolean;
   graph: FullGraphResponse | null;
+  /** What just happened, sent on to plugins that asked to hear it. */
+  news: News[];
+  onSay: (from: string, text: string) => void;
   onTrouble: (id: string, what: string | null) => void;
 }
 
 /** How long a plugin has to start before Lumen says it didn't. */
 const START_MS = 6000;
 
-const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, onTrouble }) => {
+const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, onSay, onTrouble }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const [page, setPage] = useState<string | null>(null);
   /** Why there is nothing to see, when there isn't. */
@@ -68,6 +72,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, onTrouble }) => {
     if (!page) return;
     const flood = limiter(400, 1000);
     const enough = limiter(40, 1000);
+    const maySpeak = limiter(1, 5000);
 
     const answer = async ({ ask, value }: Ask): Promise<unknown> => {
       switch (ask) {
@@ -79,6 +84,12 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, onTrouble }) => {
           return shelf.save(plugin.id, value);
         case "load":
           return shelf.load(plugin.id);
+        case "say": {
+          const text = plain(value, 160);
+          if (!text) throw new Error("There was nothing to say.");
+          if (!maySpeak()) throw new Error("A plugin can show one note every 5 seconds.");
+          return onSay(plugin.name, text);
+        }
       }
     };
 
@@ -104,7 +115,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, onTrouble }) => {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [page, plugin, onTrouble, send, stop]);
+  }, [page, plugin, onSay, onTrouble, send, stop]);
 
   useEffect(() => {
     if (!ready) return;
@@ -118,6 +129,14 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, onTrouble }) => {
   useEffect(() => {
     if (ready && plugin.can.includes("map")) tell("map-changed");
   }, [ready, plugin, graph, tell]);
+
+  const heard = useRef(news);
+  useEffect(() => {
+    // Only news from after it started, and each piece once.
+    if (heard.current === news) return;
+    heard.current = news;
+    if (ready) for (const n of news) if (plugin.reactsTo.includes(n.event)) tell(n.event, n.data);
+  }, [news, ready, plugin, tell]);
 
   useEffect(() => {
     if (!ready || !open) return;
@@ -144,16 +163,59 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, onTrouble }) => {
   );
 };
 
+/** How long a note stays. */
+const NOTE_MS = 8000;
+
 interface PluginRoomsProps extends Pick<BoxProps, "graph" | "onTrouble"> {
   running: Plugin[];
+  /** Changes when a different map takes this one's place, which is not news. */
+  mapGen: number;
+  /** Counts lessons begun. */
+  lessons: number;
   /** The id of the plugin whose room is on screen. */
   open: string | null;
 }
 
-export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, ...rest }) => (
-  <div className="plugin-rooms" hidden={!open}>
-    {running.map((p) => (
-      <PluginBox key={p.id} plugin={p} open={open === p.id} {...rest} />
-    ))}
-  </div>
-);
+export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, graph, mapGen, lessons, onTrouble }) => {
+  const [news, setNews] = useState<News[]>([]);
+  const [note, setNote] = useState<{ from: string; text: string } | null>(null);
+  const onSay = useCallback((from: string, text: string) => setNote({ from, text }), []);
+
+  const last = useRef({ graph, mapGen, lessons });
+  useEffect(() => {
+    const was = last.current;
+    last.current = { graph, mapGen, lessons };
+    const found: News[] = was.graph && graph && was.graph !== graph && was.mapGen === mapGen ? newsBetween(was.graph, graph) : [];
+    if (lessons > was.lessons) found.push({ event: "lesson-started", data: null });
+    if (found.length) setNews(found);
+  }, [graph, mapGen, lessons]);
+
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(null), NOTE_MS);
+    return () => window.clearTimeout(t);
+  }, [note]);
+
+  return (
+    <>
+      <div className="plugin-rooms" hidden={!open}>
+        {running.map((p) => (
+          <PluginBox key={p.id} plugin={p} open={open === p.id} graph={graph} news={news} onSay={onSay} onTrouble={onTrouble} />
+        ))}
+      </div>
+      <div className="plugin-note-spot" role="status">
+        {note && (
+          <div className="plugin-note">
+            <p>
+              <small>{note.from}</small>
+              {note.text}
+            </p>
+            <button type="button" className="rail-icon" onClick={() => setNote(null)} aria-label="Close this note">
+              <X size={14} strokeWidth={1.6} />
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};

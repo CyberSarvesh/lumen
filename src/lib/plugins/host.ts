@@ -4,6 +4,7 @@
 import type { FullGraphResponse } from "../../types/lumen";
 import { masteryColor } from "../light";
 import type { PluginTheme } from "./box";
+import type { PluginEvent } from "./file";
 
 const ASKS = ["ready", "map", "save", "load", "say", "key", "trouble"] as const;
 export interface Ask {
@@ -41,6 +42,8 @@ export function limiter(max: number, ms: number) {
   };
 }
 
+const round = (light: number) => Math.round(light * 100) / 100;
+
 export interface PluginMap {
   ideas: { id: string; name: string; subject: string; light: number; fading: boolean }[];
   links: { from: string; to: string; kind: "rests-on" | "part-of" | "applies-to" | "related" | "contrasts" }[];
@@ -60,7 +63,7 @@ export function mapFor(graph: FullGraphResponse | null): PluginMap {
     id: c.id,
     name: c.name,
     subject: c.subject,
-    light: Math.round(c.mastery * 100) / 100,
+    light: round(c.mastery),
     fading: c.due_for_review,
   }));
   const here = new Set(ideas.map((i) => i.id));
@@ -92,4 +95,23 @@ export function themeNow(): PluginTheme {
   const colours = Object.fromEntries(Object.entries(COLOURS).map(([name, from]) => [name, css.getPropertyValue(from).trim()]));
   for (let i = 0; i <= 10; i++) colours[`light-${i}`] = masteryColor(i / 10);
   return { mode: root.dataset.theme === "day" ? "day" : "night", colours };
+}
+
+export interface News {
+  event: PluginEvent;
+  data: { id: string; name: string; subject: string; light?: number; was?: number } | null;
+}
+
+/** What happened on the map between two looks at it. Ideas that weren't there before are not news. */
+export function newsBetween(before: FullGraphResponse, after: FullGraphResponse): News[] {
+  const old = new Map(before.concepts.map((c) => [c.id, c]));
+  return after.concepts.flatMap((c) => {
+    const o = old.get(c.id);
+    if (!o) return [];
+    const idea = { id: c.id, name: c.name, subject: c.subject };
+    const out: News[] = [];
+    if (c.mastery > o.mastery + 0.005) out.push({ event: "star-brighter", data: { ...idea, light: round(c.mastery), was: round(o.mastery) } });
+    if (c.due_for_review && !o.due_for_review) out.push({ event: "star-fading", data: idea });
+    return out;
+  });
 }

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { boxScript, buildBox, SANDBOX } from "../plugins/box";
 import { readPlugin, validId, type Plugin } from "../plugins/file";
-import { limiter, mapFor, plain, readAsk } from "../plugins/host";
+import { limiter, mapFor, newsBetween, plain, readAsk } from "../plugins/host";
 import type { ConceptNode, FullGraphResponse } from "../../types/lumen";
 import indexHtml from "../../../index.html?raw";
 import tauriConf from "../../../src-tauri/tauri.conf.json?raw";
@@ -108,6 +108,13 @@ describe("what a plugin and Lumen say to each other", () => {
     expect(m.ideas[0]).toEqual({ id: "slope", name: "SLOPE", subject: "maths", light: 0.61, fading: false });
     expect(m.links).toEqual([{ from: "derivative", to: "slope", kind: "rests-on" }]);
     expect(JSON.stringify(m)).not.toMatch(/secret|last_reviewed|store_path/);
+  });
+
+  it("tells what got brighter or began to fade, and nothing about new ideas", () => {
+    const before = graphOf([concept("a", 0.2), concept("b", 0.5), concept("c", 0.5)]);
+    const after = graphOf([concept("a", 0.4), concept("b", 0.5, true), concept("c", 0.45), concept("new", 0.9, true)]);
+    expect(newsBetween(before, after).map((n) => [n.event, n.data?.id])).toEqual([["star-brighter", "a"], ["star-fading", "b"]]);
+    expect(newsBetween(before, after)[0].data).toMatchObject({ light: 0.4, was: 0.2 });
   });
 
   it("holds back a plugin that asks too often", () => {
