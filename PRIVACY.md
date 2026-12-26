@@ -37,7 +37,7 @@ When you open a friend's file, Lumen compares it with your map on your computer.
 
 ## Plugins you add
 
-A plugin runs on your computer in a sealed page. It has no way to use the internet, and can't read your notes, lessons, files or API keys. Before you add one, Lumen lists what it asked for. Some ask to see your ideas: their names, subjects, links and how brightly each is lit. Some hear when an idea gets brighter or begins to fade, or that a lesson has started, but never what is said in it. A plugin can save a little of its own on your computer, and that is deleted when you remove it.
+A plugin runs on your computer in a sealed page. It has no way to use the internet, and can't read your notes, lessons, files or API keys. Before you add one, Lumen lists what it asked for. Some ask to see your ideas: their names, subjects, links and how brightly each is lit. Some hear when an idea gets brighter, and how bright it is, or begins to fade, or that a lesson has started, but never what is said in it. A plugin can save a little of its own on your computer, and that is deleted when you remove it.
 
 ## Searches the tutor asks to make
 

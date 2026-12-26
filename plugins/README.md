@@ -77,7 +77,7 @@ It needs at least one of `room`, `commands` and `reacts_to`.
 | `lumen.onCommand(id, f)` | Runs `f` when the learner picks your command |
 | `await lumen.save(value)` | Keeps one value, up to 200 KB of anything JSON can hold. `localStorage` doesn't work in a plugin |
 | `await lumen.load()` | The value you saved, or `null` |
-| `await lumen.say(text)` | A short note in the corner, under your plugin's name. One every 5 seconds, 160 letters |
+| `await lumen.say(text)` | A short note in the corner, under your plugin's name. 160 letters at most. One that comes within 5 seconds of the last is left out |
 | `lumen.colour(name)` | A colour of the theme on screen, for a canvas |
 | `lumen.lightColour(light)` | The colour of a star that bright |
 
@@ -107,6 +107,7 @@ Because of the box, a few habits from ordinary pages don't work. Lumen tells you
 - One plain `<script>` or several, but no `src=` and no `type="module"`.
 - `addEventListener`, not `onclick="..."`.
 - No links to other pages, pop-ups, `alert` or workers.
+- A script that never lets go, like an endless loop, is stopped after about 20 seconds. Pause and resume the plugin to start it again.
 - While your room is closed, the browser slows your timers to about once a second. Count time with `Date.now()`, not by counting ticks.
 
 If your plugin doesn't start, open the file in a browser and look at its console: a typing mistake in the script shows up there.
