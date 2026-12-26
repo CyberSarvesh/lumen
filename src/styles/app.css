@@ -996,10 +996,10 @@ input[type="range"]:disabled {
   opacity: 0;
 }
 
-/* A few words from a plugin, always under its name. */
+/* A few words from a plugin, always under its name. Over the review screen, where stars brighten. */
 .plugin-note-spot {
   position: fixed;
-  z-index: 70;
+  z-index: 90;
   right: 20px;
   bottom: 20px;
 }
@@ -8222,6 +8222,7 @@ mark.find {
 }
 .set-row-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
