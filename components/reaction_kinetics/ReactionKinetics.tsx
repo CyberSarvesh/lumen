@@ -264,6 +264,17 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
         ctx.fill();
       }
       ctx.font = '11px "JetBrains Mono", monospace';
+      // The labels sit on a patch of the background, so no particle covers or joins them.
+      const conditions = `${c.T} K${c.catalyst ? " · catalyst" : ""}`;
+      const patch = (x: number, y: number, w: number) => {
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, 20, 5);
+        ctx.fill();
+      };
+      const cw = ctx.measureText(conditions).width;
+      patch(pad + 5, pad + 5, 72);
+      patch(W - pad - 14 - cw, H - pad - 22, cw + 12);
       ctx.textAlign = "left";
       const legend = (x: number, col: string, label: string) => {
         ctx.fillStyle = col;
@@ -277,7 +288,7 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
       legend(pad + 46, colB, "B");
       ctx.textAlign = "right";
       ctx.fillStyle = faint;
-      ctx.fillText(`${c.T} K${c.catalyst ? " · catalyst" : ""}`, W - pad - 8, H - pad - 8);
+      ctx.fillText(conditions, W - pad - 8, H - pad - 8);
     }
 
     // The concentration graph.
