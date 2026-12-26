@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { boxScript, buildBox, SANDBOX } from "../plugins/box";
-import { readPlugin, validId, type Plugin } from "../plugins/file";
+import { ABILITIES, EVENTS, ICONS, readPlugin, validId, type Plugin } from "../plugins/file";
 import { limiter, mapFor, newsBetween, plain, readAsk } from "../plugins/host";
 import type { ConceptNode, FullGraphResponse } from "../../types/lumen";
+import guide from "../../../plugins/README.md?raw";
 import indexHtml from "../../../index.html?raw";
 import tauriConf from "../../../src-tauri/tauri.conf.json?raw";
 
@@ -62,6 +63,13 @@ describe("the plugins that come with Lumen", () => {
   it.each(Object.entries(files))("%s can be added", (path, text) => {
     expect(problems(text)).toBe("");
     expect(path.split("/").pop(), "a plugin's file is named after its id").toBe(`${read(text).id}.plugin.html`);
+  });
+  it("the one in the guide works as it is", () => {
+    const example = guide.replace(/\r\n/g, "\n").match(/```html\n([\s\S]*?)```/)![1];
+    expect(problems(example)).toBe("");
+  });
+  it("the guide lists every event, ability and icon", () => {
+    for (const word of [...Object.keys(EVENTS), ...Object.keys(ABILITIES), ...ICONS]) expect(guide).toContain(`\`${word}\``);
   });
   it("has at least one", () => expect(Object.keys(files).length).toBeGreaterThan(0));
 });
