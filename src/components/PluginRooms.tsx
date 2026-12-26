@@ -37,6 +37,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
   /** Why there is nothing to see, when there isn't. */
   const [down, setDown] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const loads = useRef(0);
   const live = useRef({ open, graph });
   live.current = { open, graph };
 
@@ -55,6 +56,7 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
     let gone = false;
     setReady(false);
     setDown(null);
+    loads.current = 0;
     boxFonts()
       .then((fonts) => buildBox(plugin, themeNow(), fonts))
       .then(
@@ -166,7 +168,18 @@ const PluginBox: React.FC<BoxProps> = ({ plugin, open, graph, news, picked, onSa
   return (
     <div className="plugin-room" hidden={!open}>
       {page && (
-        <iframe ref={frame} title={`${plugin.name}, a plugin`} sandbox={SANDBOX} srcDoc={page} referrerPolicy="no-referrer" className={ready ? "" : "is-starting"} />
+        <iframe
+          ref={frame}
+          title={`${plugin.name}, a plugin`}
+          sandbox={SANDBOX}
+          srcDoc={page}
+          referrerPolicy="no-referrer"
+          className={ready ? "" : "is-starting"}
+          onLoad={() => {
+            // One page, once: the guards stop it from arriving anywhere else.
+            if (++loads.current > 1) stop("It was stopped because it tried to go to another page.");
+          }}
+        />
       )}
       {down && (
         <div className="stage-empty">
@@ -184,27 +197,27 @@ const NOTE_MS = 8000;
 
 interface PluginRoomsProps extends Pick<BoxProps, "graph" | "picked" | "onTrouble"> {
   running: Plugin[];
-  /** Changes when a different map takes this one's place, which is not news. */
-  mapGen: number;
+  /** A different map is taking this one's place, so what changes is not news. */
+  swapping: boolean;
   /** Counts lessons begun. */
   lessons: number;
   /** The id of the plugin whose room is on screen. */
   open: string | null;
 }
 
-export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, graph, picked, mapGen, lessons, onTrouble }) => {
+export const PluginRooms: React.FC<PluginRoomsProps> = ({ running, open, graph, picked, swapping, lessons, onTrouble }) => {
   const [news, setNews] = useState<News[]>([]);
   const [note, setNote] = useState<{ from: string; text: string } | null>(null);
   const onSay = useCallback((from: string, text: string) => setNote({ from, text }), []);
 
-  const last = useRef({ graph, mapGen, lessons });
+  const last = useRef({ graph, swapping, lessons });
   useEffect(() => {
     const was = last.current;
-    last.current = { graph, mapGen, lessons };
-    const found: News[] = was.graph && graph && was.graph !== graph && was.mapGen === mapGen ? newsBetween(was.graph, graph) : [];
+    last.current = { graph, swapping, lessons };
+    const found: News[] = was.graph && graph && was.graph !== graph && !was.swapping && !swapping ? newsBetween(was.graph, graph) : [];
     if (lessons > was.lessons) found.push({ event: "lesson-started", data: null });
     if (found.length) setNews(found);
-  }, [graph, mapGen, lessons]);
+  }, [graph, swapping, lessons]);
 
   useEffect(() => {
     if (!note) return;

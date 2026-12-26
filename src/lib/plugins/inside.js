@@ -60,6 +60,18 @@
     true
   );
 
+  // Following a link would only leave an empty room: the box can't go anywhere.
+  window.addEventListener(
+    "click",
+    (e) => {
+      const a = e.target instanceof Element && e.target.closest("a[href]");
+      if (!a || a.getAttribute("href").startsWith("#")) return;
+      e.preventDefault();
+      trouble("It has a link, and a plugin can't open links.");
+    },
+    true
+  );
+
   const colour = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
   window.lumen = Object.freeze({
     /** Hear about something: a reaction, or room-opened, room-closed, map-changed, theme-changed. */

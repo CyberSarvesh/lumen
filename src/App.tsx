@@ -184,7 +184,7 @@ export const App: React.FC = () => {
   const [pack, setPack] = useState<PackId>(() => currentPack().id);
   const [dataGen, setDataGen] = useState(0);
   // For plugins: a new map is not news, and a lesson beginning is.
-  const [mapGen, setMapGen] = useState(0);
+  const [swapping, setSwapping] = useState(false);
   const [lessonsBegun, setLessonsBegun] = useState(0);
   // Browser preview only: the scripted demo tutor answers in the lesson (on unless turned off).
   const [demoTutor, setDemoTutor] = useState(() => !desktop && localStorage.getItem(DEMO_TUTOR_KEY) !== "off");
@@ -482,11 +482,15 @@ export const App: React.FC = () => {
   /** Begin (or begin again) as a blank or sample learner: nothing of the old map lingers. */
   const begin = useCallback(
     async (kind: "blank" | "sample") => {
-      const g = await api.startLearner(kind);
-      await newLesson();
-      setFocusId(null);
-      setGraph(g);
-      setMapGen((n) => n + 1);
+      setSwapping(true);
+      try {
+        const g = await api.startLearner(kind);
+        await newLesson();
+        setFocusId(null);
+        setGraph(g);
+      } finally {
+        setSwapping(false);
+      }
       setStartState(kind);
       setStartingOver(false);
       setView("map");
@@ -1354,7 +1358,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Beside the stage, not in it, so a plugin keeps running while you are in another room. */}
-      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} picked={picked} mapGen={mapGen} lessons={lessonsBegun} onTrouble={plugins.setTrouble} />
+      <PluginRooms running={plugins.running} open={openRoom?.id ?? null} graph={graph} picked={picked} swapping={swapping} lessons={lessonsBegun} onTrouble={plugins.setTrouble} />
 
       {showTour && view === "map" && graph && startState && startState !== "pending" && !startingOver && !showReview && !showSettings && (
         <WelcomeTour onDone={() => setShowTour(false)} />
