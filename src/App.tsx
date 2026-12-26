@@ -382,7 +382,6 @@ export const App: React.FC = () => {
         const [pages, keyStat] = await Promise.all([api.listNotes(), api.getApiKeyStatus()]);
         setNotes(pages);
         setApiKeyStatus(keyStat);
-        if (!keyStat.configured) setShowSettings(true);
         // Pick the lesson up where it was left.
         const lesson = await api.getLesson();
         const kept = readSavedLesson();
