@@ -37,6 +37,11 @@ describe("study together", () => {
     expect(ids(r.youTeach)).toEqual(["wide", "under", "near", "far"]);
   });
 
+  it("offers ideas on your own map before ones that aren't", () => {
+    const r = compare(graph([c("a", 0.6)]), file([i("x", 1, { on_map: undefined }), i("a", 0.7)]));
+    expect(ids(r.theyTeach)).toEqual(["a", "their:X"]);
+  });
+
   it("doesn't have you teach something you have mixed up", () => {
     const r = compare(graph([c("a", 0.9, 1)]), file([i("a", 0.1)]));
     expect([ids(r.groups.you), r.youTeach]).toEqual([["a"], []]);

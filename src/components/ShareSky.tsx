@@ -15,6 +15,7 @@ interface ShareSkyProps {
   growth: Growth;
   subject: string | null;
   onClose: () => void;
+  onStudy?: () => void;
 }
 
 const today = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -24,7 +25,7 @@ const stamp = () => {
 };
 
 /** Your map as a picture or a short film, to keep or to show someone. */
-export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onClose }) => {
+export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onClose, onStudy }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [shape, setShape] = useState<PictureShape>("tall");
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
@@ -180,6 +181,11 @@ export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onCl
               </button>
             )}
           </p>
+          {onStudy && (
+            <button type="button" className="link-btn share-study" disabled={!!busy} onClick={onStudy}>
+              Compare maps with a friend
+            </button>
+          )}
         </div>
       </div>
     </div>

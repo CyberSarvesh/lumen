@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Settings, Share2, Sparkles } from "lucide-react";
+import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Settings, Share2, Sparkles, Users } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById } from "@components/index";
@@ -47,6 +47,7 @@ const LessonView = lazy(() => import("./components/LessonView").then((m) => ({ d
 const NotesView = lazy(() => import("./components/NotesView").then((m) => ({ default: m.NotesView })));
 const VaultView = lazy(() => import("./components/VaultView").then((m) => ({ default: m.VaultView })));
 const OpenPack = lazy(() => import("./components/OpenPack").then((m) => ({ default: m.OpenPack })));
+const StudyTogether = lazy(() => import("./components/StudyTogether").then((m) => ({ default: m.StudyTogether })));
 const MakePack = lazy(() => import("./components/MakePack").then((m) => ({ default: m.MakePack })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
@@ -163,6 +164,7 @@ export const App: React.FC = () => {
   const [mappingDocument, setMappingDocument] = useState<"add" | "fresh" | null>(null);
   const [openingPack, setOpeningPack] = useState<"add" | "fresh" | null>(null);
   const [makingPack, setMakingPack] = useState(false);
+  const [studying, setStudying] = useState(false);
   const [showTour, setShowTour] = useState(() => !localStorage.getItem(TOURED_KEY));
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
@@ -1068,7 +1070,8 @@ export const App: React.FC = () => {
         ? [{ id: "bring-notes", group: "Do", icon: <FolderInput {...ICON} />, label: "Bring your notes from a folder", run: () => setBringingNotes(true) },
             { id: "map-document", group: "Do", icon: <FileText {...ICON} />, label: "Map a syllabus or PDF", run: () => mapDocument("add") },
             { id: "open-pack", group: "Do", icon: <PackageOpen {...ICON} />, label: "Add a map pack", run: () => setOpeningPack("add") },
-            ...(hasMap ? [{ id: "make-pack", group: "Do" as const, icon: <Package {...ICON} />, label: "Make a map pack to share", run: () => setMakingPack(true) }] : [])]
+            ...(hasMap ? [{ id: "make-pack", group: "Do" as const, icon: <Package {...ICON} />, label: "Make a map pack to share", run: () => setMakingPack(true) },
+                { id: "study-together", group: "Do" as const, icon: <Users {...ICON} />, label: "Study together: compare maps with a friend", run: () => setStudying(true) }] : [])]
         : []),
       { id: "go-map", group: "Go to", icon: <Orbit {...ICON} />, label: "Your map", hint: "Ctrl+1", run: () => setView("map") },
       { id: "go-lesson", group: "Go to", icon: <BookOpen {...ICON} />, label: "The lesson", hint: "Ctrl+2", run: () => setView("lesson") },
@@ -1187,6 +1190,7 @@ export const App: React.FC = () => {
               selectRequest={mapSelect}
               history={history}
               showRequest={mapShow}
+              onStudy={desktop ? () => setStudying(true) : undefined}
               onShown={() => setMapShow(null)}
               onReview={() => setShowReview(true)}
               onRemoveIdea={removeIdea}
@@ -1335,6 +1339,20 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
+      {studying && graph && (
+        <Suspense fallback={null}>
+          <StudyTogether
+            graph={graph}
+            onClose={() => setStudying(false)}
+            onShowIdea={(id) => {
+              setStudying(false);
+              setView("map");
+              setMapSelect({ id, n: Date.now() });
+            }}
+          />
+        </Suspense>
+      )}
+
       {makingPack && graph && (
         <Suspense fallback={null}>
           <MakePack graph={graph} onClose={() => setMakingPack(false)} />
@@ -1428,6 +1446,14 @@ export const App: React.FC = () => {
               ? () => {
                   setShowSettings(false);
                   setMakingPack(true);
+                }
+              : undefined
+          }
+          onStudy={
+            hasMap
+              ? () => {
+                  setShowSettings(false);
+                  setStudying(true);
                 }
               : undefined
           }

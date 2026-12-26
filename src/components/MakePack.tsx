@@ -5,17 +5,16 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import type { FullGraphResponse } from "../types/lumen";
 import { api } from "../lib/tauri";
-import { SUBJECTS, subjectShort } from "../lib/subjects";
+import { subjectShort } from "../lib/subjects";
 import { linksAmong, missingFoundations } from "../lib/mapPacks";
 import { PACKS_PAGE } from "./OpenPack";
+import { PickFilter, PickList, usePicks } from "./IdeaPicker";
 
 interface MakePackProps {
   graph: FullGraphResponse;
   onClose: () => void;
 }
 
-/** Among the subjects to show: only what is going in the file. */
-const TICKED = "ticked";
 /** Characters a description can have in a pack: ABOUT in graph/map_pack.rs. */
 const MOST = 300;
 
@@ -25,10 +24,9 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
   const [title, setTitle] = useState("");
   const [by, setBy] = useState("");
   const [about, setAbout] = useState("");
-  const [on, setOn] = useState<ReadonlySet<string>>(new Set());
+  const picks = usePicks(graph.concepts);
+  const { on } = picks;
   const [words, setWords] = useState<Record<string, string>>({});
-  const [subject, setSubject] = useState("");
-  const [search, setSearch] = useState("");
   const [saved, setSaved] = useState<[path: string, problems: string[]] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,18 +42,7 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose, busy]);
 
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return graph.concepts.filter((c) => (!subject || (subject === TICKED ? on.has(c.id) : c.subject === subject)) && (!q || c.name.toLowerCase().includes(q)));
-  }, [graph.concepts, subject, search, on]);
-  const allShown = shown.length > 0 && shown.every((c) => on.has(c.id));
   const under = useMemo(() => missingFoundations(graph.edges, on), [graph.edges, on]);
-  const toggle = (ids: string[], want: boolean) =>
-    setOn((s) => {
-      const next = new Set(s);
-      for (const id of ids) want ? next.add(id) : next.delete(id);
-      return next;
-    });
 
   const save = async () => {
     setBusy(true);
@@ -92,54 +79,31 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
                 <input type="text" value={by} maxLength={80} placeholder="Made by (optional, public)" aria-label="Made by" onChange={(e) => setBy(e.target.value)} />
               </div>
               <input type="text" value={about} maxLength={600} placeholder="Who it is for and what it covers" aria-label="What it covers" onChange={(e) => setAbout(e.target.value)} />
-              <div className="pack-filter">
-                <input type="text" value={search} placeholder="Find an idea" aria-label="Find an idea" onChange={(e) => setSearch(e.target.value)} />
-                <select value={subject} aria-label="Subject" onChange={(e) => setSubject(e.target.value)}>
-                  <option value="">All subjects</option>
-                  <option value={TICKED}>Ticked ideas</option>
-                  {SUBJECTS.filter((s) => graph.concepts.some((c) => c.subject === s.id)).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.short}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="btn btn-sm" disabled={!shown.length} onClick={() => toggle(shown.map((c) => c.id), !allShown)}>
-                  {allShown ? "Untick these" : `Tick these ${shown.length}`}
-                </button>
-              </div>
+              <PickFilter picks={picks} />
             </div>
-            <ul className="bring-list">
-              {shown.map((c) => {
-                const ticked = on.has(c.id);
-                return (
-                  <li key={c.id} className={ticked ? "is-on" : ""}>
-                    <div className="pack-idea">
-                      <label>
-                        <input type="checkbox" checked={ticked} disabled={busy} onChange={() => toggle([c.id], !ticked)} />
-                        <span>
-                          <strong>{c.name}</strong>
-                          {!ticked && <small className="doc-about">{c.description}</small>}
-                        </span>
-                      </label>
-                      {ticked && (
-                        <textarea
-                          rows={2}
-                          maxLength={MOST}
-                          value={words[c.id] ?? c.description}
-                          disabled={busy}
-                          aria-label={`What the pack says about ${c.name}`}
-                          onChange={(e) => setWords((w) => ({ ...w, [c.id]: e.target.value }))}
-                        />
-                      )}
-                      {ticked && [...(words[c.id] ?? c.description)].length > MOST && (
-                        <small className="pack-long">Too long: a pack keeps the first {MOST} characters.</small>
-                      )}
-                    </div>
-                    <em>{subjectShort(c.subject)}</em>
-                  </li>
-                );
-              })}
-            </ul>
+            <PickList
+              picks={picks}
+              busy={busy}
+              about={(c, ticked) => !ticked && <small className="doc-about">{c.description}</small>}
+              extra={(c, ticked) =>
+                ticked && (
+                  <>
+                    <textarea
+                      rows={2}
+                      maxLength={MOST}
+                      value={words[c.id] ?? c.description}
+                      disabled={busy}
+                      aria-label={`What the pack says about ${c.name}`}
+                      onChange={(e) => setWords((w) => ({ ...w, [c.id]: e.target.value }))}
+                    />
+                    {[...(words[c.id] ?? c.description)].length > MOST && (
+                      <small className="pack-long">Too long: a pack keeps the first {MOST} characters.</small>
+                    )}
+                  </>
+                )
+              }
+              side={(c) => <em>{subjectShort(c.subject)}</em>}
+            />
           </>
         )}
 
@@ -177,10 +141,9 @@ export const MakePack: React.FC<MakePackProps> = ({ graph, onClose }) => {
           </span>
           {!saved && under.length > 0 && (
             <button type="button" className="btn btn-sm" disabled={busy} title="Without them, those links are left out of the file" onClick={() => {
-              toggle(under, true);
+              picks.toggle(under, true);
               // They are going in the file, so show them.
-              setSearch("");
-              setSubject(TICKED);
+              picks.showTicked();
             }}>
               Add {plural(under.length, "idea")} these rest on
             </button>

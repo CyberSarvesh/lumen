@@ -8918,6 +8918,164 @@ mark.find {
   overflow-y: auto;
 }
 
+/* Study together. */
+.study-make {
+  border-style: solid;
+}
+.study-level b {
+  display: inline-block;
+  min-width: 38px;
+  color: var(--text-soft);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.share-study {
+  margin-top: auto;
+}
+.two {
+  display: flex;
+  flex-direction: column;
+  width: min(1240px, 95vw);
+  height: min(800px, 93vh);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sheet);
+  background: var(--bg);
+  box-shadow: var(--elev-3);
+  animation: sheet-in 460ms var(--spring) both;
+}
+.two:focus {
+  outline: none;
+}
+.two-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  min-height: 0;
+}
+.two-sky {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.two-sky canvas {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.two-key {
+  padding: 8px 24px 14px;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.two-halves {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 1px solid var(--text-soft);
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--k5000) 50%, transparent 50%);
+  vertical-align: -1px;
+}
+.two-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+.two-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.two-groups button {
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.two-groups b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.two-groups button:hover,
+.two-groups button.is-on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.two-groups button.is-on {
+  background: var(--accent-soft);
+}
+.two-lists {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 18px;
+  overflow-y: auto;
+}
+.two-lists p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.two-lists p.two-headline {
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 20px;
+  line-height: 1.35;
+}
+.two-lists h4 {
+  margin: 0 0 6px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 560;
+}
+.two-lists ul:not(.pack-problems ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.two-lists li button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: calc(100% + 20px);
+  margin-inline: -10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.two-lists li button strong {
+  font-weight: 560;
+}
+.two-lists li button:hover,
+.two-lists li button.is-on {
+  background: var(--accent-soft);
+}
+.two-lists li small {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
 .lookup-sources {
   margin: 18px 0 4px;
   padding-left: 14px;

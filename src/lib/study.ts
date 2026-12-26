@@ -80,7 +80,7 @@ export function compare(graph: FullGraphResponse, study: StudyFile): Comparison 
     groups,
     shared: byId.size,
     youTeach: rank(groups.you.filter((i) => !mixed.has(i.id)), (i) => [missing(i, "theirs"), i.theirs! - i.mine!]),
-    theyTeach: rank(groups.them, (i) => [missing(i, "mine"), (i.mine ?? 0) - i.theirs!]),
+    theyTeach: rank(groups.them, (i) => [missing(i, "mine"), i.mine === null ? 1 : 0, (i.mine ?? 0) - i.theirs!]),
     together: rank(groups.neither.filter((i) => i.mine !== null), (i) => [missing(i, "mine") + missing(i, "theirs"), -i.importance]),
   };
 }

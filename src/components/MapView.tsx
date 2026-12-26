@@ -52,6 +52,8 @@ interface MapViewProps {
   history?: MasteryPoint[];
   /** Replay or share the map from outside (Ctrl+K). */
   showRequest?: "grow" | "share" | null;
+  /** Compare maps with a friend. Desktop only. */
+  onStudy?: () => void;
   /** That request has been taken up. */
   onShown?: () => void;
   /** Open the review room for fading ideas. */
@@ -97,6 +99,7 @@ export const MapView: React.FC<MapViewProps> = ({
   history,
   showRequest,
   onShown,
+  onStudy,
   onReview,
   onRemoveIdea,
 }) => {
@@ -813,6 +816,13 @@ export const MapView: React.FC<MapViewProps> = ({
           growth={growth}
           subject={subject ? (SUBJECTS.find((s) => s.id === subject)?.label ?? null) : null}
           onClose={() => setSharing(false)}
+          onStudy={
+            onStudy &&
+            (() => {
+              setSharing(false);
+              onStudy();
+            })
+          }
         />
       )}
 
