@@ -176,7 +176,8 @@ export const TwoSkies: React.FC<TwoSkiesProps> = ({ graph, friend, onBack, onClo
               style={{ cursor: over ? "pointer" : undefined }}
               onPointerMove={(e) => setOver(under(e))}
               onPointerLeave={() => setOver(null)}
-              onClick={(e) => setChosen(under(e))}
+              // Clicks come in whole pixels, so at a star's edge the hover knows better.
+              onClick={(e) => setChosen(under(e) ?? over)}
             />
             <div className="two-key">
               <span className="two-halves" aria-hidden="true" />
