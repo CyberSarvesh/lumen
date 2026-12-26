@@ -9,6 +9,7 @@ import type {
   MapPack,
   MapProposal,
   PackIdea,
+  StudyFile,
   ProposedIdea,
   LlmProvider,
   ProviderSettings,
@@ -239,6 +240,9 @@ export const api = {
   /** Resolves with where the file went, and what had to be cut or left out. */
   saveMapPack: (title: string, by: string, about: string, ideas: { id: string; about: string }[]) =>
     invoke<[string, string[]]>("save_map_pack", { title, by, about, ideas }),
+  /** Desktop only: a friend's levels, to compare. Nothing of it is kept. */
+  readStudy: (text: string) => invoke<StudyFile>("read_study", { text }),
+  saveStudy: (name: string, ideas: string[]) => invoke<[string, string[]]>("save_study", { name, ideas }),
   listAddedPacks: () => invoke<{ title: string; ideas: number }[]>("list_added_packs"),
   /** Resolves with how many ideas went and how many stayed. */
   removeMapPack: (title: string) => invoke<[number, number]>("remove_map_pack", { title }),

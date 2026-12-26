@@ -19,9 +19,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The format this version of Lumen reads and writes.
 const FORMAT: u64 = 1;
-const MOST_IDEAS: usize = 300;
-const MOST_BYTES: usize = 1024 * 1024;
-const NAME: usize = 80;
+pub(super) const MOST_IDEAS: usize = 300;
+pub(super) const MOST_BYTES: usize = 1024 * 1024;
+pub(super) const NAME: usize = 80;
 const ABOUT: usize = 300;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -111,7 +111,7 @@ pub struct AddedPack {
 
 /// One line of visible text: no line breaks, no control characters, and none
 /// of the marks that can hide text or show it in another order.
-fn tidy(s: &str, most: usize) -> String {
+pub(super) fn tidy(s: &str, most: usize) -> String {
     let seen: String = s
         .chars()
         .filter(|c| c.is_whitespace() || !c.is_control())
@@ -125,6 +125,7 @@ pub fn read(text: &str, known: &[ConceptNode]) -> Result<Pack> {
     ensure!(text.len() <= MOST_BYTES, "This file is too big to be a map pack.");
     let file: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
         .map_err(|e| anyhow!("This isn't a map pack Lumen can read. The problem is on line {}: {e}", e.line()))?;
+    ensure!(file.get("lumen_study").is_none(), "This is a friend's study file, not a map pack. Open it with Study together.");
     match file.get("lumen_pack").and_then(|v| v.as_u64()) {
         Some(FORMAT) => {}
         Some(v) if v > FORMAT => bail!("This pack was made for a newer version of Lumen. Update Lumen to open it."),
@@ -157,7 +158,7 @@ pub fn read(text: &str, known: &[ConceptNode]) -> Result<Pack> {
 
 /// Keep what makes sense, and say what didn't. Ideas already on the map are
 /// matched by name and stay as they are: nothing new goes underneath them.
-fn check(ideas: Vec<PackIdea>, known: &[ConceptNode]) -> (Vec<PackIdea>, Vec<String>) {
+pub(super) fn check(ideas: Vec<PackIdea>, known: &[ConceptNode]) -> (Vec<PackIdea>, Vec<String>) {
     let mut problems = Vec::new();
     let map: HashMap<String, &ConceptNode> = known.iter().map(|c| (key(&c.name), c)).collect();
     let mut names: HashMap<String, String> = map.iter().map(|(k, c)| (k.clone(), c.name.clone())).collect();
@@ -170,7 +171,7 @@ fn check(ideas: Vec<PackIdea>, known: &[ConceptNode]) -> (Vec<PackIdea>, Vec<Str
             continue;
         }
         if !here.insert(key(&name)) {
-            problems.push(format!("{name} is in the pack twice. Only the first is kept."));
+            problems.push(format!("{name} is in the file twice. Only the first is kept."));
             continue;
         }
         if tidy(&i.name, NAME + 1) != name {
@@ -205,7 +206,7 @@ fn check(ideas: Vec<PackIdea>, known: &[ConceptNode]) -> (Vec<PackIdea>, Vec<Str
                 let wanted = tidy(&wanted, NAME);
                 let to = key(&wanted);
                 let Some(name) = names.get(&to).cloned() else {
-                    problems.push(format!("{} {reads} {wanted}, which isn't in the pack or on your map. That link is left out.", i.name));
+                    problems.push(format!("{} {reads} {wanted}, which isn't in the file or on your map. That link is left out.", i.name));
                     continue;
                 };
                 // A link needs a new idea in it, and nothing goes under an old one.

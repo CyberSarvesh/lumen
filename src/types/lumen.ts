@@ -203,6 +203,26 @@ export interface MapPack {
   problems: string[];
 }
 
+/** How well someone knows an idea they chose to share. */
+export interface StudyIdea {
+  name: string;
+  subject: string;
+  /** How brightly it is lit on their map, 0 to 1. */
+  lit: number;
+  rests_on?: string[];
+  /** Its id, when it is on your map too. */
+  on_map?: string;
+}
+
+/** A friend's study file, matched to your map. */
+export interface StudyFile {
+  name: string;
+  /** YYYY-MM-DD, or empty. */
+  made: string;
+  ideas: StudyIdea[];
+  problems: string[];
+}
+
 /** Other AI apps using this map, over MCP. */
 export interface AiAppsStatus {
   on: boolean;

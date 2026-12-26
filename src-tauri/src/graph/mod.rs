@@ -5,6 +5,7 @@ pub mod outline;
 pub mod notes;
 pub mod packs;
 pub mod start;
+pub mod study;
 pub mod tools;
 pub mod types;
 pub mod vector;

@@ -13,7 +13,7 @@ pub fn folder() -> Result<PathBuf> {
     pick(std::env::var("LUMEN_HOME").ok(), "pictures", dirs::picture_dir()).ok_or_else(|| anyhow!("No Pictures folder was found"))
 }
 
-/// Where the map packs a learner makes are saved.
+/// Where the map packs and study files a learner makes are saved.
 pub fn packs_folder() -> Result<PathBuf> {
     pick(std::env::var("LUMEN_HOME").ok(), "packs", dirs::document_dir()).ok_or_else(|| anyhow!("No Documents folder was found"))
 }
@@ -31,6 +31,13 @@ pub fn save_pack(dir: &Path, title: &str, text: &str) -> Result<PathBuf> {
     let named = title.chars().any(|c| c.is_ascii_alphanumeric());
     let stem = if named { crate::storage::vault::slugify(title) } else { "map-pack".into() };
     save_new(dir, &stem, "lumen.json", text.as_bytes())
+}
+
+/// Save a study file in `dir`, named after the person.
+pub fn save_study(dir: &Path, name: &str, text: &str) -> Result<PathBuf> {
+    let named = name.chars().any(|c| c.is_ascii_alphanumeric());
+    let stem = if named { crate::storage::vault::slugify(name) } else { "my-map".into() };
+    save_new(dir, &stem, "study.json", text.as_bytes())
 }
 
 /// Save under a plain name in `dir`, never over a file that is already there.

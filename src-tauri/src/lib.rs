@@ -602,6 +602,21 @@ fn save_map_pack(state: State<AppState>, title: String, by: String, about: Strin
     storage::shares::save_pack(&dir, &title, &text).map(|p| (p.display().to_string(), problems)).map_err(|e| e.to_string())
 }
 
+/// Read a friend's study file against this map. Changes nothing.
+#[tauri::command]
+fn read_study(state: State<AppState>, text: String) -> Result<graph::study::Study, String> {
+    let known = state.store.get_full_graph(None).map_err(|e| e.to_string())?.concepts;
+    graph::study::read(&text, &known).map_err(|e| e.to_string())
+}
+
+/// Save how well the chosen ideas are known, for a friend. Returns where it went, and what was left out.
+#[tauri::command]
+fn save_study(state: State<AppState>, name: String, ideas: Vec<String>) -> Result<(String, Vec<String>), String> {
+    let (text, problems) = state.store.write_study(&name, &ideas).map_err(|e| e.to_string())?;
+    let dir = storage::shares::packs_folder().map_err(|e| e.to_string())?;
+    storage::shares::save_study(&dir, &name, &text).map(|p| (p.display().to_string(), problems)).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn list_added_packs(state: State<AppState>) -> Result<Vec<graph::map_pack::AddedPack>, String> {
     state.store.added_packs().map_err(|e| e.to_string())
@@ -930,6 +945,8 @@ pub fn run() {
             read_map_pack,
             add_map_pack,
             save_map_pack,
+            read_study,
+            save_study,
             list_added_packs,
             remove_map_pack,
             open_packs_folder,
