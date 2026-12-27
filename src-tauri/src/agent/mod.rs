@@ -462,6 +462,9 @@ pub(crate) fn run_tool(
         "record_misconception" => {
             let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
             let stmt = input.get("statement").and_then(|v| v.as_str()).unwrap_or("");
+            if store.is_disputed(cid, stmt) {
+                return (json!({ "status": "not recorded", "note": "The learner has said this isn't what they think. Take their word for it, and teach the difference if it still matters." }), false);
+            }
             store.record_misconception(cid, stmt).map(|r| {
                 tell(
                     "graph:updated",

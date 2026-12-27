@@ -1,3 +1,4 @@
+pub mod disputes;
 pub mod fading;
 pub mod import;
 pub mod kept;

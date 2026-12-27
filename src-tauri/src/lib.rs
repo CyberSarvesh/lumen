@@ -380,6 +380,8 @@ async fn send_tutor_message(
         },
     );
 
+    let known_mix_ups = state.store.mix_up_ids().unwrap_or_default();
+    let said = message.clone();
     let history = {
         let mut conv = state.conversation.lock().map_err(|e| e.to_string())?;
         conv.push(ChatMessage {
@@ -417,6 +419,10 @@ async fn send_tutor_message(
         recent_events,
     )
     .await;
+    // So "Why does Lumen think this?" can show what was really said.
+    if let Err(e) = state.store.keep_their_words(&known_mix_ups, &said) {
+        eprintln!("[lumen] could not keep what a mix-up came from: {e}");
+    }
 
     match updated {
         Ok(mut new_history) => {
@@ -507,6 +513,20 @@ fn submit_check_answer(
         }),
     );
     Ok(outcome)
+}
+
+/// What a mix-up was recorded from: the question, and the learner's own words.
+#[tauri::command]
+fn mix_up_reason(state: State<AppState>, id: String) -> Result<graph::disputes::Reason, String> {
+    state.store.mix_up_reason(&id).map_err(|e| e.to_string())
+}
+
+/// "That's not what I think": take a mix-up off the map, or put it back.
+#[tauri::command]
+fn dispute_mix_up(app: AppHandle, state: State<AppState>, id: String, disputed: bool) -> Result<(), String> {
+    state.store.dispute_mix_up(&id, disputed).map_err(|e| e.to_string())?;
+    let _ = app.emit("graph:updated", json!({ "reason": "misconception_disputed" }));
+    Ok(())
 }
 
 /// Explain it back: grade an explanation of a vault note, written from memory,
@@ -1050,6 +1070,8 @@ pub fn run() {
             get_start_state,
             start_learner,
             holds_their_work,
+            mix_up_reason,
+            dispute_mix_up,
             get_kept_map,
             bring_back_map,
             get_mcp_status,

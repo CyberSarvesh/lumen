@@ -113,6 +113,13 @@ pub fn build_system_prompt(
                 ));
             }
         }
+        let disputed = store.disputed_mix_ups().unwrap_or_default();
+        if !disputed.is_empty() {
+            graph_ctx.push_str("- **Not what they think** (you or a card recorded these and the learner said no: take their word for it, and don't record them again unless they say it plainly themselves):\n");
+            for (idea, statement) in disputed.iter().take(8) {
+                graph_ctx.push_str(&format!("  - on `{idea}`: \"{statement}\"\n"));
+            }
+        }
         if !recall.due_concepts.is_empty() {
             let due_list: Vec<String> = recall
                 .due_concepts
