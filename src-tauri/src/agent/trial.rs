@@ -315,6 +315,17 @@ mod tests {
     }
 
     #[test]
+    fn every_card_is_marked_as_it_should_be() {
+        let wrong: Vec<String> = run_cards()
+            .unwrap()
+            .into_iter()
+            .filter(|(c, marked, mix_up)| *marked != c.marked || *mix_up != c.mix_up)
+            .map(|(c, marked, mix_up)| format!("{}: {marked}, mix-up {mix_up}", c.id))
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
     fn a_row_says_what_was_missed_and_what_was_made_up() {
         let all = said();
         let case = |id: &str| all.iter().find(|c| c.id == id).unwrap();
