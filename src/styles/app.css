@@ -8536,6 +8536,39 @@ mark.find {
   font-size: 13px;
 }
 
+.mix-up-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.mix-up-do .link-btn {
+  margin-left: 0;
+  color: var(--shadow-text);
+}
+
+.mix-up-why {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--shadow) 30%, transparent);
+  color: var(--text-soft);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.mix-up-why p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.mix-up-gone {
+  margin: 0 0 22px;
+  color: var(--text-soft);
+  font-size: 13.5px;
+}
+
 .inspector-more {
   margin-top: 26px;
   border-top: 1px solid var(--line);

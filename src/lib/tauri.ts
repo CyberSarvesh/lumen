@@ -269,6 +269,10 @@ export const api = {
   /** Ollama or LM Studio, if one is running on this computer, with the models that can teach. */
   findLocalModels: () => invoke<{ id: LlmProvider; label: string; models: string[] }[]>("find_local_models"),
   getStartState: () => invoke<StartState>("get_start_state"),
+  /** What a mix-up was recorded from. Desktop only, like the next one. */
+  mixUpReason: (id: string) => invoke<{ asked: string; said: string; at: string; via: string }>("mix_up_reason", { id }),
+  /** The learner says they don't think this (or, with false, puts it back). */
+  disputeMixUp: (id: string, disputed: boolean) => invoke<void>("dispute_mix_up", { id, disputed }),
   /** Whether starting over would put away anything of the learner's own. */
   holdsTheirWork: () => invoke<boolean>("holds_their_work"),
   /** The map from before the last time they started over. `at` is in seconds. */

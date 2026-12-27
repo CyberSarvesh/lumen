@@ -47,9 +47,11 @@ export const Inspector: React.FC<InspectorProps> = ({
 }) => {
   const [detail, setDetail] = useState<ConceptDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [takenOff, setTakenOff] = useState<{ id: string; idea: string } | null>(null);
   const [more, setMore] = useState(() => !!localStorage.getItem(MORE_KEY));
 
   const liveMastery = analysis.byId.get(conceptId)?.mastery;
+  const mixUps = analysis.byId.get(conceptId)?.unresolved_misconception_count;
   const inPreview = !isTauriRuntime();
   const knownLive = React.useRef(false);
   knownLive.current = analysis.byId.has(conceptId);
@@ -71,7 +73,7 @@ export const Inspector: React.FC<InspectorProps> = ({
     return () => {
       live = false;
     };
-  }, [conceptId, liveMastery]);
+  }, [conceptId, liveMastery, mixUps]);
 
   const derived = useMemo(() => {
     const up = walk(analysis, conceptId, "up");
@@ -135,16 +137,22 @@ export const Inspector: React.FC<InspectorProps> = ({
           <p className="inspector-desc">{c.description}</p>
 
           {open.map((m) => (
-            <div key={m.id} className="shadow-note">
-              <p className="shadow-note-head">The mix-up</p>
-              <p className="shadow-note-body"><MathText text={m.statement} /></p>
-              {derived.down.size > 0 && (
-                <p className="shadow-note-reach">
-                  {derived.down.size} other {derived.down.size === 1 ? "idea rests" : "ideas rest"} on this one.
-                </p>
-              )}
-            </div>
+            <MixUp
+              key={m.id}
+              id={m.id}
+              statement={m.statement}
+              above={derived.down.size}
+              onDisputed={() => setTakenOff({ id: m.id, idea: c.id })}
+            />
           ))}
+          {takenOff?.idea === c.id && (
+            <p className="mix-up-gone" role="status">
+              Taken off your map. The tutor will take your word for it.{" "}
+              <button type="button" className="link-btn" onClick={() => void api.disputeMixUp(takenOff.id, false).then(() => setTakenOff(null))}>
+                Put it back
+              </button>
+            </p>
+          )}
 
           <button type="button" className="btn btn-primary inspector-teach" disabled={!canTeach} onClick={() => onTeach(c.id, c.name)}>
             Teach me {c.name}
@@ -317,6 +325,63 @@ export const Inspector: React.FC<InspectorProps> = ({
         </div>
       )}
     </aside>
+  );
+};
+
+/** One belief Lumen thinks the learner holds: what it came from, and a way to say no. */
+const MixUp: React.FC<{ id: string; statement: string; above: number; onDisputed: () => void }> = ({ id, statement, above, onDisputed }) => {
+  const [why, setWhy] = useState<Awaited<ReturnType<typeof api.mixUpReason>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const attempt = (action: Promise<void>) => {
+    setError(null);
+    action.catch((e) => setError(String(e)));
+  };
+  return (
+    <div className="shadow-note">
+      <p className="shadow-note-head">The mix-up</p>
+      <p className="shadow-note-body">
+        <MathText text={statement} />
+      </p>
+      {above > 0 && (
+        <p className="shadow-note-reach">
+          {above} other {above === 1 ? "idea rests" : "ideas rest"} on this one.
+        </p>
+      )}
+      {why && (
+        <div className="mix-up-why">
+          {why.asked && (
+            <p>
+              Asked: <MathText text={why.asked} />
+            </p>
+          )}
+          <p>
+            {why.said ? (
+              <>
+                You said: <q>{why.said}</q>
+                {why.via && ` in ${why.via}`}, {fmtDate(why.at)}
+              </>
+            ) : (
+              `Recorded in a lesson on ${fmtDate(why.at)}, before Lumen kept the words it came from.`
+            )}
+          </p>
+        </div>
+      )}
+      {isTauriRuntime() && (
+        <div className="mix-up-do">
+          <button type="button" className="link-btn" aria-expanded={!!why} onClick={() => (why ? setWhy(null) : attempt(api.mixUpReason(id).then(setWhy)))}>
+            {why ? "Hide" : "Why does Lumen think this?"}
+          </button>
+          <button type="button" className="link-btn" onClick={() => attempt(api.disputeMixUp(id, true).then(onDisputed))}>
+            That's not what I think
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="shadow-note-reach" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 };
 
