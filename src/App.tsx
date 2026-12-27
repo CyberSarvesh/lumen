@@ -1301,7 +1301,8 @@ export const App: React.FC = () => {
               onReview={() => setShowReview(true)}
               onRemoveIdea={removeIdea}
               maya={
-                maya
+                // Their own map may be back since she was chosen.
+                maya && startState === "sample"
                   ? {
                       onMine: () => setStartingOver(true),
                       onTour: () => setShowTour(true),

@@ -303,7 +303,7 @@ const TextSize: React.FC = () => {
     <Row title="Text size" hint="Makes everything in the window larger or smaller.">
       <div className="nav-tabs set-sizes" role="radiogroup" aria-label="Text size">
         {SIZES.map((s) => (
-          <button key={s.zoom} type="button" role="radio" aria-checked={now === s.zoom} className={`nav-tab ${now === s.zoom ? "is-on" : ""}`} onClick={() => setTextSize(s.zoom)}>
+          <button key={s.zoom} type="button" role="radio" aria-checked={now === s.zoom} className={`nav-tab ${now === s.zoom ? "active" : ""}`} onClick={() => setTextSize(s.zoom)}>
             {s.label}
           </button>
         ))}
