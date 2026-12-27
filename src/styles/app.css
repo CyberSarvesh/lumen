@@ -8525,6 +8525,38 @@ mark.find {
   flex-shrink: 0;
 }
 
+.inspector-teach {
+  width: 100%;
+  margin: 4px 0 24px;
+}
+
+.shadow-note .shadow-note-reach {
+  margin: 8px 0 0;
+  color: var(--shadow-text);
+  font-size: 13px;
+}
+
+.inspector-more {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.inspector-actions-row.inspector-actions {
+  margin: 0 0 22px;
+}
+
+.inspector-more > summary {
+  padding: 14px 0;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.inspector-more > summary:hover {
+  color: var(--text);
+}
+
 /* No tutor yet: two free ways in. */
 .set-easy {
   display: flex;

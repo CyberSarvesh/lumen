@@ -27,7 +27,10 @@ interface InspectorProps {
   onRemove?: (id: string) => Promise<void>;
 }
 
-/** Everything the graph knows about one idea, and what you can do with it. */
+/** Whether they like the rest of the panel unfolded. */
+const MORE_KEY = "lumen.ideaMore";
+
+/** What matters about one idea, and under "More" everything else the graph knows. */
 export const Inspector: React.FC<InspectorProps> = ({
   conceptId,
   analysis,
@@ -44,6 +47,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 }) => {
   const [detail, setDetail] = useState<ConceptDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(() => !!localStorage.getItem(MORE_KEY));
 
   const liveMastery = analysis.byId.get(conceptId)?.mastery;
   const inPreview = !isTauriRuntime();
@@ -96,7 +100,7 @@ export const Inspector: React.FC<InspectorProps> = ({
       ? "You feel surer than your answers show."
       : wasLearned(c) - c.confidence > 0.2
         ? "You understand this better than you think."
-        : "Your confidence matches your answers."
+        : ""
     : "";
 
   return (
@@ -114,14 +118,10 @@ export const Inspector: React.FC<InspectorProps> = ({
             <Gauge value={c.mastery} />
             <div className="gauge-text">
               <p className="gauge-word">{cap(masteryWord(c.mastery))}</p>
-              <p className="gauge-sub">
-                {Math.round(c.confidence * 100)}% self-rated confidence. {calibration}
-              </p>
+              {calibration && <p className="gauge-sub">{calibration}</p>}
               {fadedNote(c) && <p className="gauge-sub">{fadedNote(c)}</p>}
             </div>
           </div>
-
-          {detail?.history && detail.history.length > 0 && <MasteryTrail points={detail.history} />}
 
           <div className="pills">
             {ready && <span className="pill pill-ready">Ready to learn</span>}
@@ -129,8 +129,6 @@ export const Inspector: React.FC<InspectorProps> = ({
               <span className="pill pill-near">Nearly ready</span>
             )}
             {c.due_for_review && <span className="pill pill-due">Fading · review due</span>}
-            {c.unresolved_misconception_count > 0 && <span className="pill pill-shadow">In shadow</span>}
-            {prereqs.length === 0 && <span className="pill">Foundation</span>}
             {c.mastery >= 0.85 && <span className="pill pill-lit">Mastered</span>}
           </div>
 
@@ -138,25 +136,19 @@ export const Inspector: React.FC<InspectorProps> = ({
 
           {open.map((m) => (
             <div key={m.id} className="shadow-note">
-              <p className="shadow-note-head">Casting a shadow</p>
+              <p className="shadow-note-head">The mix-up</p>
               <p className="shadow-note-body"><MathText text={m.statement} /></p>
+              {derived.down.size > 0 && (
+                <p className="shadow-note-reach">
+                  {derived.down.size} other {derived.down.size === 1 ? "idea rests" : "ideas rest"} on this one.
+                </p>
+              )}
             </div>
           ))}
 
-          <div className="reach">
-            <div>
-              <strong>{derived.up.size}</strong>
-              <span>ideas it rests on, all the way down</span>
-            </div>
-            <div>
-              <strong>{derived.down.size}</strong>
-              <span>ideas it lights the way to</span>
-            </div>
-            <div>
-              <strong>{derived.sim.newlyReady.length}</strong>
-              <span>would become ready if you mastered it</span>
-            </div>
-          </div>
+          <button type="button" className="btn btn-primary inspector-teach" disabled={!canTeach} onClick={() => onTeach(c.id, c.name)}>
+            Teach me {c.name}
+          </button>
 
           {prereqs.length > 0 && (
             <div className="inspector-group">
@@ -177,6 +169,59 @@ export const Inspector: React.FC<InspectorProps> = ({
               </ul>
             </div>
           )}
+          {!detail && !error && (
+            <div className="inspector-loading" aria-label="Reading the graph">
+              <span className="skel" />
+              <span className="skel skel-md" />
+            </div>
+          )}
+
+          <TryIt conceptId={c.id} />
+
+          <details
+            className="inspector-more"
+            open={more}
+            onToggle={(e) => {
+              const open = e.currentTarget.open;
+              setMore(open);
+              localStorage.setItem(MORE_KEY, open ? "1" : "");
+            }}
+          >
+            <summary>More about this idea</summary>
+            <div className="inspector-actions-row inspector-actions">
+              <button type="button" className="btn" onClick={() => onShowPath(c.id)} title="P">
+                <Waypoints size={15} /> Path to it
+              </button>
+              <button
+                type="button"
+                className={`btn ${simulating ? "is-on" : ""}`}
+                onClick={() => onSimulate(c.id)}
+                title="S"
+              >
+                <FlaskConical size={15} /> What if…
+              </button>
+              <button type="button" className="btn" onClick={() => onRouteFrom(c.id)} title="Shift-click another idea">
+                <Route size={15} /> Route
+              </button>
+            </div>
+
+          {detail?.history && detail.history.length > 0 && <MasteryTrail points={detail.history} />}
+
+          <div className="reach">
+            <div>
+              <strong>{derived.up.size}</strong>
+              <span>ideas it rests on, all the way down</span>
+            </div>
+            <div>
+              <strong>{derived.down.size}</strong>
+              <span>ideas it lights the way to</span>
+            </div>
+            <div>
+              <strong>{derived.sim.newlyReady.length}</strong>
+              <span>would become ready if you mastered it</span>
+            </div>
+          </div>
+
           {unlocks.length > 0 && (
             <div className="inspector-group">
               <h3>Opens up</h3>
@@ -224,7 +269,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                   </button>
                 ))}
               </div>
-              <p className="inspector-hint">Found by meaning with Relate's vector search; your map has no direct link between them.</p>
+              <p className="inspector-hint">These mean something similar, but nothing on your map links them yet.</p>
             </div>
           )}
 
@@ -259,37 +304,8 @@ export const Inspector: React.FC<InspectorProps> = ({
               ))}
             </div>
           )}
-          {!detail && !error && (
-            <div className="inspector-loading" aria-label="Reading the graph">
-              <span className="skel" />
-              <span className="skel skel-md" />
-            </div>
-          )}
+          </details>
 
-          <TryIt conceptId={c.id} />
-
-
-          <div className="inspector-actions">
-            <button type="button" className="btn btn-primary" disabled={!canTeach} onClick={() => onTeach(c.id, c.name)}>
-              Teach me {c.name}
-            </button>
-            <div className="inspector-actions-row">
-              <button type="button" className="btn" onClick={() => onShowPath(c.id)} title="P">
-                <Waypoints size={15} /> Path to it
-              </button>
-              <button
-                type="button"
-                className={`btn ${simulating ? "is-on" : ""}`}
-                onClick={() => onSimulate(c.id)}
-                title="S"
-              >
-                <FlaskConical size={15} /> What if…
-              </button>
-              <button type="button" className="btn" onClick={() => onRouteFrom(c.id)} title="Shift-click another idea">
-                <Route size={15} /> Route
-              </button>
-            </div>
-          </div>
           {c.learner_added && onRemove && (
             <RemoveIdea
               key={c.id}
