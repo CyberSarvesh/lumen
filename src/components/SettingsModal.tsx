@@ -7,6 +7,7 @@ import { api } from "../lib/tauri";
 import { offeredModels, providerLogo, PROVIDER_LINKS } from "../lib/providers";
 import pkg from "../../package.json";
 import { LumenMark } from "./Rail";
+import { onTextSize, setTextSize, SIZES, textSize } from "../lib/textSize";
 import type { Plugins } from "./usePlugins";
 import { CUSTOM_ID, modeOf, THEMES, tokens, type Choice, type Mode, type Trio } from "../lib/themes";
 
@@ -57,6 +58,7 @@ const SHORTCUTS: { group: string; keys: [string[], string][] }[] = [
       [["Ctrl", "1 2 3"], "Map, Lesson, Notes"],
       [["Ctrl", "Shift", "L"], "New lesson"],
       [["Ctrl", ","], "Settings"],
+      [["Ctrl", "+ −"], "Larger or smaller text"],
     ],
   },
   {
@@ -138,6 +140,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
             {section === "appearance" && (
               <>
                 <ThemePicker choice={props.choice} onChoose={props.onTheme} />
+                {desktop && <TextSize />}
                 <Row title="Welcome tour" hint="A few short stops around the map.">
                   <button type="button" className="btn btn-sm" onClick={props.onReplayTour}>
                     Take the tour
@@ -290,6 +293,22 @@ const MapPacks: React.FC<{ onOpen: () => void; onMake?: () => void }> = ({ onOpe
         </p>
       )}
     </>
+  );
+};
+
+const TextSize: React.FC = () => {
+  const [now, setNow] = useState(textSize);
+  useEffect(() => onTextSize(() => setNow(textSize())), []);
+  return (
+    <Row title="Text size" hint="Makes everything in the window larger or smaller.">
+      <div className="nav-tabs set-sizes" role="radiogroup" aria-label="Text size">
+        {SIZES.map((s) => (
+          <button key={s.zoom} type="button" role="radio" aria-checked={now === s.zoom} className={`nav-tab ${now === s.zoom ? "is-on" : ""}`} onClick={() => setTextSize(s.zoom)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </Row>
   );
 };
 

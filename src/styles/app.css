@@ -8557,6 +8557,10 @@ mark.find {
   color: var(--text);
 }
 
+.set-sizes {
+  flex-shrink: 0;
+}
+
 /* No tutor yet: two free ways in. */
 .set-easy {
   display: flex;
