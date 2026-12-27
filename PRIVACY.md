@@ -6,7 +6,7 @@ Lumen is a free, open-source desktop tutor published by CyberSarvesh. There is n
 
 ## What stays on your computer
 
-- Your learning map: ideas, how well you know them, misconceptions, checks and lessons.
+- Your learning map: ideas, how well you know them, misconceptions with the words of yours they came from, checks and lessons.
 - Your notes and session summaries.
 - Your settings and themes.
 - Any API key you enter, held in the Windows Credential Manager.

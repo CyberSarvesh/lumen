@@ -17,6 +17,7 @@ Before you write any code, comment on the issue asking for it to be assigned to 
 | Report something wrong or confusing | [an issue](https://github.com/CyberSarvesh/lumen/issues) | nothing |
 | **Share a map pack** | [`map-packs/`](map-packs/README.md), or nothing: the app makes the file | to know the topic. No code |
 | **Make a plugin** | one file in [`plugins/`](plugins/README.md) | HTML and JavaScript. Nothing to build |
+| Test the tutor on an answer | [`data/grading/said.json`](docs/grading.md) | to know the subject. No code |
 | Fix or add ideas in a subject | `data/packs/*.cypher`, `data/seed.cypher` | to know the subject |
 | Add an instrument | a new folder in `components/` | TypeScript and React |
 | Change the app | `src/`, `src-tauri/` | TypeScript, or Rust |

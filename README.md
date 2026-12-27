@@ -14,7 +14,7 @@ teaches it with live instruments, and lights your map up as you learn.
 
 Free. No account. Nothing to pay to look around.
 
-[Build from source](#-quick-start) · [Use your own AI app](#-learn-with-the-ai-app-you-already-have) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
+[Build from source](#-quick-start) · [Use your own AI app](#-learn-with-the-ai-app-you-already-have) · [How it uses Relate](docs/relate.md) · [Does it work?](docs/grading.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -51,6 +51,8 @@ Say you are stuck on **gradient descent**. The real cause may be older: you beli
 Say how sure you are and why. A separate assessor grades the answer, and the idea brightens on your map.
 
 <p align="center"><img src="docs/media/check.webp" alt="An answered check card: Derivative brightens from 32% to 45%" width="80%"></p>
+
+**Does it get this right?** We test it on made-up answers and publish the results, including what it got wrong: [how well Lumen judges answers](docs/grading.md). It can still misjudge you, so every mix-up shows the words it came from, and **That's not what I think** takes it off.
 
 ## 🎛️ Instruments, not paragraphs
 
