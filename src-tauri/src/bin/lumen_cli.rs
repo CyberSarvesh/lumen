@@ -66,6 +66,38 @@ fn main() -> Result<()> {
             std::fs::write(&out, serde_json::to_string(&doc)?)?;
             println!("Wrote {}", out.display());
         }
+        "grade-check" => {
+            // Made-up answers with the verdict written down first. Never touches your map.
+            use lumen_lib::agent::{keychain, trial};
+            let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
+            println!("Question cards (marked by Lumen, no AI)");
+            let mut fine = 0;
+            let cards = trial::run_cards()?;
+            for (c, marked, mix_up) in &cards {
+                let ok = *marked == c.marked && *mix_up == c.mix_up;
+                fine += ok as usize;
+                if !ok {
+                    let mix = |m: bool| if m { "a mix-up" } else { "no mix-up" };
+                    println!("  {}: marked {marked} with {}, should be {} with {}", c.id, mix(*mix_up), c.marked, mix(c.mix_up));
+                }
+            }
+            println!("{fine} of {} as they should be\n", cards.len());
+            if args.iter().any(|a| a == "--cards") {
+                return Ok(());
+            }
+            let model = after("--model").unwrap_or_else(|| keychain::find("gemini").map(|p| p.default_model.to_string()).unwrap_or_default());
+            let only: Vec<String> = after("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+            println!("Said to the tutor ({model})");
+            let rt = tokio::runtime::Runtime::new()?;
+            let rows = rt.block_on(trial::run_said(&model, &only, |r| {
+                println!("  {} {:?} {:+.2} {}", r.id, r.mix_up, r.made.change, r.made.mix_ups.join(" / "));
+            }))?;
+            println!("\n{}", trial::summary(&rows));
+            if let Some(out) = after("--out") {
+                std::fs::write(&out, serde_json::to_string_pretty(&rows)?)?;
+                println!("Wrote {out}");
+            }
+        }
         "export-demo" => {
             // Seed an in-memory store (never touches data/learner.rl) and dump what the
             // UI reads, so the frontend can run in a plain browser for design work and demos.
@@ -108,6 +140,7 @@ fn main() -> Result<()> {
             println!("  lumen-cli reset        Restore data/learner.rl to the initial seeded state");
             println!("  lumen-cli info         Show summary counts for the active store");
             println!("  lumen-cli mcp          Let an AI app use the open Lumen window (MCP on stdin/stdout)");
+            println!("  lumen-cli grade-check  Try the grader on made-up answers (--cards: without an AI)");
             println!("  lumen-cli export-demo  Write seeded graph JSON for the browser demo mode");
         }
     }

@@ -7,6 +7,7 @@ pub mod models;
 pub mod prompt;
 pub mod outline;
 pub mod redraw;
+pub mod trial;
 
 use crate::agent::keychain::{Provider, Wire};
 use crate::agent::prompt::{build_system_prompt, ComponentManifest, InteractionEvent};
@@ -395,6 +396,22 @@ pub fn execute_tool(
     name: &str,
     input: &JsonValue,
 ) -> (JsonValue, bool) {
+    let tell = |event: &str, about: JsonValue| {
+        let _ = app.emit(event, about);
+    };
+    run_tool(&tell, store, session_id, session_started_at, name, input)
+}
+
+/// The tools themselves. `tell` passes on what the window should show, so they
+/// also run where there is no window (see `trial`).
+pub(crate) fn run_tool(
+    tell: &dyn Fn(&str, JsonValue),
+    store: &GraphStore,
+    session_id: &str,
+    session_started_at: &str,
+    name: &str,
+    input: &JsonValue,
+) -> (JsonValue, bool) {
     let result: Result<JsonValue> = match name {
         "get_subgraph" => {
             let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
@@ -404,7 +421,7 @@ pub fn execute_tool(
         "learning_path" => {
             let tid = input.get("target_id").and_then(|v| v.as_str()).unwrap_or("");
             off_map(store.learning_path(tid).map(|r| {
-                let _ = app.emit("graph:learning_path", &r);
+                tell("graph:learning_path", json!(r));
                 json!(r)
             }))
         }
@@ -427,7 +444,7 @@ pub fn execute_tool(
             let delta = input.get("delta").and_then(|v| v.as_f64()).unwrap_or(0.0);
             let ev = input.get("evidence").and_then(|v| v.as_str()).unwrap_or("");
             store.update_mastery(cid, delta, ev).map(|r| {
-                let _ = app.emit(
+                tell(
                     "graph:updated",
                     json!({ "reason": "mastery_updated", "concept_id": r.id, "mastery": r.mastery }),
                 );
@@ -438,7 +455,7 @@ pub fn execute_tool(
             let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
             let stmt = input.get("statement").and_then(|v| v.as_str()).unwrap_or("");
             store.record_misconception(cid, stmt).map(|r| {
-                let _ = app.emit(
+                tell(
                     "graph:updated",
                     json!({ "reason": "misconception_recorded", "concept_id": r.concept_id, "misconception_id": r.id }),
                 );
@@ -449,7 +466,7 @@ pub fn execute_tool(
             let mid = input.get("misconception_id").and_then(|v| v.as_str()).unwrap_or("");
             let ev = input.get("evidence").and_then(|v| v.as_str()).unwrap_or("");
             store.resolve_misconception(mid, ev).map(|r| {
-                let _ = app.emit(
+                tell(
                     "graph:updated",
                     json!({ "reason": "misconception_resolved", "concept_id": r.concept_id, "misconception_id": r.id }),
                 );
@@ -465,7 +482,7 @@ pub fn execute_tool(
             let imp = input.get("importance").and_then(|v| v.as_f64()).unwrap_or(0.6);
             store.add_concept(id, cname, subj, desc, mastery, imp).map(|r| {
                 store.mirror_vault(&vault::vault_dir());
-                let _ = app.emit(
+                tell(
                     "graph:updated",
                     json!({ "reason": "concept_added", "concept_id": r.id }),
                 );
@@ -477,7 +494,7 @@ pub fn execute_tool(
             let et = input.get("edge_type").and_then(|v| v.as_str()).unwrap_or("");
             let to = input.get("to").and_then(|v| v.as_str()).unwrap_or("");
             store.add_edge(from, et, to).map(|r| {
-                let _ = app.emit(
+                tell(
                     "graph:updated",
                     json!({ "reason": "edge_added", "source": r.source, "target": r.target }),
                 );
@@ -492,7 +509,7 @@ pub fn execute_tool(
             let ok = input.get("correct").and_then(|v| v.as_bool()).unwrap_or(false);
             let mid = input.get("misconception_id").and_then(|v| v.as_str());
             store.log_check(cid, pr, kd, ans, ok, mid).map(|r| {
-                let _ = app.emit("graph:updated", json!({ "reason": "check_logged", "concept_id": cid }));
+                tell("graph:updated", json!({ "reason": "check_logged", "concept_id": cid }));
                 json!(r)
             })
         }
@@ -515,8 +532,8 @@ pub fn execute_tool(
             let note_res = write_notebook_page(session_id, title, &concept_ids, body);
             match (sess_res, note_res) {
                 (Ok(sess), Ok(note)) => {
-                    let _ = app.emit("graph:updated", json!({ "reason": "session_saved", "session_id": sess.id }));
-                    let _ = app.emit("notes:updated", &note);
+                    tell("graph:updated", json!({ "reason": "session_saved", "session_id": sess.id }));
+                    tell("notes:updated", json!(note));
                     Ok(json!({ "session": sess, "notebook_file": note.filename }))
                 }
                 (Err(e), _) | (_, Err(e)) => Err(e),
@@ -538,7 +555,7 @@ pub fn execute_tool(
             let body = input.get("markdown").and_then(|v| v.as_str()).unwrap_or("");
             vault::create_note(&vault::vault_dir(), title, concept, body).map(|n| {
                 store.mirror_vault(&vault::vault_dir());
-                let _ = app.emit("vault:updated", json!({ "reason": "created", "path": n.path }));
+                tell("vault:updated", json!({ "reason": "created", "path": n.path }));
                 json!({ "status": "created", "path": n.path, "title": n.title })
             })
         }
@@ -547,23 +564,23 @@ pub fn execute_tool(
             let body = input.get("markdown").and_then(|v| v.as_str()).unwrap_or("");
             let reason = input.get("reason").and_then(|v| v.as_str()).unwrap_or("");
             vault::suggest_edit(&vault::vault_dir(), path, body, reason, None).map(|s| {
-                let _ = app.emit("vault:suggestion", &s);
+                tell("vault:suggestion", json!(s));
                 json!({ "status": "waiting_for_learner", "suggestion_id": s.id, "note": "The learner will accept or reject this; do not assume it was applied." })
             })
         }
         "open_component" => {
             let cid = input.get("component_id").and_then(|v| v.as_str()).unwrap_or("");
-            let _ = app.emit("agent:workspace_action", json!({ "action": "open", "component_id": cid }));
+            tell("agent:workspace_action", json!({ "action": "open", "component_id": cid }));
             Ok(json!({ "status": "opened", "component_id": cid }))
         }
         "close_component" => {
             let cid = input.get("component_id").and_then(|v| v.as_str()).unwrap_or("");
-            let _ = app.emit("agent:workspace_action", json!({ "action": "close", "component_id": cid }));
+            tell("agent:workspace_action", json!({ "action": "close", "component_id": cid }));
             Ok(json!({ "status": "closed", "component_id": cid }))
         }
         "arrange_layout" => {
             let layout = input.get("layout").and_then(|v| v.as_str()).unwrap_or("single");
-            let _ = app.emit("agent:workspace_action", json!({ "action": "layout", "layout": layout }));
+            tell("agent:workspace_action", json!({ "action": "layout", "layout": layout }));
             Ok(json!({ "status": "arranged", "layout": layout }))
         }
         "ask_check_question" => {
@@ -572,14 +589,14 @@ pub fn execute_tool(
             if let Some(obj) = card.as_object_mut() {
                 obj.insert("id".to_string(), json!(card_id));
             }
-            let _ = app.emit("agent:check_question", &card);
+            tell("agent:check_question", card.clone());
             Ok(json!({ "status": "displayed_to_learner", "card_id": card_id, "note": "Wait for the learner's response before moving on." }))
         }
         other if other.contains("__") => {
             let mut parts = other.splitn(2, "__");
             let comp_id = parts.next().unwrap_or("");
             let action = parts.next().unwrap_or("");
-            let _ = app.emit(
+            tell(
                 "agent:component_action",
                 json!({
                     "component_id": comp_id,

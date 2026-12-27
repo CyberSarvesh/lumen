@@ -98,6 +98,11 @@ pub fn assess_submission(
     Ok(outcome)
 }
 
+/// The same, for a trial: nothing is logged to disk.
+pub(crate) fn assess_card(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorOutcome> {
+    assess(store, sub)
+}
+
 /// Grade and write to the graph, without touching the session log on disk.
 fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorOutcome> {
     if sub.kind == REVIEW_KIND {
