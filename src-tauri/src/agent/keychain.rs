@@ -84,7 +84,7 @@ pub static PROVIDERS: [Provider; 14] = [
     Provider {
         id: "gemini",
         label: "Gemini",
-        note: "A free Google AI Studio key: no card needed. The one Lumen is tested with.",
+        note: "Press Get a key, sign in with Google, press Create API key, then paste it here. Free to start with, and no card needed.",
         wire: Wire::Gemini,
         base_url: "https://generativelanguage.googleapis.com/v1beta",
         default_model: "gemini-3.5-flash",
@@ -182,7 +182,7 @@ pub static PROVIDERS: [Provider; 14] = [
     hosted(
         "together",
         "Together",
-        "Open models. Choose one that supports function calling.",
+        "Open models. Choose one that can use tools (also called function calling).",
         "https://api.together.ai/v1",
         "",
         &["TOGETHER_API_KEY"],
@@ -191,13 +191,13 @@ pub static PROVIDERS: [Provider; 14] = [
     local(
         "ollama",
         "Ollama",
-        "Runs on your computer, no key. Use a model with tool support, and start Ollama with a larger context (OLLAMA_CONTEXT_LENGTH=16384).",
+        "Runs on your computer, with no key. Choose a model whose page on ollama.com says \"tools\", and give it room for a whole lesson: in Ollama's settings, set the context length to 16k or more.",
         "http://localhost:11434/v1",
     ),
     local(
         "lmstudio",
         "LM Studio",
-        "Runs on your computer, no key. Start its local server and load a model with tool support and a context of 16k or more.",
+        "Runs on your computer, with no key. Load a model marked for tool use, set its context length to 16k or more so it can hold a whole lesson, then start the local server.",
         "http://localhost:1234/v1",
     ),
     Provider {
