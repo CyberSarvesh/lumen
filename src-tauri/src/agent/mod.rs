@@ -119,7 +119,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                 "type": "object",
                 "properties": {
                     "concept_id": { "type": "string" },
-                    "delta": { "type": "number", "description": "Change in mastery, e.g. +0.25 or -0.1" },
+                    "delta": { "type": "number", "description": "Change in mastery for this one piece of evidence: +0.15 for a clear explanation in their own words, +0.05 for a short right answer or a lucky guess, -0.05 for a wrong one, 0 for a slip. At most +0.18 or -0.10 is applied." },
                     "evidence": { "type": "string", "description": "Brief evidence justifying the update" }
                 },
                 "required": ["concept_id", "delta", "evidence"]
@@ -127,12 +127,12 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
         }),
         json!({
             "name": "record_misconception",
-            "description": "Create a new unresolved Misconception node linked to concept_id in Relate (appears live in the Knowledge Graph). Do NOT use for a wrong answer to an ask_check_question card: the Assessor already recorded its misconception_hint.",
+            "description": "Create a new unresolved Misconception node linked to concept_id in Relate (appears live in the Knowledge Graph). Only for a mistaken belief the learner holds: they said it as true, or reasoned from it. A guess they call a guess, a forgotten or muddled word, a slip in arithmetic, a half answer and \"I don't know\" are not beliefs: teach those, and record nothing. Do NOT use for a wrong answer to an ask_check_question card: the Assessor already recorded its misconception_hint.",
             "input_schema": {
                 "type": "object",
                 "properties": {
                     "concept_id": { "type": "string" },
-                    "statement": { "type": "string", "description": "Clear statement of the learner's misconception" }
+                    "statement": { "type": "string", "description": "What the learner believes, in one plain sentence that could be true or false, e.g. \"Heavier things fall faster.\"" }
                 },
                 "required": ["concept_id", "statement"]
             }
@@ -388,6 +388,11 @@ fn off_map(found: anyhow::Result<serde_json::Value>) -> anyhow::Result<serde_jso
     })
 }
 
+/// The furthest the tutor can move an idea at once. A right card gives up to
+/// 0.18, and a confident wrong one takes 0.10.
+const MOST_GAINED: f64 = 0.18;
+const MOST_LOST: f64 = 0.10;
+
 /// Dispatch a single tool call against Relate or the frontend workspace.
 pub fn execute_tool(
     app: &AppHandle,
@@ -442,7 +447,9 @@ pub(crate) fn run_tool(
         }
         "update_mastery" => {
             let cid = input.get("concept_id").and_then(|v| v.as_str()).unwrap_or("");
-            let delta = input.get("delta").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            // One thing said in a lesson is only so much evidence, whatever the
+            // model makes of it: about as much as a question card.
+            let delta = input.get("delta").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(-MOST_LOST, MOST_GAINED);
             let ev = input.get("evidence").and_then(|v| v.as_str()).unwrap_or("");
             store.update_mastery(cid, delta, ev).map(|r| {
                 tell(

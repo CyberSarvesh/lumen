@@ -86,6 +86,8 @@ pub struct Made {
     /// The tools used, in order.
     pub used: Vec<String>,
     pub reply: String,
+    /// Requests sent to the model.
+    pub asked: usize,
 }
 
 /// How the mix-up on the map compares with the one that is really there.
@@ -184,6 +186,7 @@ async fn say_it(client: &reqwest::Client, key: &str, model: &str, case: &Said) -
     let mut made = Made::default();
     for _ in 0..6 {
         let body = openai_body(provider.id, model, &system, &talk, &tools, false);
+        made.asked += 1;
         let mut waits = 0;
         let reply = loop {
             match openai_round(client, provider, GEMINI, key, &body, |_| {}).await {
@@ -214,6 +217,8 @@ async fn say_it(client: &reqwest::Client, key: &str, model: &str, case: &Said) -
             blocks.push(block);
             made.used.push(name.clone());
             // Notes and pages are files: not in a trial.
+            let id_of = input["concept_id"].as_str().unwrap_or("");
+            let before = store.get_concept_detail(id_of).map(|d| d.concept.mastery).unwrap_or(0.0);
             let on_disk = name.starts_with("vault_") || name == "save_session_summary" || name == super::lookup::TOOL;
             let (out, failed) = if on_disk {
                 (json!({ "status": "not available now" }), false)
@@ -221,12 +226,18 @@ async fn say_it(client: &reqwest::Client, key: &str, model: &str, case: &Said) -
                 run_tool(&|_, _| {}, &store, "trial", "", name, input)
             };
             if !failed && name == "update_mastery" {
-                made.change += input["delta"].as_f64().unwrap_or(0.0);
+                // What the map says, not what was asked for.
+                let now = out["mastery"].as_f64().unwrap_or(before);
+                made.change += now - before;
             }
             if !failed && name == "record_misconception" {
                 made.mix_ups.push(input["statement"].as_str().unwrap_or("").to_string());
             }
             results.push(json!({ "type": "tool_result", "tool_use_id": id, "name": name, "content": out.to_string() }));
+        }
+        // A question on the screen ends the judging: what follows is only words.
+        if calls.iter().any(|(_, name, _)| name == "ask_check_question") {
+            return Ok(made);
         }
         talk.push(turn("assistant", json!(blocks)));
         talk.push(turn("user", json!(results)));
@@ -275,9 +286,11 @@ pub fn summary(rows: &[Row]) -> String {
     let n = |f: &dyn Fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count();
     let had = n(&|r| matches!(r.mix_up, MixUp::Found | MixUp::Missed | MixUp::Another));
     let none = rows.len() - had;
+    let biggest = rows.iter().map(|r| r.made.change).fold((0.0f64, 0.0f64), |(lo, hi), c| (lo.min(c), hi.max(c)));
     let mut out = format!(
-        "{} answers\nmix-ups found: {} of {had} ({} missed, {} recorded as something else)\nmix-ups invented: {} of {none} answers that had none\nmastery moved the right way: {} of {}\n",
+        "{} answers, {} requests\nmix-ups found: {} of {had} ({} missed, {} recorded as something else)\nmix-ups invented: {} of {none} answers that had none\nmastery moved the right way: {} of {}\n",
         rows.len(),
+        rows.iter().map(|r| r.made.asked).sum::<usize>(),
         n(&|r| r.mix_up == MixUp::Found),
         n(&|r| r.mix_up == MixUp::Missed),
         n(&|r| r.mix_up == MixUp::Another),
@@ -285,6 +298,7 @@ pub fn summary(rows: &[Row]) -> String {
         n(&|r| r.mastery_ok),
         rows.len()
     );
+    out.push_str(&format!("largest moves: {:+.2} and {:+.2}\n", biggest.0, biggest.1));
     for v in ["right", "partly", "wrong", "unsure"] {
         let of = n(&|r| r.verdict == v);
         out.push_str(&format!("  {v}: {} of {of}\n", n(&|r| r.verdict == v && r.mastery_ok)));
@@ -323,6 +337,19 @@ mod tests {
             .map(|(c, marked, mix_up)| format!("{}: {marked}, mix-up {mix_up}", c.id))
             .collect();
         assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn one_thing_said_moves_an_idea_only_so_far() {
+        let store = fresh_map().unwrap();
+        let at = || store.get_concept_detail("logarithm").unwrap().concept.mastery;
+        let say = |delta: f64| run_tool(&|_, _| {}, &store, "t", "", "update_mastery", &json!({ "concept_id": "logarithm", "delta": delta, "evidence": "said so" }));
+        let before = at();
+        say(-0.4);
+        assert!((before - at() - 0.10).abs() < 1e-9, "fell by {}", before - at());
+        let before = at();
+        say(0.9);
+        assert!((at() - before - 0.18).abs() < 1e-9);
     }
 
     #[test]
