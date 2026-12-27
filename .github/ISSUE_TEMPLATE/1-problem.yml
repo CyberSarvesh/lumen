@@ -1,0 +1,30 @@
+name: Something is broken or confusing
+description: A bug, a wrong fact, or a screen that left you stuck
+body:
+  - type: markdown
+    attributes:
+      value: Thank you. "I didn't know what to press" is as useful as a crash.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: I pressed ..., and ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can someone else see it?
+      description: The steps, if you remember them. A screenshot helps a lot.
+  - type: input
+    id: version
+    attributes:
+      label: Which version of Lumen?
+      description: In Settings, About.
+  - type: input
+    id: model
+    attributes:
+      label: Which AI model, if the tutor was involved?
+  - type: markdown
+    attributes:
+      value: "Issues are public. Please leave out API keys and anything personal."

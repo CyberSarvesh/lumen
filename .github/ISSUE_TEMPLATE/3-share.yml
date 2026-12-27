@@ -1,0 +1,33 @@
+name: Share a plugin or a map pack
+description: Something you made, or want to make, for everyone
+body:
+  - type: markdown
+    attributes:
+      value: |
+        How to make them: [plugins](https://github.com/CyberSarvesh/lumen/blob/main/plugins/README.md), [map packs](https://github.com/CyberSarvesh/lumen/blob/main/map-packs/README.md). If a pull request is a lot, paste the file here and someone will add it for you.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - A plugin
+        - A map pack
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: What does it do or cover, and who is it for?
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The file, if you have it
+      render: text
+  - type: checkboxes
+    id: licence
+    attributes:
+      label: Before you share it
+      options:
+        - label: I made it, or may share it, and it can be published under the MIT license.
