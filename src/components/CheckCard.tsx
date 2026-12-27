@@ -277,7 +277,7 @@ export const CheckCard: React.FC<CheckCardProps> = ({
                   <RichMarkdown content={withMath(card.expected_answer)} />
                 </div>
               )}
-              {card.misconception_hint && (
+              {card.misconception_hint && (outcome ? outcome.misconception_recorded : card.mixedUp) && (
                 <div className="check-reveal-row">
                   <span className="check-reveal-k">What tripped you</span>
                   <p>{card.misconception_hint}</p>

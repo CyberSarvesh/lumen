@@ -17,6 +17,11 @@ describe("quiz cards from the AI", () => {
     expect(normalizeCheckCard({ prompt: "p" })).toMatchObject({ kind: "numeric", options: undefined });
     expect(normalizeCheckCard({ prompt: "p", kind: "weird", options: "a,b" })?.kind).toBe("numeric");
   });
+  it("keeps the mix-up together with the answer that shows it", () => {
+    const c = normalizeCheckCard({ prompt: "p", options: ["a", "b", "c"], misconception_hint: "h", misconception_answer: " b " });
+    expect(c).toMatchObject({ misconception_hint: "h", misconception_answer: "b" });
+    expect(normalizeCheckCard({ prompt: "p", misconception_answer: 9 })?.misconception_answer).toBe("9");
+  });
   it("gives every card an id", () => {
     expect(normalizeCheckCard({ prompt: "p" })!.id).toMatch(/^card-/);
   });

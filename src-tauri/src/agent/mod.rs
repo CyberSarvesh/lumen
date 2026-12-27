@@ -300,7 +300,8 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                     "prompt": { "type": "string" },
                     "options": { "type": "array", "items": { "type": "string" }, "description": "Choices for mcq or predict" },
                     "expected_answer": { "type": "string", "description": "Always provide. For mcq/predict with options: the exact text of the correct option. For numeric: a plain number (e.g. 0.5). Without it the answer cannot be auto-graded." },
-                    "misconception_hint": { "type": "string", "description": "Likely misconception statement if the learner answers incorrectly" }
+                    "misconception_hint": { "type": "string", "description": "One mistaken belief that would lead a learner to a particular wrong answer, stated plainly. Give misconception_answer with it." },
+                    "misconception_answer": { "type": "string", "description": "The answer someone holding that belief would give: for options, the exact text of that wrong option; for numeric, the number it leads to. The belief is recorded only if the learner gives this answer, because another wrong answer doesn't show it." }
                 },
                 "required": ["concept_id", "kind", "prompt"]
             }

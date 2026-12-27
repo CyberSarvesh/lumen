@@ -15,6 +15,10 @@ pub struct CheckSubmission {
     pub expected_answer: Option<String>,
     pub answer_given: String,
     pub misconception_hint: Option<String>,
+    /// The answer that mix-up leads to. Only this one shows it: another wrong
+    /// answer is just wrong.
+    #[serde(default)]
+    pub misconception_answer: Option<String>,
     /// How sure the learner was, 0..1.
     #[serde(default)]
     pub confidence: Option<f64>,
@@ -115,6 +119,7 @@ fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorO
     } else {
         grade_answer(
             &sub.kind,
+            &sub.prompt,
             &sub.options,
             sub.expected_answer.as_deref(),
             &sub.answer_given,
@@ -135,7 +140,7 @@ fn assess(store: &GraphStore, sub: &CheckSubmission) -> anyhow::Result<AssessorO
         &sub.kind,
         &sub.answer_given,
         correct,
-        if sub.unsure { None } else { sub.misconception_hint.as_deref() },
+        sub.misconception_hint.as_deref().filter(|_| shows_the_mix_up(sub)),
         delta,
         &evidence,
         &CheckReflection {
@@ -297,12 +302,16 @@ pub fn assess_outside(store: &GraphStore, a: &OutsideAnswer) -> anyhow::Result<O
 ///
 /// * `numeric`: both sides parsed as numbers (decimals or `a/b` fractions),
 ///   equal within 1% relative or 0.001 absolute tolerance, whichever is larger.
+///   A unit after the number is fine when it is the one the question asks for.
 /// * with `options` (mcq / predict): the answer must equal the expected option.
 ///   An expected answer of a single letter (`"B"`) or a number (`"2"`) also
 ///   matches the option in that position.
-/// * free text: equal after normalising case, whitespace and trailing punctuation.
+/// * in the learner's own words: right when it is the expected answer, and
+///   otherwise not graded. There are many ways to say a right thing, so the
+///   tutor judges those.
 pub fn grade_answer(
     kind: &str,
+    prompt: &str,
     options: &[String],
     expected: Option<&str>,
     given: &str,
@@ -314,7 +323,7 @@ pub fn grade_answer(
     }
 
     if kind == "numeric" {
-        if let (Some(a), Some(b)) = (parse_number(given), parse_number(expected)) {
+        if let (Some(a), Some(b)) = (number_with_unit(given, prompt), parse_number(expected)) {
             let tol = (b.abs() * 0.01).max(1e-3);
             return Some((a - b).abs() <= tol);
         }
@@ -324,10 +333,40 @@ pub fn grade_answer(
     if g == normalize(expected) {
         return Some(true);
     }
+    if options.is_empty() {
+        return None;
+    }
     if let Some(opt) = option_by_label(options, expected) {
         return Some(g == normalize(opt));
     }
     Some(false)
+}
+
+/// Whether a wrong answer is the one the card's mix-up leads to. A card that
+/// doesn't say which that is can only mean the one wrong option of two.
+fn shows_the_mix_up(sub: &CheckSubmission) -> bool {
+    if sub.unsure {
+        return false;
+    }
+    match sub.misconception_answer.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(telling) => grade_answer(&sub.kind, &sub.prompt, &sub.options, Some(telling), &sub.answer_given) == Some(true),
+        None => sub.options.len() == 2,
+    }
+}
+
+/// `"20 m/s"` is 20 when the question says m/s. Another unit may make it a
+/// different amount, so that isn't read as a number at all.
+fn number_with_unit(given: &str, prompt: &str) -> Option<f64> {
+    if let Some(n) = parse_number(given) {
+        return Some(n);
+    }
+    let given = given.trim().trim_matches('$').trim();
+    let end = given.find(|c: char| !(c.is_ascii_digit() || ".,/-+".contains(c)))?;
+    let (number, unit) = given.split_at(end);
+    let squeeze = |s: &str| s.chars().filter(|c| !c.is_whitespace() && *c != '$').collect::<String>();
+    // A whole word of the question: "m" must not be found inside "metres".
+    let asked = prompt.split(|c: char| c.is_whitespace() || "?,;()".contains(c)).any(|w| squeeze(w).trim_end_matches('.') == squeeze(unit).trim_end_matches('.'));
+    parse_number(number).filter(|_| asked)
 }
 
 /// Lower-case, collapse whitespace, strip surrounding `$` and trailing `.`/`!`.
@@ -377,36 +416,41 @@ mod tests {
 
     #[test]
     fn free_text_is_not_substring_matched() {
-        assert_eq!(grade_answer("predict", &[], Some("slope"), "s"), Some(false));
-        assert_eq!(grade_answer("predict", &[], Some("the slope"), "slope"), Some(false));
-        assert_eq!(grade_answer("predict", &[], Some("Slope"), "  slope. "), Some(true));
+        assert_eq!(grade_answer("predict", "", &[], Some("slope"), "s"), None);
+        assert_eq!(grade_answer("predict", "", &[], Some("the slope"), "slope"), None);
+        assert_eq!(grade_answer("predict", "", &[], Some("Slope"), "  slope. "), Some(true));
     }
 
     #[test]
     fn empty_or_missing_cannot_be_graded() {
-        assert_eq!(grade_answer("predict", &[], Some("slope"), "   "), None);
-        assert_eq!(grade_answer("mcq", &opts(&["a", "b"]), None, "a"), None);
-        assert_eq!(grade_answer("mcq", &opts(&["a", "b"]), Some("  "), "a"), None);
+        assert_eq!(grade_answer("predict", "", &[], Some("slope"), "   "), None);
+        assert_eq!(grade_answer("mcq", "", &opts(&["a", "b"]), None, "a"), None);
+        assert_eq!(grade_answer("mcq", "", &opts(&["a", "b"]), Some("  "), "a"), None);
     }
 
     #[test]
     fn numeric_uses_relative_tolerance() {
-        assert_eq!(grade_answer("numeric", &[], Some("3.14159"), "3.14"), Some(true));
-        assert_eq!(grade_answer("numeric", &[], Some("0.1"), "0.15"), Some(false));
-        assert_eq!(grade_answer("numeric", &[], Some("0.5"), "1/2"), Some(true));
-        assert_eq!(grade_answer("numeric", &[], Some("1200"), "1,200"), Some(true));
-        assert_eq!(grade_answer("numeric", &[], Some("6"), "6.5"), Some(false));
-        assert_eq!(grade_answer("numeric", &[], Some("6"), "six"), Some(false));
+        assert_eq!(grade_answer("numeric", "", &[], Some("3.14159"), "3.14"), Some(true));
+        assert_eq!(grade_answer("numeric", "", &[], Some("0.1"), "0.15"), Some(false));
+        assert_eq!(grade_answer("numeric", "", &[], Some("0.5"), "1/2"), Some(true));
+        assert_eq!(grade_answer("numeric", "", &[], Some("1200"), "1,200"), Some(true));
+        assert_eq!(grade_answer("numeric", "", &[], Some("6"), "6.5"), Some(false));
+        assert_eq!(grade_answer("numeric", "", &[], Some("6"), "six"), None);
+        // With the unit that was asked for, but not with another.
+        let speed = "What is its speed in m/s?";
+        assert_eq!(grade_answer("numeric", speed, &[], Some("20"), "20 m/s"), Some(true));
+        assert_eq!(grade_answer("numeric", speed, &[], Some("20"), "72 km/h"), None);
+        assert_eq!(grade_answer("numeric", "How long is it, in metres?", &[], Some("20"), "20 m"), None);
     }
 
     #[test]
     fn mcq_matches_option_text_or_label() {
         let o = opts(&["The height f(x0)", "The slope f'(x0)", "Neither"]);
-        assert_eq!(grade_answer("mcq", &o, Some("The slope f'(x0)"), "The slope f'(x0)"), Some(true));
-        assert_eq!(grade_answer("mcq", &o, Some("B"), "The slope f'(x0)"), Some(true));
-        assert_eq!(grade_answer("mcq", &o, Some("b)"), "The height f(x0)"), Some(false));
-        assert_eq!(grade_answer("mcq", &o, Some("2"), "The slope f'(x0)"), Some(true));
-        assert_eq!(grade_answer("mcq", &o, Some("The slope f'(x0)"), "The"), Some(false));
+        assert_eq!(grade_answer("mcq", "", &o, Some("The slope f'(x0)"), "The slope f'(x0)"), Some(true));
+        assert_eq!(grade_answer("mcq", "", &o, Some("B"), "The slope f'(x0)"), Some(true));
+        assert_eq!(grade_answer("mcq", "", &o, Some("b)"), "The height f(x0)"), Some(false));
+        assert_eq!(grade_answer("mcq", "", &o, Some("2"), "The slope f'(x0)"), Some(true));
+        assert_eq!(grade_answer("mcq", "", &o, Some("The slope f'(x0)"), "The"), Some(false));
     }
 
     #[test]
@@ -481,6 +525,7 @@ mod tests {
             expected_answer: Some("yes".into()),
             answer_given: "I'm not sure yet".into(),
             misconception_hint: Some("thinks slope is run over rise".into()),
+            misconception_answer: None,
             confidence: Some(0.1),
             reasoning: Some("  never seen this  ".into()),
             unsure: true,
@@ -510,6 +555,7 @@ mod tests {
             expected_answer: Some("slope".into()),
             answer_given: "height".into(),
             misconception_hint: Some("Confuses f(x0) with f'(x0)".into()),
+            misconception_answer: None,
             confidence: None,
             reasoning: None,
             unsure: false,
@@ -559,6 +605,7 @@ mod tests {
             expected_answer: Some("Got it".into()),
             answer_given: rating.into(),
             misconception_hint: Some("should never be recorded".into()),
+            misconception_answer: None,
             confidence: Some(0.9),
             reasoning: None,
             unsure: false,

@@ -31,6 +31,7 @@ const BANK: Record<string, { card: Omit<CheckCardData, "id" | "concept_id">; why
       options: ["$f'(3) = 9$ and $f(3) = 9$", "$f'(3) = 6$ and $f(3) = 9$", "$f'(3) = 3$ and $f(3) = 6$"],
       expected_answer: "$f'(3) = 6$ and $f(3) = 9$",
       misconception_hint: "Reads the derivative as the function's height.",
+      misconception_answer: "$f'(3) = 9$ and $f(3) = 9$",
     },
     why: "The height is $f(3) = 3^2 = 9$; the slope comes from $f'(x) = 2x$, so $f'(3) = 6$. Two different questions about the same point.",
     example:
@@ -43,6 +44,7 @@ const BANK: Record<string, { card: Omit<CheckCardData, "id" | "concept_id">; why
       options: ["$\\theta = 5$", "$\\theta = 1$", "$\\theta = 2.5$"],
       expected_answer: "$\\theta = 1$",
       misconception_hint: "Steps with the gradient instead of against it.",
+      misconception_answer: "$\\theta = 5$",
     },
     why: "The update is $\\theta \\leftarrow \\theta - \\eta \\nabla L = 3 - 0.5 \\cdot 4 = 1$: a step *against* the gradient, downhill.",
     example:
@@ -55,6 +57,7 @@ const BANK: Record<string, { card: Omit<CheckCardData, "id" | "concept_id">; why
       options: ["A larger learning rate", "A smaller learning rate", "More training data"],
       expected_answer: "A smaller learning rate",
       misconception_hint: "Believes a larger learning rate always converges faster.",
+      misconception_answer: "A larger learning rate",
     },
     why: "Each step jumps across the valley and lands higher than it started. A smaller stride stops the overshoot; bigger only makes it diverge faster.",
     example:
@@ -67,6 +70,7 @@ const BANK: Record<string, { card: Omit<CheckCardData, "id" | "concept_id">; why
       options: ["$2$", "$4$", "$-2$"],
       expected_answer: "$4$",
       misconception_hint: "Forgets to square the error.",
+      misconception_answer: "$2$",
     },
     why: "The error is $5 - 3 = 2$, and the squared error is $2^2 = 4$. Squaring keeps it positive and punishes big misses more.",
     example:
@@ -92,7 +96,6 @@ function generatedCheck(c: ConceptNode, g: FullGraphResponse): { card: Omit<Chec
         prompt: `Which of these do you need *before* ${c.name}?`,
         options,
         expected_answer: right.name,
-        misconception_hint: "Mixes up what an idea rests on with what it leads to.",
       },
       why: `${c.name} is built on ${right.name}. ${unlocks.size > 0 ? "The other choices come later, or sit elsewhere on your map." : "The other choices sit elsewhere on your map."}`,
     };

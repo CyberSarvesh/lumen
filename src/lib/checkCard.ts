@@ -22,5 +22,6 @@ export function normalizeCheckCard(raw: unknown): CheckCardData | null {
     options: options.length ? options : undefined,
     expected_answer: text(r.expected_answer) || text(r.answer) || undefined,
     misconception_hint: text(r.misconception_hint) || undefined,
+    misconception_answer: text(r.misconception_answer) || undefined,
   };
 }

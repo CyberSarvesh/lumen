@@ -136,6 +136,7 @@ export const api = {
     expected_answer?: string;
     answer_given: string;
     misconception_hint?: string;
+    misconception_answer?: string;
     confidence?: number;
     reasoning?: string;
     unsure?: boolean;

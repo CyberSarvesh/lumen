@@ -66,6 +66,7 @@ export function demoLesson(): {
         ],
         expected_answer: "$f'(3) = 6$ and $f(3) = 9$",
         misconception_hint: "Reads the derivative as the function's height.",
+        misconception_answer: "$f'(3) = 9$ and $f(3) = 9$",
       },
     },
   ];

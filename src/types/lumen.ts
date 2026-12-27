@@ -286,8 +286,12 @@ export interface CheckCardData {
   options?: string[];
   expected_answer?: string;
   misconception_hint?: string;
+  /** The wrong answer that mix-up leads to. */
+  misconception_answer?: string;
   answered?: boolean;
   correct?: boolean;
+  /** The answer showed the mix-up above, and it is on the map. */
+  mixedUp?: boolean;
   answerGiven?: string;
 }
 

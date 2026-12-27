@@ -876,7 +876,7 @@ export const App: React.FC = () => {
           mastery_delta: next - prev,
           new_mastery: next,
           check_id: `preview-${Date.now()}`,
-          misconception_recorded: null,
+          misconception_recorded: graded && !correct && card.misconception_answer && norm(a.answer) === norm(card.misconception_answer) ? "preview" : null,
           transaction_mode: "preview",
         };
       }
@@ -891,6 +891,7 @@ export const App: React.FC = () => {
           expected_answer: card.expected_answer,
           answer_given: a.answer,
           misconception_hint: card.misconception_hint,
+          misconception_answer: card.misconception_answer,
           confidence: a.unsure ? undefined : a.confidence,
           reasoning: a.reasoning || undefined,
           unsure: a.unsure,
@@ -919,7 +920,7 @@ export const App: React.FC = () => {
             : outcome.correct
               ? `Assessor marked correct and already updated mastery to ${mastery}`
               : `Assessor marked incorrect and already updated mastery to ${mastery}${
-                  outcome.misconception_recorded ? ` and recorded misconception \`${outcome.misconception_recorded}\`` : ""
+                  outcome.misconception_recorded ? ` and recorded misconception \`${outcome.misconception_recorded}\`` : ", with no mix-up recorded"
                 }`;
       const sure = a.unsure ? "" : ` I was ${Math.round(a.confidence * 100)}% sure.`;
       const why = a.reasoning.trim() ? ` My reasoning: "${a.reasoning.trim()}"` : "";
@@ -941,7 +942,7 @@ export const App: React.FC = () => {
           t.checkCard?.id === card.id
             ? {
                 ...t,
-                checkCard: { ...t.checkCard, answered: true, correct: Boolean(outcome?.graded && outcome.correct), answerGiven: a.answer },
+                checkCard: { ...t.checkCard, answered: true, correct: Boolean(outcome?.graded && outcome.correct), mixedUp: Boolean(outcome?.misconception_recorded), answerGiven: a.answer },
               }
             : t
         )

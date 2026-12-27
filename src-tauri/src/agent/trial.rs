@@ -152,6 +152,7 @@ pub fn run_cards() -> Result<Vec<(Card, &'static str, bool)>> {
                     expected_answer: some(&c.expected),
                     answer_given: c.given.clone(),
                     misconception_hint: some(&c.hint),
+                    misconception_answer: some(&c.hint_option),
                     confidence: None,
                     reasoning: None,
                     unsure: c.unsure,
