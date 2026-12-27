@@ -787,10 +787,11 @@ export const App: React.FC = () => {
 
   // The first lesson waits for a model, then starts by itself.
   useEffect(() => {
-    if (!stuckOn || !apiKeyStatus.configured || showSettings) return;
+    // After a restart, not before the last lesson is back on screen.
+    if (!stuckOn || !apiKeyStatus.configured || showSettings || !lessonId || startState !== "blank") return;
     setStuckOn(null);
     void send(`I'm stuck on this: ${stuckOn}`);
-  }, [stuckOn, apiKeyStatus.configured, showSettings, send]);
+  }, [stuckOn, apiKeyStatus.configured, showSettings, lessonId, startState, setStuckOn, send]);
 
   // A finished reply's broken drawings go back to the model, once each, and the
   // corrected ones take their place. Waits for both the last words on screen
@@ -1595,6 +1596,7 @@ export const App: React.FC = () => {
             setShowSettings(false);
             setAddingPlugin(true);
           }}
+          waiting={stuckOn}
           onStudy={() => {
             setShowSettings(false);
             setStudying(true);

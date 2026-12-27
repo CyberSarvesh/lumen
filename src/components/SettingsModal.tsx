@@ -31,6 +31,8 @@ interface SettingsModalProps {
   onOpenPack: () => void;
   /** Not there while the map is empty. */
   onMakePack?: () => void;
+  /** What they want to learn, waiting for a model to teach it. */
+  waiting: string | null;
   onStudy: () => void;
   plugins: Plugins;
   onAddPlugin: () => void;
@@ -589,9 +591,11 @@ const EasyRoutes: React.FC<SettingsModalProps & { onPick: (id: LlmProvider) => v
 const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo; inUse: boolean }> = ({
   info,
   inUse,
+  waiting,
   onSave,
   onDelete,
   onSelectProvider,
+  onClose,
 }) => {
   const [keyInput, setKeyInput] = useState("");
   const [model, setModel] = useState(info.model);
@@ -765,6 +769,11 @@ const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo; inUse: b
         <span className={`set-status ${error ? "set-error" : ""}`} role={error ? "alert" : "status"}>
           {error ?? note}
         </span>
+        {waiting && inUse && !dirty && !error && (
+          <button type="button" className="btn-primary-sm set-go" disabled={busy} onClick={onClose}>
+            Start my lesson
+          </button>
+        )}
         {(info.takes_key ? info.source === "keychain" : info.configured) && (
           <button
             type="button"
