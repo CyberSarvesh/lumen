@@ -891,10 +891,30 @@ fn get_start_state(state: State<AppState>) -> Result<String, String> {
     state.store.start_state().map_err(|e| e.to_string())
 }
 
+/// Whether starting over would erase anything of the learner's.
+#[tauri::command]
+fn holds_their_work(state: State<AppState>) -> Result<bool, String> {
+    state.store.holds_their_work().map_err(|e| e.to_string())
+}
+
+/// The map there was before the last "Start over", if one was kept.
+#[tauri::command]
+fn get_kept_map(state: State<AppState>) -> Option<graph::kept::KeptMap> {
+    graph::kept::kept(std::path::Path::new(&state.store.store_path_string()))
+}
+
+/// Swap it with the map that is open. Lumen closes and opens again to do it.
+#[tauri::command]
+fn bring_back_map(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    graph::kept::ask_for_it(std::path::Path::new(&state.store.store_path_string())).map_err(|e| e.to_string())?;
+    app.restart()
+}
+
 /// Begin as a blank learner or the sample one, erasing the map there was.
-/// Notes are files of the learner's own and are never removed here.
+/// The learner's own notes are never touched; never removed here.
 #[tauri::command]
 fn start_learner(app: AppHandle, state: State<AppState>, kind: String) -> Result<FullGraphResponse, String> {
+    state.store.keep_before_erasing().map_err(|e| e.to_string())?;
     state.store.start_learner(&kind).map_err(|e| e.to_string())?;
     if kind == graph::start::SAMPLE {
         paths::install_starter_pages(&paths::data_root()).map_err(|e| e.to_string())?;
@@ -908,6 +928,9 @@ fn start_learner(app: AppHandle, state: State<AppState>, kind: String) -> Result
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let store_path = GraphStore::resolve_store_path();
+    if let Err(e) = graph::kept::swap_if_asked(&store_path) {
+        eprintln!("[lumen] could not bring the earlier map back: {e}");
+    }
     let store = GraphStore::open_for_app(&store_path)
         .expect("Failed to open the Relate knowledge graph store");
 
@@ -1008,6 +1031,9 @@ pub fn run() {
             set_active_provider,
             get_start_state,
             start_learner,
+            holds_their_work,
+            get_kept_map,
+            bring_back_map,
             get_mcp_status,
             set_mcp,
         ])

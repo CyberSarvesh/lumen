@@ -1,5 +1,6 @@
 pub mod fading;
 pub mod import;
+pub mod kept;
 pub mod map_pack;
 pub mod outline;
 pub mod notes;

@@ -14,6 +14,10 @@ pub const BLANK: &str = "blank";
 /// The seeded sample learner.
 pub const SAMPLE: &str = "sample";
 
+fn is_rule(line: &str) -> bool {
+    line.trim().starts_with("CREATE CONSTRAINT")
+}
+
 impl GraphStore {
     /// Open the app's store without writing a learner into it. Stores that
     /// already hold ideas keep getting new subject packs, unless they began blank.
@@ -49,20 +53,23 @@ impl GraphStore {
         Ok(if any { SAMPLE } else { PENDING }.to_string())
     }
 
+    /// The rules every map has, such as one idea per id.
+    pub(super) fn ready_for_ideas(&self) {
+        for rule in SEED_CYPHER.lines().filter(|l| is_rule(l)) {
+            // Already there on a store that has started before.
+            let _ = self.query(rule.trim().trim_end_matches(';'));
+        }
+    }
+
     /// Begin again as `kind`, erasing whatever the graph held.
     pub fn start_learner(&self, kind: &str) -> Result<()> {
         if kind != BLANK && kind != SAMPLE {
             return Err(anyhow!("Unknown start '{}'", kind));
         }
         self.query("MATCH (n) DETACH DELETE n")?;
-        let (rules, data): (Vec<&str>, Vec<&str>) = SEED_CYPHER
-            .lines()
-            .partition(|l| l.trim().starts_with("CREATE CONSTRAINT"));
-        for rule in rules {
-            // Already there on a store that has started before.
-            let _ = self.query(rule.trim().trim_end_matches(';'));
-        }
+        self.ready_for_ideas();
         if kind == SAMPLE {
+            let data: Vec<&str> = SEED_CYPHER.lines().filter(|l| !is_rule(l)).collect();
             self.execute_cypher_script(&data.join("\n"))?;
             self.add_missing_subjects()?;
             self.apply_sample_embeddings();
