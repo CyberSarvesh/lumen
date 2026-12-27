@@ -1,6 +1,6 @@
 [package]
 name = "lumen"
-version = "0.2.0"
+version = "0.2.1"
 description = "Lumen — An Agentic Learning Lab built on Relate by Neo4j"
 authors = ["Lumen Team"]
 edition = "2021"
