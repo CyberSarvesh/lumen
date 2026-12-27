@@ -265,6 +265,8 @@ export const api = {
   previewNotesImport: (folder: string) => invoke<ImportPlan>("preview_notes_import", { folder }),
   importNotes: (folder: string, picks: ImportPick[]) => invoke<ImportResult>("import_notes", { folder, picks }),
 
+  /** Ollama or LM Studio, if one is running on this computer, with the models that can teach. */
+  findLocalModels: () => invoke<{ id: LlmProvider; label: string; models: string[] }[]>("find_local_models"),
   getStartState: () => invoke<StartState>("get_start_state"),
   /** Whether starting over would put away anything of the learner's own. */
   holdsTheirWork: () => invoke<boolean>("holds_their_work"),

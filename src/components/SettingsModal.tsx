@@ -469,6 +469,12 @@ const GROUPS: { title: string; has: (p: ProviderInfo) => boolean }[] = [
 const TutorPanel: React.FC<SettingsModalProps> = (props) => {
   const { status } = props;
   const [picked, setPicked] = useState<LlmProvider>(status.provider);
+  // Eleven names mean nothing to someone new, so they start from two ways in.
+  const [chosen, setChosen] = useState(status.configured);
+  const pick = (id: LlmProvider) => {
+    setPicked(id);
+    setChosen(true);
+  };
   const info = status.providers.find((p) => p.id === picked) ?? status.providers[0];
   const inUse = (p: ProviderInfo) => status.configured && status.provider === p.id;
 
@@ -482,9 +488,9 @@ const TutorPanel: React.FC<SettingsModalProps> = (props) => {
               <button
                 key={p.id}
                 type="button"
-                className={`set-provider ${info?.id === p.id ? "is-on" : ""} ${inUse(p) ? "is-lit" : p.configured ? "is-ready" : ""}`}
-                aria-current={info?.id === p.id}
-                onClick={() => setPicked(p.id)}
+                className={`set-provider ${chosen && info?.id === p.id ? "is-on" : ""} ${inUse(p) ? "is-lit" : p.configured ? "is-ready" : ""}`}
+                aria-current={chosen && info?.id === p.id}
+                onClick={() => pick(p.id)}
               >
                 <Mark id={p.id} size={15} />
                 <span>{p.label}</span>
@@ -494,7 +500,86 @@ const TutorPanel: React.FC<SettingsModalProps> = (props) => {
           </div>
         ))}
       </nav>
-      {info && <ProviderForm key={info.id} info={info} inUse={inUse(info)} {...props} />}
+      {!status.configured && !chosen ? (
+        <EasyRoutes {...props} onPick={pick} />
+      ) : (
+        info && <ProviderForm key={info.id} info={info} inUse={inUse(info)} {...props} />
+      )}
+    </div>
+  );
+};
+
+/** With no tutor yet: the two ways that cost nothing, and what each asks of you. */
+const EasyRoutes: React.FC<SettingsModalProps & { onPick: (id: LlmProvider) => void }> = ({ onPick, onSave, onSelectProvider }) => {
+  const [local, setLocal] = useState<Awaited<ReturnType<typeof api.findLocalModels>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.findLocalModels().then(
+      (found) => live && setLocal(found),
+      () => live && setLocal([])
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const running = local?.find((s) => s.models.length > 0) ?? local?.[0];
+  const model = running?.models[0];
+  const use = async () => {
+    if (!running || !model) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(running.id, { model });
+      await onSelectProvider(running.id);
+      onPick(running.id);
+    } catch (e) {
+      setError(String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="set-scroll set-easy">
+      <h4>Your tutor needs an AI model</h4>
+      <p className="set-note">It does the talking. Lumen remembers what you understand. Either of these is free to start with.</p>
+
+      <section className="set-route">
+        <h5>A free key from Google</h5>
+        <p>Works on any computer, and is the one Lumen is tested with most. You need a Google account. What you say in a lesson goes to Google, which may use it to improve its products on the free plan.</p>
+        <button type="button" className="btn-primary-sm" onClick={() => onPick("gemini")}>
+          Set up Gemini
+        </button>
+      </section>
+
+      <section className="set-route">
+        <h5>A model on this computer</h5>
+        <p>
+          {!running
+            ? "Private, and works without the internet. It needs a fairly powerful computer and a large download."
+            : model
+              ? `${running.label} is running here, with ${model}. Lessons stay on this computer. Small models make more mistakes.`
+              : `${running.label} is running here, but none of its models can use Lumen's tools. Download one that says it supports tools.`}
+        </p>
+        {running && model ? (
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void use()}>
+            Use {running.label}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-sm" onClick={() => onPick(running?.id ?? "ollama")}>
+            {running ? `Open ${running.label}'s settings` : "Set up Ollama"}
+          </button>
+        )}
+        {error && (
+          <p className="set-error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+
+      <p className="set-note">Have a key from Claude, OpenAI or someone else? Pick the name on the left.</p>
     </div>
   );
 };
