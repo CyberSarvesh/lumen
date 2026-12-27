@@ -438,6 +438,15 @@ async fn send_tutor_message(
             Ok(())
         }
         Err(e) => {
+            // Never answered, so it isn't part of the conversation: asked again,
+            // it would otherwise be there twice.
+            if state.sid() == asked_in {
+                if let Ok(mut conv) = state.conversation.lock() {
+                    if conv.last().is_some_and(|m| m.role == "user") {
+                        conv.pop();
+                    }
+                }
+            }
             let _ = app.emit("agent:error", json!({ "error": e.to_string() }));
             Err(e.to_string())
         }

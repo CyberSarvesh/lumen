@@ -315,6 +315,8 @@ export interface TutorTurn {
   demo?: boolean;
   /** The connected AI app that put this here, when it wasn't the tutor. */
   via?: string;
+  /** On a system turn: why the tutor couldn't answer. */
+  problem?: { settings: boolean; again: boolean; raw: string };
 }
 
 /** A provider id from the table in src-tauri/src/agent/keychain.rs. */

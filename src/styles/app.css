@@ -1868,6 +1868,35 @@ input[type="range"]:disabled {
   font-size: 14.5px;
 }
 
+.lesson-error-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lesson-error-do details {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.lesson-error-do details[open] {
+  flex-basis: 100%;
+}
+
+.lesson-error-do summary {
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.lesson-error-do code {
+  display: block;
+  padding: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* Waiting: light travels along the words instead of a spinner. */
 .thinking {
   margin: 0;

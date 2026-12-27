@@ -60,6 +60,9 @@ const WRAP_UP = {
 };
 
 interface LessonViewProps {
+  /** Ask the last thing again. Not there after a restart. */
+  onSendAgain?: () => void;
+  onOpenSettings: () => void;
   turns: TutorTurn[];
   isStreaming: boolean;
   /** The reply whose drawings may still be sent back, so none is called broken yet. */
@@ -256,6 +259,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               key={turn.id}
               turn={turn}
               live={isStreaming && i === turns.length - 1}
+              newest={i === turns.length - 1}
               activeCheck={turn.id === activeCheckTurn}
               analysis={analysis}
               matcher={matcher}
@@ -360,9 +364,10 @@ const InstrumentSlot: React.FC<{ box: HTMLDivElement }> = ({ box }) => {
   return <div ref={hold} />;
 };
 
-const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; boxFor: (id: string) => HTMLDivElement }> = ({
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; newest: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; boxFor: (id: string) => HTMLDivElement }> = ({
   turn,
   live,
+  newest,
   activeCheck,
   analysis,
   matcher,
@@ -384,6 +389,24 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ac
     return (
       <div className="lesson-error" role="alert">
         <RichMarkdown content={turn.text} />
+        {turn.problem && newest && (
+          <div className="lesson-error-do">
+            {turn.problem.again && p.onSendAgain && (
+              <button type="button" className="btn btn-sm" onClick={p.onSendAgain}>
+                Try again
+              </button>
+            )}
+            {turn.problem.settings && (
+              <button type="button" className="btn btn-sm" onClick={p.onOpenSettings}>
+                Open Settings
+              </button>
+            )}
+            <details>
+              <summary>Details</summary>
+              <code>{turn.problem.raw.slice(0, 600)}</code>
+            </details>
+          </div>
+        )}
       </div>
     );
   }

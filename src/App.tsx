@@ -44,6 +44,7 @@ import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./l
 const DEMO_TUTOR_KEY = "lumen.demoTutor";
 /** Set when the made-up learner is chosen, until the learner has read whose map it is. */
 const MAYA_KEY = "lumen.maya";
+const STUCK_KEY = "lumen.stuckOn";
 import type { ReviewRating } from "./components/ReviewMode";
 
 // The map is the front door; the other rooms (and KaTeX, which only they use)
@@ -63,6 +64,7 @@ import { BringNotes } from "./components/BringNotes";
 import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { heaviestMixup } from "./lib/starts";
+import { explainTutorError } from "./lib/tutorError";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
 import { failedDrawings, replacementFor, swapDrawing } from "./lib/fences";
@@ -194,8 +196,13 @@ export const App: React.FC = () => {
     else localStorage.removeItem(MAYA_KEY);
     setMaya(on);
   }, []);
-  /** What they said they were stuck on, before there was a model to teach it. */
-  const [stuckOn, setStuckOn] = useState<string | null>(null);
+  /** What they said they were stuck on, before there was a model to teach it. Kept, since fetching a key can take a while. */
+  const [stuckOn, setStuckOnRaw] = useState<string | null>(() => localStorage.getItem(STUCK_KEY));
+  const setStuckOn = useCallback((text: string | null) => {
+    if (text) localStorage.setItem(STUCK_KEY, text);
+    else localStorage.removeItem(STUCK_KEY);
+    setStuckOnRaw(text);
+  }, []);
   const focusRef = useRef<string | null>(null);
   // Browser preview only: which demo dataset is loaded, and a generation number
   // that remounts the rooms when it changes so nothing from the old data lingers.
@@ -684,10 +691,15 @@ export const App: React.FC = () => {
     subs.push(
       onTauriEvent<{ error: string }>("agent:error", ({ error }) => {
         setIsStreaming(false);
-        setTurns((prev) => [
-          ...prev,
-          { id: `err-${Date.now()}`, role: "system", text: `Something went wrong talking to the model: ${error}`, tools: [], timestamp: new Date().toISOString() },
-        ]);
+        setTurns((prev) => {
+          const { say, settings, again, raw } = explainTutorError(error);
+          // If it had begun to act on the map, asking again could do it twice.
+          const acted = prev.at(-1)?.role === "assistant" && prev.at(-1)!.tools.length > 0;
+          return [
+            ...prev,
+            { id: `err-${Date.now()}`, role: "system", text: say, tools: [], timestamp: new Date().toISOString(), problem: { settings, again: again && !acted, raw } },
+          ];
+        });
       })
     );
     return () => subs.forEach((p) => p.then((off) => off()));
@@ -716,6 +728,7 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const lastSent = useRef<{ text: string; shown?: string } | null>(null);
   const send = useCallback(
     /** `fresh`: asked from outside the lesson (the map, a review), so it gets a lesson of its own.
      *  `stay`: keep the current room (e.g. asking about a vault note from the vault).
@@ -724,6 +737,7 @@ export const App: React.FC = () => {
       // An idea's id goes to the tutor, but is not something the learner said.
       const said = opts?.shown ?? text.replace(/ ?\(`[^`]*`\)/g, "");
       const begins = opts?.fresh || turnsRef.current.length === 0;
+      lastSent.current = { text, shown: opts?.shown };
       if (!desktop) {
         if (!demoTutor) return;
         if (!opts?.stay) setView("lesson");
@@ -762,6 +776,14 @@ export const App: React.FC = () => {
     },
     [desktop, apiKeyStatus.configured, demoTutor, playDemo, newLesson]
   );
+
+  /** Send the last message once more, in the place of the one that failed. */
+  const sendAgain = useCallback(() => {
+    const last = lastSent.current;
+    if (!last || streamingRef.current) return;
+    setTurns((prev) => prev.slice(0, prev.map((t) => t.role).lastIndexOf("user")));
+    void send(last.text, { shown: last.shown });
+  }, [send]);
 
   // The first lesson waits for a model, then starts by itself.
   useEffect(() => {
@@ -1325,6 +1347,8 @@ export const App: React.FC = () => {
               onEmitEvent={(id, ev, payload) => desktop && api.reportInteractionEvent(id, ev, payload).catch(() => {})}
               onOpenInstrument={(id) => anchorInstrument(id)}
               onSend={send}
+              onSendAgain={lastSent.current ? sendAgain : undefined}
+              onOpenSettings={() => setShowSettings(true)}
               onSubmitCheck={submitCheck}
               vault={vault}
               canKeep={desktop && canTeach}
