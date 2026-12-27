@@ -43,6 +43,8 @@ With Gemini (`gemini-3.5-flash`), one run each.
 
 ## When it gets you wrong
 
+<img src="media/why.webp" alt="A mix-up on Derivative, showing the question that was asked and the learner's own answer" width="100%">
+
 Select the idea on your map. **Why does Lumen think this?** shows your own words that it came from. **That's not what I think** takes it off, and the tutor won't put it back on the same grounds.
 
 If it was clearly wrong, [tell us](https://github.com/CyberSarvesh/lumen/issues/new/choose) what you said and what it recorded. Those are the best answers to add here.
