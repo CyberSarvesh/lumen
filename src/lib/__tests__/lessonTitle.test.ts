@@ -7,6 +7,8 @@ const asked = (text: string) => [{ id: "u", role: "user", text, tools: [], times
 describe("lessonTitle", () => {
   it("names a lesson after what was asked", () => {
     expect(lessonTitle(asked("Teach me Derivative (`derivative`)."))).toBe("Derivative");
+    expect(lessonTitle(asked("I'm stuck on this: why ice floats"))).toBe("Why ice floats");
+    expect(lessonTitle(asked("teach me slope"))).toBe("Slope");
     expect(lessonTitle(asked("x".repeat(80)))).toHaveLength(48);
     expect(lessonTitle([])).toBe("New lesson");
   });
