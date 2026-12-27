@@ -911,13 +911,15 @@ fn bring_back_map(app: AppHandle, state: State<AppState>) -> Result<(), String> 
 }
 
 /// Begin as a blank learner or the sample one, erasing the map there was.
-/// The learner's own notes are never touched; never removed here.
+/// The learner's own notes are never touched; the sample's go when it does.
 #[tauri::command]
 fn start_learner(app: AppHandle, state: State<AppState>, kind: String) -> Result<FullGraphResponse, String> {
     state.store.keep_before_erasing().map_err(|e| e.to_string())?;
     state.store.start_learner(&kind).map_err(|e| e.to_string())?;
     if kind == graph::start::SAMPLE {
         paths::install_starter_pages(&paths::data_root()).map_err(|e| e.to_string())?;
+    } else if let Err(e) = paths::put_starter_pages_away(&paths::data_root()) {
+        eprintln!("[lumen] could not put the sample's pages away: {e}");
     }
     state.store.mirror_vault(&vault::vault_dir());
     let full = state.store.get_full_graph(None).map_err(|e| e.to_string())?;

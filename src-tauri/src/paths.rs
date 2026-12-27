@@ -138,6 +138,25 @@ pub fn install_starter_pages(root: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Take the sample learner's pages away again, when someone begins a map of
+/// their own. One they changed is theirs and stays. Notes go to the vault's
+/// trash, so nothing is lost for good; the session pages are Lumen's own copies.
+pub fn put_starter_pages_away(root: &Path) -> std::io::Result<()> {
+    let same = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
+    for (folder, name, content) in STARTER {
+        let page = root.join(folder).join(name);
+        if !std::fs::read_to_string(&page).is_ok_and(|now| same(&now) == same(content)) {
+            continue;
+        }
+        if *folder == "vault" {
+            crate::storage::vault::trash_note(&root.join(folder), name).map_err(|e| std::io::Error::other(e.to_string()))?;
+        } else {
+            std::fs::remove_file(&page)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +201,26 @@ mod tests {
         bring_over(&old, &new).unwrap();
         assert_eq!(read("data/learner.rl"), "newer");
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_sample_pages_leave_with_the_sample() {
+        let root = std::env::temp_dir().join(format!("lumen-starter-{}", uuid::Uuid::new_v4()));
+        put_starter_pages_away(&root).unwrap();
+        install_starter_pages(&root).unwrap();
+        let vault = root.join("vault");
+        std::fs::write(vault.join("slope.md"), "what I think").unwrap();
+        std::fs::write(vault.join("my-own.md"), "mine").unwrap();
+        // The same page with other line endings is still the sample's.
+        let chain = std::fs::read_to_string(vault.join("chain-rule.md")).unwrap().replace("\r\n", "\n");
+        std::fs::write(vault.join("chain-rule.md"), chain.replace('\n', "\r\n")).unwrap();
+        put_starter_pages_away(&root).unwrap();
+        let mut left: Vec<_> = std::fs::read_dir(&vault).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, [".trash", "my-own.md", "slope.md"]);
+        assert_eq!(std::fs::read_dir(vault.join(".trash")).unwrap().count(), 3);
+        assert_eq!(std::fs::read_dir(root.join("notebooks")).unwrap().count(), 0);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
