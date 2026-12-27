@@ -2,10 +2,13 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./styles/app.css";
 import App from "./App";
+import { keepFocusInDialogs } from "./lib/dialogs";
 import { AppFallback, ErrorBoundary, rememberError } from "./components/ErrorBoundary";
 
 window.addEventListener("error", (e) => rememberError("window error", e.error ?? e.message));
 window.addEventListener("unhandledrejection", (e) => rememberError("unhandled promise", e.reason));
+
+keepFocusInDialogs();
 
 // Disable default browser context menu for clean native desktop feel
 window.addEventListener("contextmenu", (e) => {
