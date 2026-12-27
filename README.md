@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/banner.png" alt="Lumen: see what you really understand" width="100%">
+<img src="docs/media/banner.webp" alt="Lumen: see what you really understand" width="100%">
 
 **An AI tutor that remembers how your understanding is connected.**<br>
 It keeps a map of what you know, finds the idea that is really holding you back,<br>
@@ -10,9 +10,21 @@ teaches it with live instruments, and lights your map up as you learn.
 [![Built on Relate](https://img.shields.io/badge/built%20on-Relate%20by%20Neo4j-018bff?style=flat-square&logo=neo4j&logoColor=white)](docs/relate.md)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 
-[Quick start](#-quick-start) · [Use your own AI app](#-learn-with-the-ai-app-you-already-have) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
+### [⬇ Download for Windows](https://github.com/CyberSarvesh/lumen/releases/latest)
+
+Free. No account. Nothing to pay to look around.
+
+[Build from source](#-quick-start) · [Use your own AI app](#-learn-with-the-ai-app-you-already-have) · [How it uses Relate](docs/relate.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
+
+## 🧭 Your first five minutes
+
+1. **[Download the installer](https://github.com/CyberSarvesh/lumen/releases/latest)** (the file ending in `-setup.exe`) and open it. It isn't signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
+2. Choose **Just look around** to see the sky of Maya, a made-up learner, at the idea she has wrong. This needs no key and no AI.
+3. Press **Make my own** when you want yours. For lessons you give Lumen an AI model: a free key from Google, or one that runs on your own computer. Settings shows you how.
+
+Something confusing? [Tell us](https://github.com/CyberSarvesh/lumen/issues/new/choose). That is a bug too.
 
 ## 🌌 Your knowledge as a night sky
 
@@ -186,7 +198,7 @@ The first build compiles Rust and takes a few minutes. Then:
 
 Lumen is built and tested with Gemini. The other services share one OpenAI-style connection (Claude has its own) that has been tried against Gemini's compatible endpoint and a local Ollama model, not against each company's live API, so treat them as experimental. The model must support tool calls.
 
-A local model needs a context of about 16k tokens. Ollama's default is smaller: start it with `OLLAMA_CONTEXT_LENGTH=16384`. On a computer without a capable GPU, expect minutes per reply.
+A local model needs a context of about 16k tokens. Ollama's default is smaller: raise the context length in its settings, or start it with `OLLAMA_CONTEXT_LENGTH=16384`. If Ollama or LM Studio is already running, Lumen finds it and offers to use it. On a computer without a capable GPU, expect minutes per reply.
 
 `LUMEN_PROVIDER` picks the provider when you have more than one set up, and `LUMEN_MODEL` overrides the model.
 
@@ -209,8 +221,8 @@ When running from source, build the helper once first: `cargo build --manifest-p
 
 In the desktop app, choose **Just look around** (the sky of Maya, a made-up learner with 78 ideas and two open mix-ups) and add a key:
 
-1. **See the shadow.** On the map, press **Mix-up on Derivative**.
-2. **Clear it up.** Press **Clear it up**. The tutor reads your map, plots a curve and draws the tangent.
+1. **See the shadow.** Her map opens at **Derivative**, with the mix-up and the ideas it holds back in violet.
+2. **Clear it up.** Press **Teach me Derivative**. The tutor reads your map, plots a curve and draws the tangent.
 3. **Answer a check.** Press **Quiz me**, say how sure you are and why, then watch Derivative brighten.
 4. **Look behind the reply.** Open the line above the tutor's reply ("… Cypher queries") to read what it asked the graph.
 5. **Cross subjects.** Ask: *"Where does the derivative show up in chemistry?"*
