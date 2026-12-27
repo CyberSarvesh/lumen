@@ -53,6 +53,65 @@ pub async fn list_models(p: &'static Provider) -> Result<Vec<String>> {
     Ok(ids)
 }
 
+/// A model server already running on this computer.
+#[derive(Debug, serde::Serialize)]
+pub struct LocalServer {
+    pub id: &'static str,
+    pub label: &'static str,
+    /// Its models that can use tools, which the tutor needs. Empty: none that can.
+    pub models: Vec<String>,
+}
+
+/// Look for Ollama and LM Studio at their usual addresses here. Nothing outside
+/// this computer is asked, and one that isn't running is no error.
+pub async fn find_local() -> Vec<LocalServer> {
+    let Ok(client) = reqwest::Client::builder().timeout(std::time::Duration::from_millis(1500)).build() else {
+        return vec![];
+    };
+    let ask = |url: &'static str| {
+        let client = client.clone();
+        async move { client.get(url).send().await.ok()?.error_for_status().ok()?.json::<JsonValue>().await.ok() }
+    };
+    let mut found = vec![];
+    if let Some(list) = ask("http://127.0.0.1:11434/api/tags").await {
+        let mut models = vec![];
+        for name in model_names(&list).into_iter().take(20) {
+            let shown = client.post("http://127.0.0.1:11434/api/show").json(&serde_json::json!({ "model": name })).send().await;
+            let about = match shown {
+                Ok(r) => r.json::<JsonValue>().await.unwrap_or_default(),
+                Err(_) => continue,
+            };
+            if can_use_tools(&about) {
+                models.push(name);
+            }
+        }
+        found.push(LocalServer { id: "ollama", label: "Ollama", models });
+    }
+    if let Some(list) = ask("http://127.0.0.1:1234/api/v0/models").await {
+        let models = list["data"].as_array().into_iter().flatten().filter(|m| can_use_tools(m)).filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
+        found.push(LocalServer { id: "lmstudio", label: "LM Studio", models });
+    }
+    found
+}
+
+/// Ollama's list, without the ones it runs in its cloud: those aren't here.
+fn model_names(list: &JsonValue) -> Vec<String> {
+    list["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m.get("remote_host").is_none())
+        .filter_map(|m| m["name"].as_str())
+        .filter(|n| !n.ends_with("cloud"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Ollama says `tools`, LM Studio `tool_use`.
+fn can_use_tools(about: &JsonValue) -> bool {
+    about["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "tools" || x == "tool_use"))
+}
+
 /// `{data:[{id}]}` (OpenAI and Claude), a bare list (Together), or Gemini's
 /// `{models:[{name, supportedGenerationMethods}]}`.
 fn model_ids(body: &JsonValue) -> Vec<String> {
@@ -124,6 +183,16 @@ mod tests {
             ["chat"]
         );
         assert!(model_ids(&json!({ "error": "no" })).is_empty());
+    }
+
+    #[test]
+    fn only_offers_local_models_that_are_here_and_can_use_tools() {
+        let list = json!({ "models": [{ "name": "a:4b" }, { "name": "big:120b-cloud" }, { "name": "far", "remote_host": "https://x" }] });
+        assert_eq!(model_names(&list), ["a:4b"]);
+        assert!(model_names(&json!({})).is_empty());
+        assert!(can_use_tools(&json!({ "capabilities": ["completion", "tools"] })));
+        assert!(can_use_tools(&json!({ "capabilities": ["tool_use"] })));
+        assert!(!can_use_tools(&json!({ "capabilities": ["embedding"] })) && !can_use_tools(&json!({})));
     }
 
     #[test]

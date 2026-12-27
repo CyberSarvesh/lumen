@@ -817,6 +817,12 @@ async fn list_provider_models(provider_id: String) -> Result<Vec<String>, String
     agent::models::list_models(provider(&provider_id)?).await.map_err(|e| e.to_string())
 }
 
+/// Ollama or LM Studio, if one is already running on this computer.
+#[tauri::command]
+async fn find_local_models() -> Vec<agent::models::LocalServer> {
+    agent::models::find_local().await
+}
+
 #[tauri::command]
 fn delete_api_key(provider_id: String) -> Result<(), String> {
     keychain::forget_provider(provider(&provider_id)?).map_err(|e| e.to_string())
@@ -1029,6 +1035,7 @@ pub fn run() {
             get_api_key_status,
             save_provider_settings,
             list_provider_models,
+            find_local_models,
             delete_api_key,
             set_active_provider,
             get_start_state,
