@@ -81,10 +81,9 @@ export const PathRail: React.FC<PathRailProps> = ({
 
   return (
     <aside className="rail-right" aria-label="Lessons, path and instruments">
-      {lessons && (
+      {lessons && lessons.length > 0 && (
         <section>
           <h2 className="rail-title">Lessons</h2>
-          {lessons.length === 0 && <p className="rail-note">Each topic you ask about gets its own lesson, kept here.</p>}
           <div className="lesson-list">
             {groupByDay(lessons).map((group) => (
               <React.Fragment key={group.label}>
@@ -128,16 +127,9 @@ export const PathRail: React.FC<PathRailProps> = ({
           </div>
         </section>
       )}
-      <section>
-        <h2 className="rail-title">
-          {path ? "Step by step" : "No path yet"}
-        </h2>
-        {!path && (
-          <p className="rail-note">
-            Pick a goal on your map, or ask for one, and the ideas it rests on will line up here.
-          </p>
-        )}
-        {path && (
+      {path && (
+        <section>
+          <h2 className="rail-title">Step by step</h2>
           <ol className="path">
             {steps.map((s) => (
               <li
@@ -165,8 +157,8 @@ export const PathRail: React.FC<PathRailProps> = ({
               <span className="path-pct">{Math.round(targetMastery * 100)}%</span>
             </li>
           </ol>
-        )}
-      </section>
+        </section>
+      )}
 
       <section>
         <h2 className="rail-title">Instruments</h2>
