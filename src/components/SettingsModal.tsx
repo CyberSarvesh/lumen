@@ -170,12 +170,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = (props) => {
                 <AiApps />
                 <Row
                   title="Start over"
-                  hint="Erase the map and progress, then begin from scratch or with the sample. Your notes stay."
+                  hint="Put this map away and begin another. Your notes stay."
                 >
                   <button type="button" className="btn btn-sm set-danger" onClick={props.onStartOver}>
                     Start over…
                   </button>
                 </Row>
+                <KeptMap />
                 <p className="set-note">
                   Everything stays on this computer. What you say to the tutor is sent to the provider you chose, or
                   stays here too with a local model. An AI app you connect can read your map, add answers and ideas, and use the instruments; it sees your notes only if you let it.
@@ -287,6 +288,38 @@ const MapPacks: React.FC<{ onOpen: () => void; onMake?: () => void }> = ({ onOpe
         </p>
       )}
     </>
+  );
+};
+
+/** The map from before "Start over", in case that was a mistake. */
+const KeptMap: React.FC = () => {
+  const [at, setAt] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.getKeptMap().then((k) => setAt(k?.at ?? null), () => {});
+  }, []);
+  if (at === null) return null;
+  const day = new Date(at * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  return (
+    <Row
+      title="Your earlier map"
+      hint={
+        error ??
+        (asking
+          ? "It takes the place of this one, which is kept instead, so you can swap back. Lumen closes and opens again."
+          : `Put away on ${day}.`)
+      }
+    >
+      {asking && (
+        <button type="button" className="btn btn-sm" onClick={() => setAsking(false)}>
+          Not now
+        </button>
+      )}
+      <button type="button" className="btn btn-sm" onClick={() => (asking ? api.bringBackMap().catch((e) => setError(String(e))) : setAsking(true))}>
+        {asking ? "Swap and reopen" : "Bring it back…"}
+      </button>
+    </Row>
   );
 };
 

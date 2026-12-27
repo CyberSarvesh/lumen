@@ -174,6 +174,12 @@ export const App: React.FC = () => {
   // Desktop: how the learner began (null until read), and the "Start over" dialog.
   const [startState, setStartState] = useState<StartState | null>(desktop ? null : "sample");
   const [startingOver, setStartingOver] = useState(false);
+  const [theirs, setTheirs] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!startingOver) return setTheirs(null);
+    // If that can't be told, ask anyway.
+    api.holdsTheirWork().then(setTheirs, () => setTheirs(true));
+  }, [startingOver]);
   const [bringingNotes, setBringingNotes] = useState(false);
   /** Reading a document onto this map, or onto a new one. */
   const [mappingDocument, setMappingDocument] = useState<"add" | "fresh" | null>(null);
@@ -1405,7 +1411,7 @@ export const App: React.FC = () => {
       {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && !openingPack && (
         <StartChooser
           again={startingOver}
-          maya={maya}
+          theirs={theirs}
           onLook={lookAround}
           onLearn={async (text) => {
             await begin("blank");

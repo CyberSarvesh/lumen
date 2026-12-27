@@ -1,14 +1,14 @@
 // The first screen: three pictures, one of them plainly the main one. Anything
 // more there is to decide comes after a card, one question at a time.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { BringArt, LearnArt, LookArt } from "./StartArt";
 
 interface StartChooserProps {
   /** Starting over: there is a map to lose, and the dialog can be closed. */
   again: boolean;
-  /** The map there is Maya's, not their own. */
-  maya: boolean;
+  /** The map there holds something they did. Not known yet: null. */
+  theirs: boolean | null;
   /** Maya's sky: the made-up learner. */
   onLook: () => Promise<void>;
   /** An empty map, and a first lesson on this if they said something. */
@@ -21,10 +21,10 @@ interface StartChooserProps {
   hasModel: boolean;
 }
 
-type Step = "cards" | "learn" | "bring";
+type Step = "sure" | "cards" | "learn" | "bring";
 
-export const StartChooser: React.FC<StartChooserProps> = ({ again, maya, onLook, onLearn, onClose, onBringNotes, onMapDocument, onOpenPack, hasModel }) => {
-  const [step, setStep] = useState<Step>("cards");
+export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLook, onLearn, onClose, onBringNotes, onMapDocument, onOpenPack, hasModel }) => {
+  const [step, setStep] = useState<Step>(again ? "sure" : "cards");
   const [stuckOn, setStuckOn] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +43,22 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, maya, onLook,
     setError(null);
     setStep("cards");
   };
+  // Nothing of theirs to lose: nothing to ask.
+  useEffect(() => {
+    if (theirs === false) setStep((s) => (s === "sure" ? "cards" : s));
+  }, [theirs]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || busy) return;
+      if (step === "learn" || step === "bring") back();
+      else if (again) onClose();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [step, busy, again, onClose]);
 
   return (
     <div className="modal-backdrop" onClick={again && !busy ? onClose : undefined}>
@@ -54,14 +70,23 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, maya, onLook,
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="start-title">
-          {step === "learn" ? "What are you stuck on?" : step === "bring" ? "What are you bringing?" : again ? "Start over" : "Where would you like to start?"}
+          {step === "learn" ? "What are you stuck on?" : step === "bring" ? "What are you bringing?" : step === "sure" ? "Put this map away?" : "Where would you like to start?"}
         </h3>
-        {again && (
-          <p className="start-warn">
-            {maya
-              ? "This puts Maya's sky away, with anything you answered on it. Notes and saved lessons stay."
-              : "This erases your map: ideas, progress, mix-ups and past answers. Your notes and saved lessons stay."}
-          </p>
+        {step === "sure" && (
+          <>
+            <p>
+              Your ideas, progress and past answers go with it, and you begin a new one. Your notes and saved lessons stay.
+            </p>
+            <p>Lumen keeps this map until the next time you start over. You can bring it back in Settings, under Your data.</p>
+            <div className="start-actions">
+              <button type="button" className="btn-ghost-sm" onClick={onClose}>
+                Keep my map
+              </button>
+              <button type="button" className="btn btn-sm set-danger start-last-action" disabled={theirs === null} onClick={() => setStep("cards")}>
+                Put it away
+              </button>
+            </div>
+          </>
         )}
 
         {step === "cards" && (

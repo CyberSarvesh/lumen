@@ -8322,7 +8322,8 @@ mark.find {
   gap: 6px;
 }
 
-.start-actions .btn-primary-sm {
+.start-actions .btn-primary-sm,
+.start-last-action {
   margin-left: auto;
 }
 

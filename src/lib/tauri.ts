@@ -266,6 +266,12 @@ export const api = {
   importNotes: (folder: string, picks: ImportPick[]) => invoke<ImportResult>("import_notes", { folder, picks }),
 
   getStartState: () => invoke<StartState>("get_start_state"),
+  /** Whether starting over would put away anything of the learner's own. */
+  holdsTheirWork: () => invoke<boolean>("holds_their_work"),
+  /** The map from before the last time they started over. `at` is in seconds. */
+  getKeptMap: () => invoke<{ at: number } | null>("get_kept_map"),
+  /** Swaps it with the open one. Lumen closes and opens again. */
+  bringBackMap: () => invoke<void>("bring_back_map"),
   startLearner: (kind: "blank" | "sample") => invoke<FullGraphResponse>("start_learner", { kind }),
 };
 
