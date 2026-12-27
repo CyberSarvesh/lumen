@@ -1,6 +1,6 @@
 # Lumen privacy policy
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 Lumen is a free, open-source desktop tutor published by CyberSarvesh. There is no Lumen account and no Lumen server. The developer does not receive, collect or sell any of your data, and the app has no analytics or advertising.
 
@@ -55,13 +55,14 @@ It cannot read your notes unless you also turn on **Let them read your notes**, 
 
 ## Other connections
 
-- Loading a provider's list of models contacts that provider.
+- Loading a provider's list of models contacts that provider. So does saving its key, to check that the key is accepted.
+- Before you have set up a tutor, Settings looks for Ollama and LM Studio on your own computer. Nothing outside it is asked.
 - Links you open go to your web browser. Lumen does not load pictures from the web that a note or a reply points to.
 - **Report this reply** opens a new, public GitHub issue in your browser with the reply filled in. Opening the page sends that text to GitHub, but it is not published unless you post it.
 
 ## Removing your data
 
-Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and the map packs and study files you make go to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. Uninstalling the app may leave this data behind. The Microsoft Store version leaves it in the **Lumen** folder in your own user folder.
+Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and the map packs and study files you make go to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. When you start over, the map you had is kept in the same folder until the next time you do. Uninstalling the app may leave this data behind. The Microsoft Store version leaves it in the **Lumen** folder in your own user folder.
 
 ## Children
 
