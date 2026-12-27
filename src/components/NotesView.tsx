@@ -5,9 +5,9 @@ import { endOfDay, masteryAt } from "../lib/history";
 import { masteryColor } from "../lib/light";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
 import { hideIds } from "../lib/text";
+import { LIT } from "../lib/graphMath";
 
 const MINE_KEY = "lumen.myNotes";
-const LIT = 0.6;
 
 function readMine(): Record<string, string> {
   try {

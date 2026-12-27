@@ -34,7 +34,7 @@ import { Composer } from "./Composer";
 import { PathRail } from "./PathRail";
 import { EgoMap, LessonStrip } from "./LessonStrip";
 import { SubjectIcon } from "./SubjectIcon";
-import { analyse, readyAfter, type Analysis } from "../lib/graphMath";
+import { LIT, analyse, readyAfter, type Analysis } from "../lib/graphMath";
 import { CalibrationBadge } from "./CalibrationBadge";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
 
@@ -234,7 +234,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               <p className="lesson-meta">
                 {Math.round(focus.mastery * 100)}% understood, {masteryWord(focus.mastery)}.
                 {path && path.steps.length > 0 && (
-                  <> {stepsSentence(path.steps.filter((s) => s.mastery < 0.6).length)}</>
+                  <> {stepsSentence(path.steps.filter((s) => s.mastery < LIT).length)}</>
                 )}
               </p>
             )}

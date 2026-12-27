@@ -5,6 +5,7 @@ import { allManifests } from "@components/index";
 import type { ComponentManifest } from "@components/types";
 import { instrumentMenu, type Topic } from "../lib/instruments";
 import type { LearningPathResponse } from "../types/lumen";
+import { LIT as READY } from "../lib/graphMath";
 import { masteryColor } from "../lib/light";
 import { groupByDay } from "../lib/lessonDays";
 import { SubjectIcon } from "./SubjectIcon";
@@ -28,7 +29,6 @@ interface PathRailProps {
   onDeleteLesson?: (id: string) => void;
 }
 
-const READY = 0.6; // the same threshold the graph uses for "unmastered"
 
 /**
  * The route to the current goal, foundations first. The light runs down the

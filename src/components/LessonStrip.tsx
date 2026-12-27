@@ -6,9 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { ConceptNode, LearningPathResponse } from "../types/lumen";
 import { masteryColor, masteryWord } from "../lib/light";
-import { relationTo, type Analysis } from "../lib/graphMath";
-
-const READY = 0.6;
+import { LIT as READY, relationTo, type Analysis } from "../lib/graphMath";
 
 interface LessonStripProps {
   focus: ConceptNode | null;
