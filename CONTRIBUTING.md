@@ -124,6 +124,8 @@ A new pull request starts with [a template](.github/pull_request_template.md). H
 >
 > **Limits:** one gene at a time.
 
+To try something as a new user would, set `LUMEN_HOME` to an empty folder and `LUMEN_KEYCHAIN` to any word. That copy sees none of your own map, keys or settings.
+
 Never put an API key in code, an issue or a screenshot.
 
 By contributing you agree that your work is released under the [MIT licence](LICENSE).

@@ -227,7 +227,7 @@ A model writes the lessons, so wording and steps differ from run to run.
 | From the Microsoft Store | `Lumen` in your own folder, such as `C:\Users\you\Lumen`, so uninstalling leaves it alone |
 | Installed app, macOS (untested) | `~/Library/Application Support/ai.lumen.learninglab` |
 | Installed app, Linux (untested) | `~/.local/share/ai.lumen.learninglab` |
-| Anywhere you like | set `LUMEN_HOME` |
+| Anywhere you like | set `LUMEN_HOME`. Keys stay in the system keychain: set `LUMEN_KEYCHAIN` to any word to keep a test copy's apart |
 
 | Inside it | What |
 |---|---|

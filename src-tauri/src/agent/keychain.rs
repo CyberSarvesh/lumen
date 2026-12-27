@@ -242,8 +242,14 @@ fn env_non_empty(name: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// Where keys and choices are kept. `LUMEN_KEYCHAIN` names another place, so a
+/// test copy never reads or changes the real ones.
+fn service() -> String {
+    env_non_empty("LUMEN_KEYCHAIN").map(|name| format!("{SERVICE_NAME}.{name}")).unwrap_or_else(|| SERVICE_NAME.to_string())
+}
+
 fn keychain_get(account: &str) -> Option<String> {
-    Entry::new(SERVICE_NAME, account)
+    Entry::new(&service(), account)
         .ok()
         .and_then(|e| e.get_password().ok())
         .map(|s| s.trim().to_string())
@@ -252,7 +258,7 @@ fn keychain_get(account: &str) -> Option<String> {
 
 fn keychain_set(account: &str, value: &str) -> Result<()> {
     let entry =
-        Entry::new(SERVICE_NAME, account).map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
+        Entry::new(&service(), account).map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
     entry
         .set_password(value.trim())
         .map_err(|e| anyhow!("Failed to write OS keychain: {}", e))
@@ -260,7 +266,7 @@ fn keychain_set(account: &str, value: &str) -> Result<()> {
 
 fn keychain_delete(account: &str) -> Result<()> {
     let entry =
-        Entry::new(SERVICE_NAME, account).map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
+        Entry::new(&service(), account).map_err(|e| anyhow!("Keychain unavailable: {}", e))?;
     let _ = entry.delete_credential();
     Ok(())
 }
