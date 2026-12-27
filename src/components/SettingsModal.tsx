@@ -645,7 +645,16 @@ const ProviderForm: React.FC<SettingsModalProps & { info: ProviderInfo; inUse: b
       setKeyInput("");
       // Still no model: show what there is to choose from.
       if (!model.trim()) await loadModels();
-      else setNote("Saved.");
+      else {
+        // Saved either way; say so now if the key or the address is wrong,
+        // not in the middle of the first lesson.
+        const refused = await api.listProviderModels(info.id).then(
+          () => null,
+          (e) => String(e)
+        );
+        if (refused) setError(`Saved, but ${/^(Couldn't|That|No)/.test(refused) ? refused[0].toLowerCase() + refused.slice(1) : refused}`);
+        else setNote("Saved.");
+      }
     });
   };
 
