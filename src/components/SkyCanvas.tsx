@@ -96,6 +96,9 @@ interface Body {
 /** The width of the map's left column (--head-w in app.css). */
 export const HEAD_W = 296;
 
+/** Up to this wide it is a phone: the map takes the whole width (app.css, "phones"). */
+export const PHONE_W = 720;
+
 const IGNITE_MS = 1800;
 const FLASH_MS = 1400;
 const WAVE_MS = 380; // per prerequisite step, for the what-if ripple
@@ -235,6 +238,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   /** id -> when its flash starts and how strong it is (a ripple fades with distance). */
   const flashes = useRef(new Map<string, { at: number; k: number }>());
   const simStart = useRef(0);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{
     kind: "node" | "pan" | "mini";
     id: string | null;
@@ -295,6 +299,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   /** How much wider than tall the dial is drawn. The inspector doesn't count, so opening it reshapes nothing. */
   function stretch() {
     const { w, h } = size.current;
+    if (w <= PHONE_W) return dialStretch(w - 60, h - 150 - (P.current.bottomInset ?? 0) - 40);
     return dialStretch(w - HEAD_W - 240, h - 72 - (P.current.bottomInset ?? 0) - 90);
   }
 
@@ -348,9 +353,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     const { w, h } = size.current;
     const p = P.current;
     const right = p.rightInset ?? 0;
-    const x0 = 24 + (p.leftInset ?? 0);
-    const x1 = w - right - 24;
-    const y0 = 92; // below the toolbar
+    const phone = w <= PHONE_W;
+    const x0 = (phone ? 8 : 24) + (p.leftInset ?? 0);
+    const x1 = w - right - (phone ? 8 : 24);
+    const y0 = phone ? 104 : 92; // below the toolbar, or a phone's heading
     const y1 = h - (p.bottomInset ?? 0);
     return { x0, x1, y0, y1, ox: (x0 + x1) / 2, oy: (y0 + y1) / 2 + 10 };
   };
@@ -391,8 +397,9 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     // Labels and guides are a fixed pixel size, so pad in pixels: world padding
     // shrinks with the zoom. Ladder: names hang left of the first column and
     // right of the last, step headers above.
-    const pad =
-      L === "ladder"
+    const pad = size.current.w <= PHONE_W
+      ? { l: 22, r: 22, t: 30, b: 24 }
+      : L === "ladder"
         ? { l: 150, r: 140, t: 56, b: 36 }
         : L === "radiant"
           ? { l: 96, r: 96, t: 64, b: 44 }
@@ -1443,12 +1450,13 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  const hitNode = (x: number, y: number) => {
+  /** The idea at a point; `slack` pixels past its edge still count (a fingertip). */
+  const hitNode = (x: number, y: number, slack = 0) => {
     let best: string | null = null;
     let bestD = Infinity;
     for (const b of bodies.current.values()) {
       const d = Math.hypot(b.sx - x, b.sy - y);
-      if (d < b.r && d < bestD) {
+      if (d < b.r + slack && d < bestD) {
         best = b.c.id;
         bestD = d;
       }
@@ -1490,16 +1498,44 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** The gap between two fingers, and the point halfway between them. */
+  const span = () => {
+    const [a, b] = [...fingers.current.values()];
+    return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const q = local(e);
-    const id = hitNode(q.x, q.y);
     canvasRef.current!.setPointerCapture(e.pointerId);
+    if (e.pointerType === "touch") {
+      fingers.current.set(e.pointerId, q);
+      if (fingers.current.size > 1) {
+        // A second finger: this is a pinch, not a drag or a tap.
+        drag.current = null;
+        dragged.current = null;
+        return;
+      }
+    }
+    const id = hitNode(q.x, q.y, e.pointerType === "touch" ? 14 : 0);
     drag.current = { kind: id ? "node" : "pan", id, x0: q.x, y0: q.y, lx: q.x, ly: q.y, moved: false };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
     const q = local(e);
+    if (fingers.current.has(e.pointerId)) {
+      const was = fingers.current.size === 2 ? span() : null;
+      fingers.current.set(e.pointerId, q);
+      if (was) {
+        const now = span();
+        zoomAt(now.d / was.d, now.x, now.y);
+        camT.current.x -= (now.x - was.x) / camT.current.k;
+        camT.current.y -= (now.y - was.y) / camT.current.k;
+        cam.current = { ...camT.current };
+        return;
+      }
+      if (fingers.current.size > 2) return;
+    }
     const d = drag.current;
     if (d) {
       if (!d.moved && Math.hypot(q.x - d.x0, q.y - d.y0) > 4) {
@@ -1569,6 +1605,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    fingers.current.delete(e.pointerId);
     const d = drag.current;
     drag.current = null;
     if (!d) return;
@@ -1638,6 +1675,11 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={(e) => {
+          fingers.current.delete(e.pointerId);
+          drag.current = null;
+          dragged.current = null;
+        }}
         onPointerLeave={() => {
           setHoverId(null);
           setHoverEdge(null);
