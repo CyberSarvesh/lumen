@@ -354,6 +354,22 @@ fn shows_the_mix_up(sub: &CheckSubmission) -> bool {
     }
 }
 
+/// Start a new map from a few placement answers. The answers are graded here and
+/// kept, so "Why does Lumen think this?" has something to show.
+pub fn start_placed(store: &GraphStore, levels: &[crate::graph::placement::Placed], answers: &[CheckSubmission]) -> anyhow::Result<()> {
+    store.start_dark()?;
+    store.place(levels)?;
+    for a in answers {
+        let right = !a.unsure && grade_answer(&a.kind, &a.prompt, &a.options, a.expected_answer.as_deref(), &a.answer_given) == Some(true);
+        let hint = a.misconception_hint.as_deref().filter(|_| !right && shows_the_mix_up(a));
+        store.assess_check(&a.concept_id, &a.prompt, &a.kind, &a.answer_given, Some(right), hint, 0.0, "Finding your starting sky", &CheckReflection {
+            confidence: a.confidence.map(|c| c.clamp(0.0, 1.0)),
+            ..Default::default()
+        })?;
+    }
+    Ok(())
+}
+
 /// `"20 m/s"` is 20 when the question says m/s. Another unit may make it a
 /// different amount, so that isn't read as a number at all.
 fn number_with_unit(given: &str, prompt: &str) -> Option<f64> {
@@ -594,6 +610,37 @@ mod tests {
         assert!(!out.graded);
         assert!(out.misconception_recorded.is_none());
         assert!((out.new_mastery - 0.45).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_starting_sky_keeps_the_answers_and_shows_a_mix_up_once() {
+        let store = GraphStore::open_memory().unwrap();
+        let ask = |given: &str| CheckSubmission {
+            concept_id: "derivative".into(),
+            prompt: "Slope or height?".into(),
+            kind: "mcq".into(),
+            options: vec!["slope".into(), "height".into(), "area".into()],
+            expected_answer: Some("slope".into()),
+            answer_given: given.into(),
+            misconception_hint: Some("A derivative is the height.".into()),
+            misconception_answer: Some("height".into()),
+            confidence: Some(0.85),
+            reasoning: None,
+            unsure: false,
+        };
+        start_placed(&store, &[], &[ask("height"), ask("area")]).unwrap();
+        let open = |s: &GraphStore| s.get_startup_recall().unwrap().unresolved_misconceptions;
+        assert_eq!(open(&store).len(), 1);
+        assert_eq!(store.get_concept_detail("derivative").unwrap().checks.len(), 2);
+        assert_eq!(store.mix_up_reason(&open(&store)[0].id).unwrap().said, "height");
+
+        // The same mix-up, seen again before it was cleared, is still one mix-up.
+        assess(&store, &ask("height")).unwrap();
+        assert_eq!(open(&store).len(), 1);
+        store.resolve_misconception(&open(&store)[0].id, "right twice").unwrap();
+        assert!(open(&store).is_empty());
+        assess(&store, &ask("height")).unwrap();
+        assert_eq!(open(&store).len(), 1, "it can come back");
     }
 
     fn review(rating: &str) -> CheckSubmission {

@@ -6,6 +6,7 @@ pub mod map_pack;
 pub mod outline;
 pub mod notes;
 pub mod packs;
+pub mod placement;
 pub mod start;
 pub mod study;
 pub mod tools;

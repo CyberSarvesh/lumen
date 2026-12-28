@@ -4,7 +4,7 @@ pub mod mcp;
 pub mod paths;
 pub mod storage;
 
-use crate::agent::assessor::{assess_explanation, assess_submission, AssessorOutcome, CheckSubmission, ExplainOutcome};
+use crate::agent::assessor::{assess_explanation, assess_submission, start_placed, AssessorOutcome, CheckSubmission, ExplainOutcome};
 use crate::agent::keychain;
 use crate::graph::import::{ImportPlan, ImportResult, Pick};
 use crate::agent::prompt::{ComponentManifest, InteractionEvent};
@@ -529,6 +529,14 @@ fn dispute_mix_up(app: AppHandle, state: State<AppState>, id: String, disputed: 
     Ok(())
 }
 
+/// A ready-made lesson has seen the learner past a mix-up.
+#[tauri::command]
+fn clear_mix_up(app: AppHandle, state: State<AppState>, id: String, evidence: String) -> Result<(), String> {
+    let m = state.store.resolve_misconception(&id, &evidence).map_err(|e| e.to_string())?;
+    let _ = app.emit("graph:updated", json!({ "reason": "misconception_resolved", "concept_id": m.concept_id, "misconception_id": m.id }));
+    Ok(())
+}
+
 /// Explain it back: grade an explanation of a vault note, written from memory,
 /// against the note's key points, and record it on the note's idea.
 #[tauri::command]
@@ -951,7 +959,20 @@ fn bring_back_map(app: AppHandle, state: State<AppState>) -> Result<(), String> 
 fn start_learner(app: AppHandle, state: State<AppState>, kind: String) -> Result<FullGraphResponse, String> {
     state.store.keep_before_erasing().map_err(|e| e.to_string())?;
     state.store.start_learner(&kind).map_err(|e| e.to_string())?;
-    if kind == graph::start::SAMPLE {
+    begun(&app, &state, kind == graph::start::SAMPLE)
+}
+
+/// Begin with every idea dark, lit only by a few answers. Erases the map there was, too.
+#[tauri::command]
+fn start_from_answers(app: AppHandle, state: State<AppState>, levels: Vec<graph::placement::Placed>, answers: Vec<CheckSubmission>) -> Result<FullGraphResponse, String> {
+    state.store.keep_before_erasing().map_err(|e| e.to_string())?;
+    start_placed(&state.store, &levels, &answers).map_err(|e| e.to_string())?;
+    begun(&app, &state, false)
+}
+
+/// What every new map needs, however it began.
+fn begun(app: &AppHandle, state: &State<AppState>, sample: bool) -> Result<FullGraphResponse, String> {
+    if sample {
         paths::install_starter_pages(&paths::data_root()).map_err(|e| e.to_string())?;
     } else if let Err(e) = paths::put_starter_pages_away(&paths::data_root()) {
         eprintln!("[lumen] could not put the sample's pages away: {e}");
@@ -1069,9 +1090,11 @@ pub fn run() {
             set_active_provider,
             get_start_state,
             start_learner,
+            start_from_answers,
             holds_their_work,
             mix_up_reason,
             dispute_mix_up,
+            clear_mix_up,
             get_kept_map,
             bring_back_map,
             get_mcp_status,

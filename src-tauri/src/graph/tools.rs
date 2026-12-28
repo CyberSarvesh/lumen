@@ -1139,6 +1139,26 @@ pub(crate) fn tx_record_misconception(
     }
     let cname = val_str(&c_res.rows[0][0]);
 
+    // Shown again before it was cleared: the same mix-up, not a second one.
+    let same = conn
+        .traced_with_params(
+            "MATCH (c:Concept {id: $cid})-[:HAS_MISCONCEPTION]->(m:Misconception {resolved: false})
+             WHERE m.statement = $statement
+             RETURN m.id, m.first_seen",
+            BTreeMap::from([("cid".to_string(), v_str(concept_id)), ("statement".to_string(), v_str(stmt))]),
+        )
+        .map_err(|e| anyhow!("{}", e))?;
+    if let Some(row) = same.rows.first() {
+        return Ok(MisconceptionNode {
+            id: val_str(&row[0]),
+            concept_id: concept_id.to_string(),
+            concept_name: cname,
+            statement: stmt.to_string(),
+            first_seen: val_str(&row[1]),
+            resolved: false,
+        });
+    }
+
     let mid = format!("misc-{}", &Uuid::new_v4().to_string()[..8]);
     let now = now_iso();
     let mut p = BTreeMap::new();
