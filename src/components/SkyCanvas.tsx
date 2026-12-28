@@ -96,8 +96,8 @@ interface Body {
 /** The width of the map's left column (--head-w in app.css). */
 export const HEAD_W = 296;
 
-/** Up to this wide it is a phone: the map takes the whole width (app.css, "phones"). */
-export const PHONE_W = 720;
+/** Up to this wide it is a phone or tablet: the map takes the whole width (app.css, "phones and tablets"). */
+export const PHONE_W = 960;
 
 const IGNITE_MS = 1800;
 const FLASH_MS = 1400;

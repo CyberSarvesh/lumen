@@ -9637,7 +9637,7 @@ mark.find {
 .mx-note { color: var(--text); }
 .instrument .component-controls > .mx-readouts { flex-basis: 100%; }
 
-/* ================================================================ phones
+/* ==================================================== phones and tablets
 
    Only the browser demo gets here: the app's own window is never narrower
    than 1024px. The map takes the whole width (PHONE_W in SkyCanvas.tsx is
@@ -9663,7 +9663,7 @@ mark.find {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 960px) {
   .app {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     height: 100dvh;
@@ -9793,7 +9793,7 @@ mark.find {
   .map-view.has-inspector .map-dock {
     bottom: 12px;
     left: 50%;
-    width: calc(100% - 24px);
+    width: min(660px, calc(100% - 24px));
   }
 
   .map-view.has-inspector .map-dock {
