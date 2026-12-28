@@ -1,6 +1,6 @@
 // The map engine. A live canvas with a camera (pan, zoom, fly-to), three
 // layouts that morph into each other (Radiant, Constellation, Ladder), node
-// physics you can grab and throw, light that flows along prerequisites, and
+// physics you can grab and throw, lines that fade where knowledge stops, and
 // lenses that re-light the sky by question: what's ready, what's fading, what's
 // in shadow. All per-frame state lives in refs; React only re-renders for the
 // few things that change the DOM (hover cards).
@@ -11,14 +11,13 @@ import {
   masteryWord,
   readPalette,
   rgba,
-  ringAt,
   dialStretch,
   spread,
   temperature,
   type Layout,
   type Palette,
 } from "../lib/light";
-import { LIT, RELATION_WORDS, walk, type Analysis, type Simulation } from "../lib/graphMath";
+import { LIT, nextUp, RELATION_WORDS, walk, type Analysis, type Simulation } from "../lib/graphMath";
 import { SUBJECT_IDS, subjectLabel } from "../lib/subjects";
 import { clearAt, liftLength, shadowLeft, type Lift } from "../lib/lift";
 import { useThemeVersion } from "@components/themeVersion";
@@ -102,6 +101,7 @@ export const HEAD_W = 296;
 /** Up to this wide it is a phone or tablet: the map takes the whole width (app.css, "phones and tablets"). */
 export const PHONE_W = 960;
 
+const NONE: ReadonlySet<string> = new Set();
 const IGNITE_MS = 1800;
 const FLASH_MS = 1400;
 const WAVE_MS = 380; // per prerequisite step, for the what-if ripple
@@ -113,6 +113,8 @@ const smooth = (t: number) => {
   const c = Math.min(1, Math.max(0, t));
   return c * c * (3 - 2 * c);
 };
+/** How far an idea counts as known, 0 to 1: nothing below faint, all of it once lit. */
+const known = (m: number) => smooth((m - 0.25) / (LIT - 0.25));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -124,8 +126,6 @@ function makeStars(count: number) {
     y: rnd(),
     r: rnd() < 0.08 ? 1.2 : 0.6,
     a: 0.08 + rnd() * 0.24,
-    s: 0.4 + rnd() * 1.6, // twinkle speed
-    p: rnd() * Math.PI * 2,
     z: 0.02 + rnd() * 0.06, // parallax depth
   }));
 }
@@ -217,13 +217,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
 
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverEdge, setHoverEdge] = useState<{ text: string; x: number; y: number } | null>(null);
-  // Radiant: the ring under the pointer, named ("Step 3 · Mathematics") and lit.
-  const [ringTip, setRingTip] = useState<{ title: string; meta: string; x: number; y: number } | null>(null);
-  const ringHover = useRef<{ depth: number; subject: string | null } | null>(null);
-  useEffect(() => {
-    ringHover.current = null;
-    setRingTip(null);
-  }, [layout]);
   const hoverRef = useRef<string | null>(null);
   hoverRef.current = hoverId;
 
@@ -261,6 +254,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     () => ladderTargets(graph.concepts, radial, analysis.prereqs),
     [graph.concepts, radial, analysis.prereqs]
   );
+  // Only from what this map shows: it may be one subject.
+  const nextRef = useRef<ReadonlySet<string>>(NONE);
+  nextRef.current = useMemo(() => {
+    const here = new Set(graph.concepts.map((c) => c.id));
+    return new Set(nextUp(analysis, 3, here).map((c) => c.id));
+  }, [graph.concepts, analysis]);
   const geo = useRef({ radial, ladder });
   geo.current = { radial, ladder };
 
@@ -734,10 +733,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         else if (p.path) f *= pathSet.has(id) ? 1 : 0.3;
         if (p.sim) f *= id === p.sim.id || p.sim.ripple.has(id) ? 1 : 0.26;
         if (traceOn) f *= id === p.selectedId || up!.has(id) || down!.has(id) ? 1 : 0.16;
-        else if (look) f *= near.has(id) ? 1 : 0.4;
+        else if (look) f *= near.has(id) ? 1 : 0.25;
         if (hoverRef.current && near.has(id)) f = Math.max(f, 0.85);
         return f;
       };
+      // Where to go now, when nothing else is being looked at.
+      const next = p.lens === "mastery" && !look && !p.masteries && !p.path && !p.route && !p.sim && !p.matches && !p.lift ? nextRef.current : NONE;
       const masteryOf = (b: Body) => {
         const m = b.m * ignition(b);
         return p.sim && b.c.id === p.sim.id ? lerp(m, 0.92, smooth(simT / 600)) : m;
@@ -761,8 +762,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         for (const st of stars) {
           const x = (((st.x * w - cam.current.x * k * st.z) % w) + w) % w;
           const y = (((st.y * h - cam.current.y * k * st.z) % h) + h) % h;
-          const tw = reduce ? 1 : 0.65 + 0.35 * Math.sin(secs * st.s + st.p);
-          ctx.fillStyle = rgba(pl.textSoft, st.a * tw * Math.min(1, t * 1.4 + 0.2));
+          ctx.fillStyle = rgba(pl.textSoft, st.a * 0.8 * Math.min(1, t * 1.4 + 0.2));
           ctx.beginPath();
           ctx.arc(x, y, st.r, 0, Math.PI * 2);
           ctx.fill();
@@ -774,8 +774,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         const R = k;
         const src = ctx.createRadialGradient(origin.x, origin.y, 0, origin.x, origin.y, R * 1.15);
         const warm = temperature(pl, 0.75);
-        const breathe = reduce ? 1 : 1 + 0.06 * Math.sin(secs * 0.8);
-        src.addColorStop(0, rgba(warm, (night ? 0.16 * Math.min(1, t * 2) : 0.09) * W.radiant * breathe));
+        src.addColorStop(0, rgba(warm, (night ? 0.16 * Math.min(1, t * 2) : 0.09) * W.radiant));
         src.addColorStop(0.4, rgba(warm, (night ? 0.05 : 0.025) * W.radiant));
         src.addColorStop(1, rgba(warm, 0));
         ctx.fillStyle = src;
@@ -784,7 +783,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         ctx.save();
         ctx.setLineDash([1, 6]);
         ctx.lineWidth = 1;
-        ctx.strokeStyle = rgba(pl.textSoft, (night ? 0.13 : 0.2) * W.radiant);
+        ctx.strokeStyle = rgba(pl.textSoft, (night ? 0.055 : 0.1) * W.radiant);
         for (let d = 0; d <= maxDepth; d++) {
           ctx.beginPath();
           const ry = geo.current.radial.radii[d] * R;
@@ -792,22 +791,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ctx.stroke();
         }
         ctx.restore();
-        const rh = ringHover.current;
-        if (rh && rh.depth <= maxDepth) {
-          // the hovered ring, lit within its subject's sector (or all round)
-          const sec = rh.subject ? geo.current.radial.sectors.find((q) => q.subject === rh.subject) : null;
-          ctx.save();
-          ctx.lineWidth = 2;
-          ctx.lineCap = "round";
-          ctx.strokeStyle = rgba(temperature(pl, 0.7), (night ? 0.55 : 0.7) * W.radiant);
-          ctx.shadowColor = rgba(temperature(pl, 0.7), 0.6);
-          ctx.shadowBlur = night ? 10 : 0;
-          ctx.beginPath();
-          const ry = geo.current.radial.radii[rh.depth] * R;
-          ctx.ellipse(origin.x, origin.y, ry * stretch(), ry, 0, sec ? sec.start : 0, sec ? sec.end : Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
       }
 
       // ---- guides per layout: dial labels, ladder columns, cluster names
@@ -948,7 +931,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ctx.strokeStyle = g;
           ctx.lineWidth = on ? 2.2 : 1.1;
           ctx.setLineDash(on ? [6, 7] : [2, 5]);
-          ctx.lineDashOffset = reduce ? 0 : -secs * 18;
+          ctx.lineDashOffset = on && !reduce ? -secs * 18 : 0;
           ctx.beginPath();
           ctx.moveTo(root.sx, root.sy);
           ctx.lineTo(b.sx, b.sy);
@@ -993,7 +976,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
       }
       ctx.restore();
 
-      // ---- 3. edges, and the light that travels along them
+      // ---- 3. edges: solid where both ends are known, fading out where only the first is
       const inChain = (a: string, b: string) =>
         traceOn &&
         ((a === p.selectedId || up!.has(a)) && (b === p.selectedId || up!.has(b))
@@ -1001,7 +984,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           : (a === p.selectedId || down!.has(a)) && (b === p.selectedId || down!.has(b))
             ? "down"
             : null);
-      const photons: { x: number; y: number; m: number; a: number; big: boolean }[] = [];
       for (const e of p.graph.edges) {
         const a = bodies.current.get(e.source);
         const b = bodies.current.get(e.target);
@@ -1022,26 +1004,17 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         if (prereq) {
           const g = ctx.createLinearGradient(a.sx, a.sy, b.sx, b.sy);
           const boost = touches || chain ? 0.32 : simLit ? 0.4 : 0;
-          g.addColorStop(0, rgba(temperature(pl, ma), (0.14 + 0.5 * m + boost) * faded));
-          g.addColorStop(1, rgba(temperature(pl, mb), (0.08 + 0.36 * m + boost) * faded));
+          const [ka, kb] = [known(ma), known(mb)];
+          g.addColorStop(0, rgba(temperature(pl, ma), (0.16 + 0.6 * ka + boost) * faded));
+          // Only the first end known: the line runs out before it gets there.
+          if (ka > kb + 0.3) g.addColorStop(0.7, rgba(temperature(pl, lerp(ma, mb, 0.6)), (0.1 + 0.3 * kb + boost) * faded));
+          g.addColorStop(1, rgba(temperature(pl, mb), (0.07 + 0.6 * Math.min(ka, kb) + boost) * faded));
           ctx.strokeStyle = g;
-          ctx.lineWidth = ((touches || chain ? 1.6 : 0.9) + 1.1 * m) * Math.min(zs, 1.4);
+          ctx.lineWidth = ((touches || chain ? 1.6 : 0.9) + 1.3 * known(m)) * Math.min(zs, 1.4);
           strokeCubic(ctx, c);
-          // Photons: light leaves a foundation and travels to what it opens,
-          // more of it, and faster, the better the foundation is understood.
-          if (!reduce && faded > 0.3) {
-            const src = Math.max(ma, simLit ? 0.9 : 0);
-            const count = src < 0.2 ? 0 : 1 + Math.round(src * 2) + (chain || simLit ? 1 : 0);
-            const speed = 0.12 + 0.22 * src + (chain ? 0.15 : 0);
-            for (let i = 0; i < count; i++) {
-              const ph = (secs * speed + i / count + (e.id.length % 7) * 0.13) % 1;
-              const pt = bez(c, ph);
-              photons.push({ ...pt, m: src, a: faded * Math.sin(ph * Math.PI), big: !!(chain || simLit) });
-            }
-          }
         } else {
           ctx.setLineDash([2, 5]);
-          ctx.strokeStyle = rgba(pl.textSoft, (night ? 0.24 : 0.3) * faded + (touches ? 0.35 : 0));
+          ctx.strokeStyle = rgba(pl.textSoft, (night ? 0.1 : 0.16) * faded + (touches ? 0.45 : 0));
           ctx.lineWidth = 1;
           strokeCubic(ctx, c);
         }
@@ -1069,30 +1042,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ctx.restore();
         }
       }
-      if (photons.length) {
-        ctx.save();
-        ctx.globalCompositeOperation = night ? "lighter" : "source-over";
-        for (const ph of photons) {
-          const col = temperature(pl, Math.max(0.55, ph.m));
-          const r = (ph.big ? 2.4 : 1.6) * Math.min(zs, 1.5);
-          if (night) {
-            const g = ctx.createRadialGradient(ph.x, ph.y, 0, ph.x, ph.y, r * 3.5);
-            g.addColorStop(0, rgba(col, 0.75 * ph.a));
-            g.addColorStop(1, rgba(col, 0));
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(ph.x, ph.y, r * 3.5, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = rgba(col, 0.7 * ph.a);
-            ctx.beginPath();
-            ctx.arc(ph.x, ph.y, r * 0.8, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        ctx.restore();
-      }
-
       // ---- 4. a learning path or a plotted route: a beam of light
       const beam = (ids: string[], strong: boolean) => {
         ctx.save();
@@ -1148,6 +1097,18 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         ctx.beginPath();
         ctx.arc(b.sx, b.sy, rr, 0, Math.PI * 2);
         ctx.fill();
+        if (next.has(b.c.id)) {
+          const R = 30 * zs;
+          const halo = ctx.createRadialGradient(b.sx, b.sy, b.core, b.sx, b.sy, R);
+          // Even to halfway out, so it reads as a disc and not as one more glow.
+          halo.addColorStop(0, rgba(pl.accent, (night ? 0.34 : 0.3) * smooth(t)));
+          halo.addColorStop(0.55, rgba(pl.accent, (night ? 0.28 : 0.24) * smooth(t)));
+          halo.addColorStop(1, rgba(pl.accent, 0));
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(b.sx, b.sy, R, 0, Math.PI * 2);
+          ctx.fill();
+        }
         if (flash > 0) {
           ctx.strokeStyle = rgba(col, flash * 0.8);
           ctx.lineWidth = 1.5;
@@ -1208,10 +1169,9 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           }
         }
 
-        const spin = reduce ? 0 : secs * 0.9;
-        // Ready to learn: a slowly turning dashed ring, like something warming up.
+        // Ready to learn: a dashed ring.
         if ((p.lens === "frontier" && p.analysis.frontier.has(id)) || (p.sim && newlyReady.has(id) && simReached(id)))
-          ring(b, core + 6 * zs, rgba(pl.accent, 0.9 * Math.max(fade, 0.6)), 1.5, [3, 3.5], spin);
+          ring(b, core + 6 * zs, rgba(pl.accent, 0.9 * Math.max(fade, 0.6)), 1.5, [3, 3.5]);
         else if (p.lens === "frontier" && p.analysis.nearlyReady.has(id))
           ring(b, core + 6 * zs, rgba(pl.accent, 0.4 * fade), 1, [1, 4]);
         // Due for review: it breathes.
@@ -1219,10 +1179,9 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           const br = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(secs * 2.4 + b.depth);
           ring(b, core + (5 + br * 6) * zs, rgba(temperature(pl, 0.3), 0.85 - br * 0.5), 1.4);
         }
-        if (blocked.has(id)) ring(b, core + 3, rgba(pl.shadow, (look || p.lens === "shadows" ? 0.65 : 0.4) * fade), 1);
+        if (blocked.has(id)) ring(b, core + 3, rgba(pl.shadow, (look || p.lens === "shadows" ? 0.65 : 0.24) * fade), 1);
         if (roots.has(id)) {
-          const flick = reduce ? 1 : 0.8 + 0.2 * Math.sin(secs * 5 + b.depth);
-          ring(b, core + 4.5, rgba(pl.shadow, 0.95 * Math.max(fade, 0.5) * flick), 2);
+          ring(b, core + 4.5, rgba(pl.shadow, 0.95 * Math.max(fade, 0.5)), 2);
           ring(b, core + 8.5, rgba(pl.shadow, 0.35 * Math.max(fade, 0.5)), 1);
         }
         if (lifting && id === lifting.rootId) {
@@ -1234,14 +1193,14 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           ring(b, core + 8 + pulse * 16, rgba(temperature(pl, 0.92), 1 - pulse), 1.5);
         }
         if (id === p.selectedId) {
-          // a reticle: ring plus four ticks turning slowly
+          // a reticle: ring plus four ticks
           const R = core + (roots.has(id) ? 12 : 9) * Math.min(zs, 1.3);
           ring(b, R, rgba(pl.text, 0.95), 1.25);
           ctx.save();
           ctx.strokeStyle = rgba(pl.text, 0.8);
           ctx.lineWidth = 1.25;
           for (let q = 0; q < 4; q++) {
-            const a = spin * 0.5 + (q * Math.PI) / 2;
+            const a = Math.PI / 4 + (q * Math.PI) / 2;
             ctx.beginPath();
             ctx.moveTo(b.sx + Math.cos(a) * (R + 3), b.sy + Math.sin(a) * (R + 3));
             ctx.lineTo(b.sx + Math.cos(a) * (R + 8), b.sy + Math.sin(a) * (R + 8));
@@ -1303,6 +1262,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         if (id === p.selectedId) return 10;
         if (routeSet.has(id) || (p.matches && p.matches.has(id))) return 6;
         if (roots.has(id) || pathSet.has(id) || newlyReady.has(id)) return 5;
+        if (next.has(id)) return 4.9;
         if (hoverRef.current && near.has(id)) return 4.8;
         if (p.lens === "frontier" && p.analysis.frontier.has(id)) return 4.4;
         if (p.lens === "review" && b.c.due_for_review) return 4.4;
@@ -1352,10 +1312,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         type Spot = { tx: number; ty: number; align: CanvasTextAlign; box: { x0: number; y0: number; x1: number; y1: number } };
         let placed: Spot | null = null;
         let first: Spot | null = null;
-        for (const [dx, dy] of dirs) {
+        // What to learn next is worth a name, even a little further off.
+        const spots = next.has(id) ? [1, 2.4, 3.6].flatMap((far) => dirs.map(([x, y]) => [x, y, far] as const)) : dirs.map(([x, y]) => [x, y, 1] as const);
+        for (const [dx, dy, far] of spots) {
           const align: CanvasTextAlign = dx > 0.3 ? "left" : dx < -0.3 ? "right" : "center";
-          const tx = b.sx + dx * off;
-          const ty = b.sy + dy * off + (dy > 0.3 ? 6 : dy < -0.3 ? -6 : 0);
+          const tx = b.sx + dx * off * far;
+          const ty = b.sy + dy * off * far + (dy > 0.3 ? 6 : dy < -0.3 ? -6 : 0);
           const x0 = align === "left" ? tx : align === "right" ? tx - tw : tx - tw / 2;
           const box = { x0: x0 - 6, y0: ty - fontPx * 0.85, x1: x0 + tw + 6, y1: ty + fontPx * 0.85 };
           const cand = { tx, ty, align, box };
@@ -1383,7 +1345,7 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         ctx.strokeStyle = rgba(pl.bg, 0.94 * al);
         ctx.lineWidth = 4.5;
         ctx.strokeText(b.c.name, placed.tx, placed.ty);
-        ctx.fillStyle = rgba(emphasis || (special && m >= 0.45) || (m >= 0.65 && night) ? pl.text : pl.textSoft, al);
+        ctx.fillStyle = rgba(next.has(id) ? pl.accent : emphasis || (special && m >= 0.45) || (m >= 0.65 && night) ? pl.text : pl.textSoft, al);
         ctx.fillText(b.c.name, placed.tx, placed.ty);
       }
       for (const id of labelAlpha.current.keys()) if (!shown.has(id)) labelAlpha.current.delete(id);
@@ -1621,39 +1583,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
     }
     const id = hitNode(q.x, q.y);
     if (id !== hoverRef.current) setHoverId(id);
-    let edge: { text: string } | null = null;
     if (!id) {
-      edge = hitEdge(q.x, q.y);
+      const edge = hitEdge(q.x, q.y);
       setHoverEdge(edge ? { text: edge.text, x: q.x, y: q.y } : null);
     } else if (hoverEdge) setHoverEdge(null);
-    // Radiant: name the ring under the pointer, when no idea or link is.
-    const ring =
-      !id && !edge && P.current.layout === "radiant" && weights.current.radiant > 0.6
-        ? (() => {
-            const w = toWorld(q.x, q.y);
-            return ringAt(geo.current.radial, w.x / stretch(), w.y, 8 / cam.current.k);
-          })()
-        : null;
-    const prev = ringHover.current;
-    if (!ring) {
-      if (prev) {
-        ringHover.current = null;
-        setRingTip(null);
-      }
-      return;
-    }
-    ringHover.current = { depth: ring.depth, subject: ring.subject };
-    const on = geo.current.radial.nodes.filter(
-      (n) => n.depth === ring.depth && (!ring.subject || n.concept.subject === ring.subject)
-    );
-    const lit = on.filter((n) => (analysis.byId.get(n.concept.id)?.mastery ?? n.concept.mastery) >= LIT).length;
-    const step = ring.depth === 0 ? "Foundations" : `Step ${ring.depth}`;
-    setRingTip({
-      title: ring.label ? `${step} · ${ring.label}` : step,
-      meta: on.length ? `${on.length} ${on.length === 1 ? "idea" : "ideas"}, ${lit} lit` : "no ideas here yet",
-      x: q.x,
-      y: q.y,
-    });
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -1735,8 +1668,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         onPointerLeave={() => {
           setHoverId(null);
           setHoverEdge(null);
-          ringHover.current = null;
-          setRingTip(null);
         }}
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
@@ -1759,12 +1690,6 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
               {hovered.unresolved_misconception_count > 0 && <b className="tag tag-shadow">Misconception</b>}
             </span>
           )}
-        </div>
-      )}
-      {ringTip && !hoverId && !hoverEdge && (
-        <div className="sky-edge-tip sky-ring-tip" style={{ left: ringTip.x, top: ringTip.y }} role="tooltip">
-          <b>{ringTip.title}</b>
-          <span>{ringTip.meta}</span>
         </div>
       )}
       {hoverEdge && !hoverId && (

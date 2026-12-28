@@ -59,6 +59,16 @@ function frontierOf(a: Analysis, mastery: Map<string, number>): Set<string> {
   return out;
 }
 
+/** The best few to learn now: ready, resting on something already known, and important. */
+export function nextUp(a: Analysis, most = 3, among?: ReadonlySet<string>): ConceptNode[] {
+  const builds = (c: ConceptNode) => (a.prereqs.get(c.id)!.length > 0 ? 1 : 0);
+  return [...a.frontier]
+    .filter((id) => !among || among.has(id))
+    .map((id) => a.byId.get(id)!)
+    .sort((x, y) => builds(y) - builds(x) || y.importance - x.importance || x.name.localeCompare(y.name))
+    .slice(0, most);
+}
+
 /** Walk prerequisites (up) or unlocks (down) from an idea. Returns id -> hops. */
 export function walk(a: Analysis, id: string, dir: "up" | "down", maxHops = Infinity): Map<string, number> {
   const next = dir === "up" ? a.prereqs : a.unlocks;

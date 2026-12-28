@@ -1,6 +1,6 @@
 // "Find my starting sky": a few questions that jump about the map, each chosen
 // to settle as much of it as it can, and what the answers light.
-import { analyse, walk, type Analysis } from "./graphMath";
+import { analyse, nextUp, walk, type Analysis } from "./graphMath";
 import type { ConceptNode, FullGraphResponse } from "../types/lumen";
 
 export interface PlacementQuestion {
@@ -163,6 +163,5 @@ export function darkMap(g: FullGraphResponse, levels: Level[] = []): FullGraphRe
 export function summary(g: FullGraphResponse, levels: Level[]) {
   const lit = darkMap(g, levels);
   const a = analyse(lit.concepts, lit.edges);
-  const ready = [...a.frontier].map((id) => a.byId.get(id)!).sort((x, y) => (a.prereqs.get(y.id)!.length ? 1 : 0) - (a.prereqs.get(x.id)!.length ? 1 : 0) || y.importance - x.importance);
-  return { lit: lit.concepts.filter((c) => c.mastery >= 0.65).length, of: lit.concepts.length, ready: ready.slice(0, 3).map((c) => c.name) };
+  return { lit: lit.concepts.filter((c) => c.mastery >= 0.65).length, of: lit.concepts.length, ready: nextUp(a).map((c) => c.name) };
 }

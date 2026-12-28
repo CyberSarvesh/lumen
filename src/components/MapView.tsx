@@ -88,7 +88,7 @@ const LAYOUTS: { id: MapLayout; label: string; Icon: typeof Sun; hint: string }[
 ];
 
 const LENS_TEXT: Record<Lens, string> = {
-  mastery: "Brighter means better understood. Light flows from what you know into what it opens.",
+  mastery: "Brighter means better understood. Lines fade where your knowledge stops, and a soft halo marks what to learn next.",
   frontier: "Every prerequisite is lit: these are ready to learn now. Dotted rings are one step away.",
   review: "These are fading since you last reviewed them. Their rings breathe.",
   shadows: "A misconception throws violet onto every idea built on it.",

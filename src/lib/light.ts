@@ -335,28 +335,3 @@ export function dialStretch(width: number, height: number): number {
   return height > 0 ? Math.min(1.35, Math.max(1, width / height)) : 1;
 }
 
-/**
- * The Radiant ring (and subject sector) under a point in unit coordinates, if
- * the point is within `tol` of a ring. Used to name rings on hover.
- */
-export function ringAt(
-  layout: Pick<Layout, "radii" | "sectors">,
-  x: number,
-  y: number,
-  tol: number
-): { depth: number; subject: string | null; label: string | null } | null {
-  const r = Math.hypot(x, y);
-  let best = -1;
-  let bestD = tol;
-  layout.radii.forEach((rr, d) => {
-    const dd = Math.abs(r - rr);
-    if (dd <= bestD) {
-      bestD = dd;
-      best = d;
-    }
-  });
-  if (best < 0) return null;
-  const a = Math.atan2(y, x);
-  const s = layout.sectors.find((q) => inArc(a, q.start, q.end));
-  return { depth: best, subject: s?.subject ?? null, label: s?.label ?? null };
-}
