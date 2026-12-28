@@ -2,12 +2,14 @@
 
 ## Description
 
-Before you start: lessons, and turning a PDF into ideas, need an AI model. It can be a free one on your own computer, with Ollama or LM Studio, or a hosted one with a key from a provider you choose. An AI app you already have can teach you too. The map, review, the built-in instruments, plugins, map packs and Study together need no model, and there is a sample map to explore.
+Before you start: being taught whatever you ask about, and turning a PDF into ideas, need an AI model. It can be a free one on your own computer, with Ollama or LM Studio, or a hosted one with a key from a provider you choose. An AI app you already have can teach you too. The map, the starting questions, five ready-made lessons, review, the built-in instruments, plugins, map packs and Study together need no model, and there is a sample map to explore.
 
 Lumen is an AI tutor that remembers how your understanding is connected. Every idea you learn is a star, and it shines as brightly as you understand it. Lines show what rests on what, so Lumen can find the older idea that is really holding you back.
 
 WHAT YOU CAN DO
 • See everything you know as a night sky across maths, physics, chemistry, biology and AI
+• Find your starting sky: up to 8 quick questions light the ideas you already have
+• Take five ready-made lessons that need no AI model, each on something people often get wrong
 • Learn with instruments you can play with: a function plotter, a motion lab, reaction kinetics, a cell explorer and more
 • Answer checks that ask how sure you are and why, and watch ideas light up
 • Review ideas before they fade
@@ -50,8 +52,9 @@ No account or key is needed to test Lumen.
 
 1. On the first screen choose "Just look around". This opens the map of Maya, a made-up learner with 78 ideas, at the idea she has wrong.
 2. Select any star to see what it rests on. Drag to move, scroll to zoom.
-3. Press Ctrl+K and type "Review what's fading" to review ideas and see them brighten. This needs no AI model.
-4. Settings, Plugins, Add a plugin, Constellations: a game made from the map. Plugins are single files the user picks. They run in a sandboxed frame with no network and no access to the app's commands, files or keys, and they only add games and tools like the ones described on this page. Nothing is downloaded by the app.
-5. Settings, Your data: map packs and Study together, both offline.
+3. On the map choose the plus button, then a ready-made lesson, such as "Slope, not height". It needs no AI model.
+4. Press Ctrl+K and type "Review what's fading" to review ideas and see them brighten. This needs no AI model.
+5. Settings, Plugins, Add a plugin, Constellations: a game made from the map. Plugins are single files the user picks. They run in a sandboxed frame with no network and no access to the app's commands, files or keys, and they only add games and tools like the ones described on this page. Nothing is downloaded by the app.
+6. Settings, Your data: map packs and Study together, both offline.
 
 AI lessons use a model the user supplies. To test them without paying for anything, install Ollama, download a model that supports tools, and choose Ollama in Settings, Tutor. Each AI reply has a "Report this reply" link that opens a filled-in report to the developer.
