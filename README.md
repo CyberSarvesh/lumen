@@ -10,7 +10,7 @@ teaches it with live instruments, and lights your map up as you learn.
 [![Built on Relate](https://img.shields.io/badge/built%20on-Relate%20by%20Neo4j-018bff?style=flat-square&logo=neo4j&logoColor=white)](docs/relate.md)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 
-### [▶ Try it in your browser](https://cybersarvesh.github.io/lumen/) · [⬇ Download for Windows](https://github.com/CyberSarvesh/lumen/releases/latest)
+### [▶ Try it in your browser](https://lumen.sarveshmohite.me) · [⬇ Download for Windows](https://github.com/CyberSarvesh/lumen/releases/latest)
 
 Free. No account. The browser demo works on a phone too: its learner is made up and its tutor is scripted.
 
@@ -168,7 +168,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:1420`. This is the **browser demo**, the same one that is [online](https://cybersarvesh.github.io/lumen/): the sample learner's map and notes from a snapshot, with a scripted demo tutor. **It does not run Relate** and calls no model, so it shows the look and feel only. To see Relate itself ([how Lumen uses it](docs/relate.md)), run `npm run inspect` (needs the [`relate` CLI](https://relatedb.ai/docs/get-started/install)) or the desktop app below. The **Demo** button holds its options.
+Open `http://localhost:1420`. This is the **browser demo**, the same one that is [online](https://lumen.sarveshmohite.me): the sample learner's map and notes from a snapshot, with a scripted demo tutor. **It does not run Relate** and calls no model, so it shows the look and feel only. To see Relate itself ([how Lumen uses it](docs/relate.md)), run `npm run inspect` (needs the [`relate` CLI](https://relatedb.ai/docs/get-started/install)) or the desktop app below. The **Demo** button holds its options.
 
 ### Run the real app
 
