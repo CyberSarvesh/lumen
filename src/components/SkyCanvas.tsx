@@ -807,7 +807,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           const a = (s.start + s.end) / 2;
           const sx = origin.x + Math.cos(a) * (k * stretch() + 46);
           const sy = origin.y + Math.sin(a) * (k + 46);
-          ctx.fillText(s.label, sx, sy);
+          // Near the edge of a phone the name slides in to stay whole; once its
+          // spot is well off the screen (zoomed in), it goes with it.
+          const half = ctx.measureText(s.label).width / 2 + 8;
+          const w = size.current.w;
+          const inside = w <= PHONE_W && sx > -half && sx < w + half;
+          ctx.fillText(s.label, inside ? clamp(sx, half, w - half) : sx, sy);
           const tw = ctx.measureText(s.label).width;
           if (p.layout === "radiant") guideBoxes.push({ x0: sx - tw / 2 - 4, y0: sy - 10, x1: sx + tw / 2 + 4, y1: sy + 10 });
         }
