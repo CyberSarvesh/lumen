@@ -14,6 +14,8 @@ teaches it with live instruments, and lights your map up as you learn.
 
 Free. No account. The browser demo works on a phone too: its learner is made up and its tutor is scripted.
 
+<a href="https://lumen.sarveshmohite.me"><img src="docs/media/film.webp" alt="A 16-second film of the app: the map changes colour, fills with stars from 0 to 24 lit ideas, then the physics, biology, chemistry, maths and AI instruments run" width="100%"></a>
+
 [Build from source](#-quick-start) · [Use your own AI app](#-learn-with-the-ai-app-you-already-have) · [How it uses Relate](docs/relate.md) · [Does it work?](docs/grading.md) · [Privacy](PRIVACY.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
