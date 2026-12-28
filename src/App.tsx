@@ -44,6 +44,7 @@ import { demoCheckFeedback, demoReply, playDemoReply, type DemoReply } from "./l
 const DEMO_TUTOR_KEY = "lumen.demoTutor";
 /** Set when the made-up learner is chosen, until the learner has read whose map it is. */
 const MAYA_KEY = "lumen.maya";
+const DEMO_NOTE_KEY = "lumen.demoNote";
 const STUCK_KEY = "lumen.stuckOn";
 import type { ReviewRating } from "./components/ReviewMode";
 
@@ -189,7 +190,9 @@ export const App: React.FC = () => {
   const [makingPack, setMakingPack] = useState(false);
   const [studying, setStudying] = useState(false);
   // In the app you ask for the tour. The browser preview has no start screen, so it opens with it.
-  const [showTour, setShowTour] = useState(() => !desktop && !localStorage.getItem(TOURED_KEY));
+  const [showTour, setShowTour] = useState(false);
+  // The browser demo says what it is until it is told to stop.
+  const [demoNote, setDemoNote] = useState(() => !desktop && localStorage.getItem(DEMO_NOTE_KEY) !== "off");
   const [maya, setMaya] = useState(() => localStorage.getItem(MAYA_KEY) !== null);
   const showMaya = useCallback((on: boolean) => {
     if (on) localStorage.setItem(MAYA_KEY, "1");
@@ -1301,6 +1304,17 @@ export const App: React.FC = () => {
               onShown={() => setMapShow(null)}
               onReview={() => setShowReview(true)}
               onRemoveIdea={removeIdea}
+              demo={
+                demoNote && pack === "seeded"
+                  ? {
+                      onTour: () => setShowTour(true),
+                      onClose: () => {
+                        localStorage.setItem(DEMO_NOTE_KEY, "off");
+                        setDemoNote(false);
+                      },
+                    }
+                  : undefined
+              }
               maya={
                 // Their own map may be back since she was chosen.
                 maya && startState === "sample"
@@ -1326,7 +1340,7 @@ export const App: React.FC = () => {
         )}
         {view === "map" && !desktop && graph?.concepts.length === 0 && (
           <p className="preview-blank-note">
-            A blank map: nothing here yet. Pick a dataset from Preview, at the foot of the rail, to load one.
+            A blank map: nothing here yet. Choose Demo, then a learner, to load one.
           </p>
         )}
 

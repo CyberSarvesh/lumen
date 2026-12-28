@@ -25,7 +25,8 @@ import { heaviestMixup } from "../lib/starts";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { layoutConcepts, masteryWord } from "../lib/light";
 import { canReplay, growthOf, masteriesAfter, stepMs } from "../lib/growth";
-import { HEAD_W, SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
+import { DemoNote } from "./DemoNote";
+import { HEAD_W, PHONE_W, SkyCanvas, type Lens, type MapLayout, type Shadow, type SkyHandle } from "./SkyCanvas";
 import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
 import { GrowBar } from "./GrowBar";
@@ -59,6 +60,8 @@ interface MapViewProps {
   onShown?: () => void;
   /** This is the made-up learner's map, and nobody has said they know that yet. */
   maya?: { onMine: () => void; onTour: () => void; onClose: () => void };
+  /** The browser demo: says what it is, until closed. */
+  demo?: { onTour: () => void; onClose: () => void };
   /** Open the review room for fading ideas. */
   onReview?: () => void;
   /** Take an idea you added back off the map. */
@@ -89,6 +92,7 @@ const LAYOUT_KEY = "lumen.mapLayout";
 export const MapView: React.FC<MapViewProps> = ({
   graph,
   maya,
+  demo,
   recall,
   path,
   onShowPath,
@@ -142,6 +146,7 @@ export const MapView: React.FC<MapViewProps> = ({
   const [help, setHelp] = useState(false);
   const [width, setWidth] = useState(() => window.innerWidth);
   const compact = width < 1240;
+  const phone = width <= PHONE_W;
   useEffect(() => {
     const on = () => setWidth(window.innerWidth);
     window.addEventListener("resize", on);
@@ -426,9 +431,9 @@ export const MapView: React.FC<MapViewProps> = ({
           setMenu({ id, x, y });
         }}
         flashId={flashId}
-        bottomInset={dockH > 0 ? Math.max(100, dockH + 22 + 14) : showDock ? 160 : 100}
-        rightInset={selected ? 400 : 0}
-        leftInset={selected && width < WIDE ? 0 : HEAD_W}
+        bottomInset={phone && selected ? Math.round(window.innerHeight * 0.55) : dockH > 0 ? Math.max(100, dockH + 22 + 14) : showDock ? 160 : 100}
+        rightInset={selected && !phone ? 400 : 0}
+        leftInset={phone || (selected && width < WIDE) ? 0 : HEAD_W}
         theme={theme}
         layout={layout}
         lens={lens}
@@ -744,6 +749,21 @@ export const MapView: React.FC<MapViewProps> = ({
             onClose={() => setGrow(null)}
           />
         )}
+        {demo && !grow && (
+          <DemoNote
+            phone={phone}
+            onTour={demo.onTour}
+            onClose={demo.onClose}
+            onMixUp={
+              worst
+                ? () => {
+                    setSelected(worst.root_concept_id);
+                    sky.current?.flyTo(worst.root_concept_id, false);
+                  }
+                : undefined
+            }
+          />
+        )}
         {maya && !grow && (
           <div className="maya" role="note">
             <p>
@@ -761,7 +781,7 @@ export const MapView: React.FC<MapViewProps> = ({
           </div>
         )}
         {/* One thing at a time: her mix-up is open beside the map already. */}
-        {showDock && !grow && !maya && (
+        {showDock && !grow && !maya && !demo && (
           <div className="notices">
             {worst && (
               <div className="notice is-shadow">
@@ -823,7 +843,7 @@ export const MapView: React.FC<MapViewProps> = ({
             onSend={onSend}
             busy={busy}
             disabled={!canTeach}
-            disabledHint="The tutor runs in the desktop app. Start it with npm run tauri:dev."
+            disabledHint="The demo tutor is off. Choose Demo to turn it back on."
             large
           />
         )}

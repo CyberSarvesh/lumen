@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Eraser, MessagesSquare } from "lucide-react";
+import { Check, Download, Eraser, Github, MessagesSquare } from "lucide-react";
+import { api } from "../lib/tauri";
+import { REPO } from "./DemoNote";
 import { PACKS, type PackId } from "../lib/demoPacks";
 
 interface PreviewMenuProps {
@@ -13,7 +15,7 @@ interface PreviewMenuProps {
 }
 
 /**
- * The browser preview's own controls, behind the "Preview" pill at the foot of the
+ * The browser preview's own controls, behind the "Demo" pill at the foot of the
  * rail: which demo dataset to run on, the scripted demo tutor, and starting over from
  * an empty map. Never shown in the desktop app.
  */
@@ -76,13 +78,13 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        title="Browser preview: demo data, choices for trying Lumen without the desktop app"
+        title="About this demo"
       >
-        Preview
+        Demo
       </button>
 
       {open && (
-        <div ref={panelRef} className="preview-pop" role="dialog" aria-label="Preview options">
+        <div ref={panelRef} className="preview-pop" role="dialog" aria-label="About this demo">
           {confirming ? (
             <div className="preview-confirm" role="alertdialog" aria-labelledby="pp-blank-q" aria-describedby="pp-blank-what">
               <p className="preview-confirm-q" id="pp-blank-q">
@@ -90,9 +92,8 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
               </p>
               <div id="pp-blank-what">
                 <p className="preview-pop-note">
-                  This empties the map and the lesson, and deletes everything the preview has saved in this
-                  browser: vault notes and edits in every dataset, suggestions, mastery history, review streak
-                  and other preview settings.
+                  This empties the map and the lesson, and deletes everything the demo has saved in this
+                  browser, such as notes and edits.
                 </p>
                 <p className="preview-pop-note preview-confirm-warn">This can't be undone.</p>
                 <p className="preview-pop-note">Your theme and the welcome tour are kept.</p>
@@ -117,12 +118,12 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
             <>
               <p className="preview-pop-note">
                 {pack === "blank"
-                  ? "You're on a blank map in the browser preview. Pick a dataset to load it again."
-                  : "You're in the browser preview. It runs on demo data kept in this browser; the desktop app keeps your real map."}
+                  ? "You're on a blank map. Pick a learner to load one."
+                  : "This is a demo of Lumen, with a made-up learner. What you do here stays in this browser. The app keeps a map of your own."}
               </p>
 
               <p className="preview-pop-label" id="pp-packs">
-                Dataset
+                Learner
               </p>
               <div role="menu" aria-labelledby="pp-packs" onKeyDown={onListKey}>
                 {PACKS.map((p) => (
@@ -166,6 +167,15 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
               <button type="button" className="preview-action" onClick={() => setConfirming(true)}>
                 <Eraser size={15} strokeWidth={1.6} aria-hidden="true" />
                 <span>Start from blank…</span>
+              </button>
+              <div className="preview-pop-sep" role="separator" />
+              <button type="button" className="preview-action" onClick={() => void api.openExternal(`${REPO}/releases/latest`)}>
+                <Download size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span>Get Lumen for Windows</span>
+              </button>
+              <button type="button" className="preview-action" onClick={() => void api.openExternal(REPO)}>
+                <Github size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span>See the code on GitHub</span>
               </button>
             </>
           )}

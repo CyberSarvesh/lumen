@@ -20,16 +20,16 @@ export interface DemoPack {
 export const PACKS: DemoPack[] = [
   {
     id: "seeded",
-    name: "Seeded learner",
-    blurb: "78 ideas across maths, physics, chemistry, biology and AI, with sessions, notes and open misconceptions.",
+    name: "Maya",
+    blurb: "78 ideas across five subjects, with lessons, notes and two mix-ups.",
     url: `${import.meta.env.BASE_URL}demo/lumen-demo.json`,
     vault: () => true,
     sampleLesson: true,
   },
   {
     id: "ml-starter",
-    name: "AI/ML starter",
-    blurb: "16 AI ideas, as a newer learner holds them. No sessions yet.",
+    name: "A newer learner",
+    blurb: "16 ideas about AI. No lessons yet.",
     url: `${import.meta.env.BASE_URL}demo/lumen-ml-starter.json`,
     vault: (_file, concept) => concept === "gradient-descent",
     sampleLesson: false,

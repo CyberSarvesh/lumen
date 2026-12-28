@@ -287,10 +287,10 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
                 : undefined
           }
           disabled={!canTeach}
-          disabledHint="This is a preview. The tutor runs in the desktop app (npm run tauri:dev)."
+          disabledHint="The demo tutor is off. Choose Demo to turn it back on."
           hint={
             props.demoTutor
-              ? "Demo tutor: scripted replies in the browser preview, not a model. The real tutor runs in the desktop app."
+              ? "This is a demo, so replies are scripted. In the app, a real AI tutor answers."
               : undefined
           }
         />
@@ -422,7 +422,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ne
     <LessonInstrumentsContext.Provider value={inLesson}>
     <section className="teach">
       {turn.demo && (
-        <p className="demo-tag" title="Written by the browser preview's scripted demo tutor. The real tutor runs in the desktop app.">
+        <p className="demo-tag" title="A scripted reply, for the demo. In the app, a real AI tutor answers.">
           Demo tutor <span>· scripted, not a model</span>
         </p>
       )}
