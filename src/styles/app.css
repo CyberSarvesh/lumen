@@ -9636,3 +9636,238 @@ mark.find {
 .mx-foot, .mx-note { width: 100%; margin: 0; font-size: 0.85rem; color: var(--text-soft); }
 .mx-note { color: var(--text); }
 .instrument .component-controls > .mx-readouts { flex-basis: 100%; }
+
+/* ================================================================ phones
+
+   Only the browser demo gets here: the app's own window is never narrower
+   than 1024px. The map takes the whole width (PHONE_W in SkyCanvas.tsx is
+   the same size), and the rail lies along the bottom. */
+.vault-pick {
+  display: none;
+}
+
+.maya.is-demo {
+  max-width: 100%;
+}
+
+/* As narrow as this, the shelf of notes is gone. */
+@media (max-width: 860px) {
+  .vault-pick {
+    display: block;
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+}
+
+@media (max-width: 720px) {
+  .app {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  .stage {
+    grid-area: 1 / 1;
+  }
+
+  .rail {
+    grid-area: 2 / 1;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 4px 10px max(4px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    border-right: 0;
+  }
+
+  .rail .mark,
+  .rail-new,
+  .rail-filament,
+  .rail-icon[aria-label="Themes"] {
+    display: none;
+  }
+
+  .rail-items {
+    --item-h: 50px;
+    grid-auto-flow: column;
+  }
+
+  .rail-item {
+    width: 60px;
+  }
+
+  .rail-foot {
+    flex-direction: row;
+    margin: 0;
+  }
+
+  .rail-foot .rail-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .preview-menu {
+    margin: 0 0 0 4px;
+  }
+
+  .rail-preview {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .preview-pop {
+    right: 0;
+    bottom: calc(100% + 14px);
+    left: auto;
+    transform-origin: bottom right;
+  }
+
+  /* the map */
+  .map-view,
+  .map-view.has-inspector {
+    --head-w: 0px;
+  }
+
+  .map-head,
+  .map-view.has-inspector .map-head {
+    top: 0;
+    bottom: auto;
+    width: 100%;
+    padding: 16px 16px 0;
+  }
+
+  .map-head::before {
+    inset: 0 0 -34px;
+    background: linear-gradient(var(--bg) 55%, transparent);
+  }
+
+  .map-title {
+    font-size: 25px;
+  }
+
+  .map-title span {
+    display: inline;
+  }
+
+  .map-meter,
+  .subject-list,
+  .map-tools,
+  .lens small {
+    display: none;
+  }
+
+  .lens-group {
+    display: flex;
+    gap: 6px;
+    margin: 12px -16px 0;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .lens-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lens {
+    display: flex;
+    flex: none;
+    gap: 7px;
+    width: auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background: var(--glass-strong);
+    font-size: 13px;
+  }
+
+  .lens strong {
+    font-size: 16px;
+  }
+
+  .map-dock,
+  .map-view.has-inspector .map-dock {
+    bottom: 12px;
+    left: 50%;
+    width: calc(100% - 24px);
+  }
+
+  .map-view.has-inspector .map-dock {
+    display: none;
+  }
+
+  .maya {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+
+  .maya p {
+    flex: 1 1 calc(100% - 52px);
+    margin: 0;
+  }
+
+  .maya .rail-icon {
+    order: -1;
+    margin-left: auto;
+  }
+
+  .maya p {
+    order: -2;
+  }
+
+  /* An idea opens as a sheet, with the map still in sight above it. */
+  .inspector {
+    top: 45%;
+    width: 100%;
+    padding: 22px 20px 28px;
+    border-top: 1px solid var(--line-strong);
+    border-left: 0;
+    border-radius: 20px 20px 0 0;
+    animation-name: sheet-in;
+  }
+
+  .inspector-close {
+    top: 12px;
+    right: 12px;
+  }
+
+  /* Short enough at the top that a mix-up shows without scrolling. */
+  .inspector-title {
+    margin-bottom: 8px;
+    font-size: 29px;
+  }
+
+  .inspector .gauge-row {
+    zoom: 0.62;
+    margin-bottom: 10px;
+  }
+
+  .inspector .pills {
+    display: none;
+  }
+
+  .inspector-desc {
+    margin: 0 0 14px;
+    font-size: 15.5px;
+    line-height: 1.4;
+  }
+
+  .tour-card {
+    max-width: calc(100vw - 32px);
+  }
+
+  .vault-fade-toggle {
+    display: none !important;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(60px);
+    opacity: 0;
+  }
+}

@@ -331,6 +331,14 @@ export const VaultView: React.FC<VaultViewProps> = (p) => {
         {note ? (
           <div className="vault-sheet" key={note.path}>
             <header className="vault-head">
+              {/* Phones have no shelf of notes beside the page. */}
+              <select className="vault-pick" aria-label="Note" value={note.path} onChange={(e) => open(e.target.value)}>
+                {notes.map((n) => (
+                  <option key={n.path} value={n.path}>
+                    {n.title}
+                  </option>
+                ))}
+              </select>
               <div className="vault-crumbs">
                 {concept && (
                   <button type="button" className="concept-chip" onClick={() => p.onOpenConcept(concept.id)}>
