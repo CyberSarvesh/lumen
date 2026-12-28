@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { registeredComponents } from "@components/index";
 import type { FullGraphResponse, TutorTurn } from "../../types/lumen";
 import { isSubject } from "../subjects";
-import { ideaOnMap, inWritten, LESSONS, pastIt, reply, verdictOn, withIdeas, type Show } from "../written";
+import { ideaOnMap, inWritten, lessonAskedFor, LESSONS, pastIt, reply, verdictOn, withIdeas, type Show } from "../written";
 
 const sample = (JSON.parse(readFileSync("public/demo/lumen-demo.json", "utf8")) as { graph: FullGraphResponse }).graph;
 const empty: FullGraphResponse = { concepts: [], edges: [], misconceptions: [], sessions: [], store_path: "" };
@@ -84,9 +84,19 @@ describe("running a lesson", () => {
     expect(pastIt(l, [turn(2, true), turn(3, true)])).toBe(false);
   });
 
+  it("knows when it is being asked for", () => {
+    expect(lessonAskedFor("Teach me Derivative (`derivative`).")?.id).toBe(l.id);
+    expect(lessonAskedFor("Teach me Derivative.")?.id).toBe(l.id);
+    expect(lessonAskedFor('Help me fix my misconception about Derivative (`derivative`): "it is the height"')?.id).toBe(l.id);
+    expect(lessonAskedFor("Teach me Chain Rule (`chain-rule`).")).toBeUndefined();
+    expect(lessonAskedFor("Teach me about the derivative of sin")).toBeUndefined();
+    expect(lessonAskedFor("Quiz me on Derivative (`derivative`).")).toBeUndefined();
+  });
+
   it("knows where a lesson has got to", () => {
     expect(inWritten([])).toBeNull();
     expect(inWritten([turn(1)])).toMatchObject({ step: 1, done: false });
+    expect(inWritten([turn(1, true), { ...turn(1), checkCard: undefined, written: { lesson: l.id, step: 1, answered: true } }])?.next).toBe(2);
     expect(inWritten([turn(3, true), { ...turn(4), checkCard: undefined }])?.done).toBe(true);
   });
 });

@@ -66,7 +66,9 @@ import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { leftOff, type LeftOff } from "./lib/leftOff";
 import { lastShadow } from "./lib/lift";
+import { ideaOnMap, inWritten, lessonAskedFor, lessonById, pastIt, reply as replyTo, verdictOn, withIdeas, type Say, type WrittenLesson } from "./lib/written";
 import { heaviestMixup } from "./lib/starts";
+import { analyse, walk } from "./lib/graphMath";
 import { explainTutorError } from "./lib/tutorError";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
@@ -753,12 +755,118 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  /** A part of a ready-made lesson, streamed in like a reply: what is said and shown, then the question, if this part asks one. */
+  const sayWritten = useCallback((l: WrittenLesson, step: number, says: Say[], opts: { answered?: boolean; lifted?: string } = {}) => {
+    stopDemo.current?.();
+    const idea = ideaOnMap(l, graphRef.current);
+    if (!idea) return;
+    const id = `written-${Date.now()}`;
+    const ask = opts.answered ? undefined : l.steps[step]?.ask;
+    const shows = says.flatMap((s) => s.show ?? []);
+    const text = says.map((s) => s.text).join("\n\n");
+    const tools = shows.map((s, i) => ({ id: `${id}-${i}`, name: `${s.on}__${s.action}`, category: "component" as const, input: s.args ?? {}, done: true }));
+    const patch = (fn: (t: TutorTurn) => TutorTurn) => setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
+    setTurns((prev) => [
+      ...prev,
+      { id, role: "assistant", text: "", tools, timestamp: new Date().toISOString(), written: { lesson: l.id, step, answered: opts.answered }, lifted: opts.lifted },
+    ]);
+    if (shows.length > 0) {
+      setAnchors((prev) => ({ ...prev, ...Object.fromEntries(shows.map((s) => [s.on, id])) }));
+      setActions((q) => [
+        ...q,
+        ...shows.map((s, i) => ({ id: `${id}-${i}`, componentId: s.on, action: s.action, args: s.args ?? {}, timestamp: Date.now() + i })),
+      ]);
+    }
+    setIsStreaming(true);
+    stopDemo.current = playDemoReply(
+      {
+        text,
+        tools: [],
+        checkCard: ask && {
+          id: `${id}-q`,
+          concept_id: idea.id,
+          kind: ask.kind,
+          prompt: ask.prompt,
+          options: ask.options,
+          expected_answer: ask.answer,
+          misconception_hint: ask.trap && l.mixUp,
+          misconception_answer: ask.trap,
+        },
+      },
+      {
+        tool: () => {},
+        toolDone: () => {},
+        delta: (d) => patch((t) => ({ ...t, text: t.text + d })),
+        check: (card) => patch((t) => ({ ...t, checkCard: card })),
+        done: () => {
+          stopDemo.current = null;
+          setIsStreaming(false);
+        },
+      }
+    );
+  }, []);
+
+  /** Begin a ready-made lesson, or go back to it if it is the one on the page. */
+  const startWritten = useCallback(
+    async (id: string) => {
+      const l = lessonById(id);
+      const here = inWritten(turnsRef.current);
+      setView("lesson");
+      if (!l || streamingRef.current || !graphRef.current || (here?.lesson.id === id && !here.done)) return;
+      if (turnsRef.current.length > 0) await newLesson();
+      let g = graphRef.current;
+      if (!ideaOnMap(l, g)) {
+        if (desktop) {
+          await api.addProposedIdeas(l.ideas.map((i) => ({ ...i, rests_on: i.rests_on ?? [], on_map: null })));
+          g = await api.getFullGraph(null);
+        } else {
+          g = withIdeas(g, l);
+          saveAdded(g);
+        }
+        graphRef.current = g;
+        setGraph(g);
+      }
+      const idea = ideaOnMap(l, g)!;
+      setFocusId(idea.id);
+      api.getLearningPath(idea.id).then(setPath).catch(() => {});
+      setLessonsBegun((n) => n + 1);
+      sayWritten(l, 0, [l.steps[0]]);
+    },
+    [desktop, newLesson, sayWritten, setView]
+  );
+
+  /** What a ready-made lesson says to an answer, and the end after the last one. */
+  const answerWritten = useCallback(
+    async (l: WrittenLesson, step: number, card: CheckCardData, a: CheckAnswer) => {
+      const verdict = verdictOn(l, step, a.answer, a.unsure);
+      const said = replyTo(l, step, verdict);
+      if (step + 1 < l.steps.length) return sayWritten(l, step, [said], { answered: true });
+      const answered = turnsRef.current.map((t) => (t.checkCard?.id === card.id ? { ...t, checkCard: { ...t.checkCard, answered: true, correct: verdict === "right" } } : t));
+      const all = graphRef.current?.misconceptions ?? [];
+      const theirs = pastIt(l, answered) ? all.filter((m) => !m.resolved && m.concept_id === card.concept_id && m.statement === l.mixUp) : [];
+      const ids = new Set(theirs.map((m) => m.id));
+      const lifts = theirs.length > 0 && !all.some((m) => !m.resolved && m.concept_id === card.concept_id && !ids.has(m.id));
+      sayWritten(l, l.steps.length, [said, { text: l.end }], { lifted: lifts ? card.concept_id : undefined });
+      if (desktop) {
+        for (const m of theirs) await api.clearMixUp(m.id, `Answered the last two questions of the lesson "${l.title}" right`).catch((e) => console.error("Could not clear the mix-up:", e));
+      } else if (ids.size > 0) {
+        setGraph((g) => g && { ...g, misconceptions: g.misconceptions.map((m) => (ids.has(m.id) ? { ...m, resolved: true } : m)) });
+        setRecall((r) => r && { ...r, unresolved_misconceptions: r.unresolved_misconceptions.filter((m) => !ids.has(m.id)) });
+        if (lifts) setLifted({ id: card.concept_id, n: Date.now() });
+      }
+    },
+    [desktop, sayWritten]
+  );
+
   const lastSent = useRef<{ text: string; shown?: string } | null>(null);
   const send = useCallback(
     /** `fresh`: asked from outside the lesson (the map, a review), so it gets a lesson of its own.
      *  `stay`: keep the current room (e.g. asking about a vault note from the vault).
      *  `shown`: what your bubble says, when the tutor needs more than you typed. */
     async (text: string, opts?: { stay?: boolean; shown?: string; fresh?: boolean }) => {
+      // With no model to teach it, a lesson written for it will.
+      const ready = !(desktop && apiKeyStatus.configured) && !opts?.stay && lessonAskedFor(text);
+      if (ready) return startWritten(ready.id);
       // An idea's id goes to the tutor, but is not something the learner said.
       const said = opts?.shown ?? text.replace(/ ?\(`[^`]*`\)/g, "");
       const begins = opts?.fresh || turnsRef.current.length === 0;
@@ -799,7 +907,7 @@ export const App: React.FC = () => {
         console.error(err);
       }
     },
-    [desktop, apiKeyStatus.configured, demoTutor, playDemo, newLesson]
+    [desktop, apiKeyStatus.configured, demoTutor, playDemo, newLesson, startWritten]
   );
 
   /** Send the last message once more, in the place of the one that failed. */
@@ -848,6 +956,7 @@ export const App: React.FC = () => {
   const teach = useCallback(
     async (conceptId: string, name: string) => {
       const asked = `Teach me ${name} (\`${conceptId}\`).`;
+      if (!(desktop && apiKeyStatus.configured) && lessonAskedFor(asked)) return send(asked);
       const had = lessons.find((l) => l.title === lessonTitle([{ id: "", role: "user", text: asked, tools: [], timestamp: "" }]));
       if (had) return openLesson(had.session_id);
       if (turnsRef.current.length > 0) {
@@ -858,11 +967,13 @@ export const App: React.FC = () => {
       api.getLearningPath(conceptId).then(setPath).catch(() => {});
       send(asked);
     },
-    [send, lessons, openLesson, newLesson, setView]
+    [send, lessons, openLesson, newLesson, setView, desktop, apiKeyStatus.configured]
   );
 
   const gradeCheck = useCallback(
     async (card: CheckCardData, a: CheckAnswer): Promise<AssessorOutcome | null> => {
+      const part = turnsRef.current.find((t) => t.checkCard?.id === card.id)?.written;
+      const written = part && lessonById(part.lesson);
       // Preview: no Assessor, so grade against the answer key here and light the
       // local map, so the reward and the strip can be seen without the desktop app.
       if (!desktop) {
@@ -886,7 +997,21 @@ export const App: React.FC = () => {
           });
           setHistory((h) => [...h, { concept_id: card.concept_id, mastery: next, delta: next - prev, at: new Date().toISOString(), source: "check", evidence: a.answer }]);
         }
-        if (demoTutor) {
+        const mixedUp = graded && !correct && !!card.misconception_answer && norm(a.answer) === norm(card.misconception_answer);
+        if (written) {
+          // The app's Assessor would put this on the map.
+          const open = graph?.misconceptions.some((m) => !m.resolved && m.concept_id === card.concept_id && m.statement === written.mixUp);
+          if (mixedUp && !open && graph) {
+            const id = `mix-${Date.now()}`;
+            const idea = graph.concepts.find((c) => c.id === card.concept_id);
+            const at = analyse(graph.concepts, graph.edges);
+            const blocked = [...walk(at, card.concept_id, "down").keys()].map((x) => at.byId.get(x)!.name);
+            const m = { id, concept_id: card.concept_id, concept_name: idea?.name ?? "", statement: written.mixUp, first_seen: new Date().toISOString(), resolved: false };
+            setGraph((g) => g && { ...g, misconceptions: [...g.misconceptions, m] });
+            setRecall((r) => r && { ...r, unresolved_misconceptions: [...r.unresolved_misconceptions, { id, statement: m.statement, root_concept_id: m.concept_id, root_concept_name: m.concept_name, blocked_concepts: blocked }] });
+          }
+          window.setTimeout(() => void answerWritten(written, part.step, card, a), 900);
+        } else if (demoTutor) {
           // The demo tutor answers the check the way the real one would after the Assessor.
           const after = graph ? { ...graph, concepts: graph.concepts.map((c) => (c.id === card.concept_id ? { ...c, mastery: next } : c)) } : null;
           window.setTimeout(
@@ -901,7 +1026,7 @@ export const App: React.FC = () => {
           mastery_delta: next - prev,
           new_mastery: next,
           check_id: `preview-${Date.now()}`,
-          misconception_recorded: graded && !correct && card.misconception_answer && norm(a.answer) === norm(card.misconception_answer) ? "preview" : null,
+          misconception_recorded: mixedUp ? "preview" : null,
           transaction_mode: "preview",
         };
       }
@@ -934,6 +1059,10 @@ export const App: React.FC = () => {
         );
         refreshGraph();
       }
+      if (written) {
+        window.setTimeout(() => void answerWritten(written, part.step, card, a), 900);
+        return outcome;
+      }
       // Tell the tutor exactly what the Assessor already wrote, so it doesn't record it twice.
       const mastery = outcome ? `${Math.round(outcome.new_mastery * 100)}%` : "";
       const verdict = !outcome
@@ -954,7 +1083,7 @@ export const App: React.FC = () => {
       });
       return outcome;
     },
-    [send, desktop, graph, refreshGraph, demoTutor, playDemo]
+    [send, desktop, graph, refreshGraph, demoTutor, playDemo, answerWritten]
   );
 
   // Record the verdict on the turn itself, so the lesson knows which checks are
@@ -1377,6 +1506,12 @@ export const App: React.FC = () => {
               uncheckedId={unchecked?.id ?? null}
               canTeach={canTeach}
               demoTutor={!desktop && demoTutor}
+              hasModel={desktop && apiKeyStatus.configured}
+              onReadyMade={(id) => void startWritten(id)}
+              onNextStep={() => {
+                const at = inWritten(turnsRef.current);
+                if (at?.next != null) sayWritten(at.lesson, at.next, [at.lesson.steps[at.next]]);
+              }}
               focus={focus}
               path={path}
               concepts={graph?.concepts ?? []}

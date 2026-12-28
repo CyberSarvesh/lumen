@@ -24,8 +24,8 @@ export const slope: WrittenLesson = {
   ],
   steps: [
     {
-      text: "Here is the curve $f(x) = x^2$, with a point sitting on it.\n\nTwo different numbers live at that point. One says how **high** the curve is. The other says how **steeply** it is climbing. One of them is $f(x)$, and the other is the derivative, $f'(x)$.",
-      show: [plot("set_expr", { expr: "x^2" }), plot("set_point", { x0: 1 }), plot("show_tangent", { visible: false })],
+      // No plotter yet: its labels would answer this one.
+      text: "Picture a curve, like the outline of a hill, and one point sitting on it.\n\nTwo different numbers live at that point: how **high** the curve is there, and how **steeply** it is climbing. One of them is written $f(x)$. The other is the derivative, $f'(x)$.",
       ask: {
         kind: "mcq",
         prompt: "Which one does the derivative tell you?",
@@ -33,9 +33,9 @@ export const slope: WrittenLesson = {
         answer: "How steeply the curve is climbing at that point",
         trap: "How high the curve is at that point",
       },
-      right: { text: "Right. The height says **where** the curve is. The derivative says **which way it is heading**, and how fast." },
-      mixedUp: { text: "That one is the height, $f(x)$, and mixing the two up is one of the most common slips there is. The derivative is the other number: how steeply the curve is climbing." },
-      wrong: { text: "It's the steepness. The height, $f(x)$, says **where** the curve is. The derivative, $f'(x)$, says **which way it is heading**, and how fast." },
+      right: { text: "Right. The height says **where** the curve is. The derivative says **which way it is heading**, and how fast. Here are both on $f(x) = x^2$: at $x = 1$ it is $1$ high, and climbing $2$ for each step.", show: [plot("set_expr", { expr: "x^2" }), plot("set_point", { x0: 1 }), plot("show_tangent", { visible: true })] },
+      mixedUp: { text: "That one is the height, $f(x)$, and mixing the two up is one of the most common slips there is. The derivative is the other number: how steeply the curve is climbing. Here are both on $f(x) = x^2$: at $x = 1$ it is $1$ high, and climbing $2$ for each step.", show: [plot("set_expr", { expr: "x^2" }), plot("set_point", { x0: 1 }), plot("show_tangent", { visible: true })] },
+      wrong: { text: "It's the steepness. The height, $f(x)$, says **where** the curve is. The derivative, $f'(x)$, says **which way it is heading**, and how fast. Here are both on $f(x) = x^2$: at $x = 1$ it is $1$ high, and climbing $2$ for each step.", show: [plot("set_expr", { expr: "x^2" }), plot("set_point", { x0: 1 }), plot("show_tangent", { visible: true })] },
     },
     {
       text: "You can read the steepness off the straight line that just touches the curve. It's called the tangent. From the point, go one step right and see how far that line climbs.\n\nNow a new curve. Its lowest point is at $x = 0$, and even there it is $1.5$ high.",

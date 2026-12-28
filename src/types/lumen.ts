@@ -319,8 +319,8 @@ export interface TutorTurn {
   demo?: boolean;
   /** The connected AI app that put this here, when it wasn't the tutor. */
   via?: string;
-  /** Part of a ready-made lesson: which, and the step it asks (past the last one at the end). */
-  written?: { lesson: string; step: number };
+  /** Part of a ready-made lesson: which, and its step (past the last one at the end). `answered`: what is said to an answer. */
+  written?: { lesson: string; step: number; answered?: boolean };
   /** The idea whose last mix-up was cleared here. */
   lifted?: string;
   /** On a system turn: why the tutor couldn't answer. */

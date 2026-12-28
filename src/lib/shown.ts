@@ -12,6 +12,49 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return args.visible === false ? "hid the tangent line" : "drew the tangent line";
     case "highlight":
       return `highlighted the ${String(args.target ?? "")}`;
+    case "set_learning_rate":
+      return `set the learning rate${num(args.lr) && ` to ${num(args.lr)}`}`;
+    case "set_start":
+      return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
+    case "step":
+      return `took ${num(args.count) || 1} ${args.count === 1 || args.count === undefined ? "step" : "steps"}`;
+    case "set_launch": {
+      const says = [
+        typeof args.speed === "number" && `${num(args.speed)} m/s`,
+        typeof args.angle === "number" && (args.angle === 90 ? "straight up" : `at ${num(args.angle)}°`),
+      ].filter(Boolean);
+      return says.length ? `aimed the throw: ${says.join(", ")}` : "changed the throw";
+    }
+    case "launch":
+      return "threw the ball";
+    case "seek":
+      return `stopped it at ${num(args.time)} s`;
+    case "set_gravity":
+      return `set gravity to ${typeof args.g === "string" ? args.g[0].toUpperCase() + args.g.slice(1) : `${num(args.g)} m/s²`}`;
+    case "set_temperature":
+      return `set ${num(args.kelvin)} K`;
+    case "set_catalyst":
+      return args.on === false ? "took out the catalyst" : "added a catalyst";
+    case "set_reversible":
+      return args.on === false ? "made it one-way" : "let it run both ways";
+    case "run":
+      return "started the reaction";
+    case "add_reactant":
+      return "added more A";
+    case "set_cell":
+      return `drew ${args.cell === "animal" ? "an animal" : "a plant"} cell`;
+    case "select_part":
+      return `picked out the ${String(args.part ?? "")}`;
+    case "show_differences":
+      return "lit up what only this cell has";
+    case "compare":
+      return "kept the last throw to compare";
+    case "clear_comparison":
+      return "cleared the last throw";
+    case "set_mode":
+      return args.mode === "2d" ? "switched to a surface" : "switched to a curve";
+    case "set_surface":
+      return args.surface === "nonconvex" ? "drew a curve with two valleys" : "drew a simple bowl";
     case "annotate":
       return `labelled it “${String(args.text ?? "")}”`;
     default:

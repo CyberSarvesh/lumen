@@ -19,8 +19,15 @@ export const lessonFor = (idea: string) => LESSONS.find((l) => l.idea === idea);
 export const inWritten = (turns: TutorTurn[]) => {
   const at = turns.filter((t) => t.written).at(-1)?.written;
   const lesson = at && lessonById(at.lesson);
-  return lesson ? { lesson, step: at!.step, done: at!.step >= lesson.steps.length } : null;
+  return lesson ? { lesson, step: at!.step, done: at!.step >= lesson.steps.length, next: at!.answered ? at!.step + 1 : null } : null;
 };
+
+/** The lesson for a request to be taught an idea, or helped with a mix-up on it. */
+export function lessonAskedFor(text: string): WrittenLesson | undefined {
+  const m = text.trim().match(/^(?:teach me|help me fix my misconception about) (.+?)(?: \(`([\w-]+)`\))?(?:[.:]|$)/i);
+  if (!m) return undefined;
+  return m[2] ? lessonFor(m[2]) : LESSONS.find((l) => l.ideaName.toLowerCase() === m[1].toLowerCase());
+}
 
 /** Its idea on this map: by id, or by name for one the learner brought. */
 export const ideaOnMap = (l: WrittenLesson, g: FullGraphResponse | null) =>

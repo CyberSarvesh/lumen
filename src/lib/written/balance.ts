@@ -28,9 +28,9 @@ export const balance: WrittenLesson = {
         answer: "A keeps turning into B, and B back into A, at the same speed",
         trap: "Nothing: the reaction has stopped",
       },
-      right: { text: "Right. Both directions are still running. For every A that becomes a B, a B becomes an A, so the totals don't change." },
-      mixedUp: { text: "It looks that way, but watch single particles: they keep changing. For every A that becomes a B, a B becomes an A. The **amounts** have stopped changing. The reaction hasn't stopped." },
-      wrong: { text: "Both directions keep running, at the same speed. For every A that becomes a B, a B becomes an A, so the totals don't change." },
+      right: { text: "Right. Both directions are still running. For every A that becomes a B, a B becomes an A, so the totals don't change.", show: [flask("annotate", { text: "Still busy, both ways" })] },
+      mixedUp: { text: "It looks that way, but watch single particles: they keep changing. For every A that becomes a B, a B becomes an A. The **amounts** have stopped changing. The reaction hasn't stopped.", show: [flask("annotate", { text: "Still busy, both ways" })] },
+      wrong: { text: "Both directions keep running, at the same speed. For every A that becomes a B, a B becomes an A, so the totals don't change.", show: [flask("annotate", { text: "Still busy, both ways" })] },
     },
     {
       text: "Look where the two lines settled. There's far more B than A.",

@@ -273,6 +273,8 @@ export const api = {
   mixUpReason: (id: string) => invoke<{ asked: string; said: string; at: string; via: string }>("mix_up_reason", { id }),
   /** The learner says they don't think this (or, with false, puts it back). */
   disputeMixUp: (id: string, disputed: boolean) => invoke<void>("dispute_mix_up", { id, disputed }),
+  /** A ready-made lesson has seen the learner past a mix-up. Desktop only. */
+  clearMixUp: (id: string, evidence: string) => invoke<void>("clear_mix_up", { id, evidence }),
   /** Whether starting over would put away anything of the learner's own. */
   holdsTheirWork: () => invoke<boolean>("holds_their_work"),
   /** The map from before the last time they started over. `at` is in seconds. */

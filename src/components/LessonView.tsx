@@ -23,8 +23,10 @@ import { reportUrl } from "../lib/report";
 import { api } from "../lib/tauri";
 import { keepOffer, keepRequest } from "../lib/keep";
 import { suggestStarts, type Start } from "../lib/starts";
+import { ideaOnMap, inWritten, LESSONS, pastIt, type WrittenLesson } from "../lib/written";
+import { REPO } from "./DemoNote";
 import { groupByDay } from "../lib/lessonDays";
-import { BookmarkPlus, BookOpen, Check as CheckIcon, FileText, Sunrise } from "lucide-react";
+import { ArrowRight, BookmarkPlus, BookOpen, Check as CheckIcon, FileText, Sunrise } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { MathText } from "../lib/mathText";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
@@ -70,6 +72,12 @@ interface LessonViewProps {
   canTeach: boolean;
   /** Browser preview: the scripted demo tutor is answering, not a model. */
   demoTutor?: boolean;
+  /** There is an AI model to answer what the learner types. */
+  hasModel: boolean;
+  /** Begin a ready-made lesson. */
+  onReadyMade: (id: string) => void;
+  /** Go on to its next question. */
+  onNextStep: () => void;
   focus: ConceptNode | null;
   path: LearningPathResponse | null;
   concepts: ConceptNode[];
@@ -109,7 +117,12 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   useEffect(() => {
     const last = turns[turns.length - 1];
     const len = turns.length + (last?.text.length ?? 0);
-    if (len !== lastLen.current) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    if (len !== lastLen.current) {
+      // A ready-made lesson comes a part at a time, to be read from its top, above any instrument in it.
+      const part = last?.written && document.getElementById(`turn-${last.id}`);
+      if (part) part.scrollIntoView({ block: "start", behavior: "smooth" });
+      else endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    }
     lastLen.current = len;
   }, [turns]);
 
@@ -180,7 +193,8 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     });
     const frame = requestAnimationFrame(() => {
       const el = document.getElementById(`instrument-${a.componentId}`);
-      if (!el) return;
+      // A ready-made lesson keeps the words above the instrument in view instead.
+      if (!el || turns.some((t) => t.id === turn && t.written)) return;
       const r = el.getBoundingClientRect();
       if (r.top < 110 || r.top > window.innerHeight - 160) el.scrollIntoView({ block: "center", behavior: "smooth" });
     });
@@ -203,6 +217,11 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     }
     return box;
   };
+
+  const written = useMemo(() => inWritten(turns), [turns]);
+  const lastPart = turns.filter((t) => t.written).at(-1)?.id;
+  /** The app, with nothing to answer what they type while a ready-made lesson is on. */
+  const cannotAsk = !!written && !props.hasModel && !props.demoTutor;
 
   // Only the newest check listens to the keyboard.
   const activeCheckTurn = useMemo(() => {
@@ -253,6 +272,8 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               onOpenConcept={props.onOpenConcept}
               last={props.lessons?.find((l) => l.session_id !== props.lessonId)}
               onOpenLesson={props.onOpenLesson}
+              onReadyMade={props.onReadyMade}
+              hasModel={props.hasModel}
             />
           )}
 
@@ -262,6 +283,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               turn={turn}
               live={isStreaming && i === turns.length - 1}
               newest={i === turns.length - 1}
+              lastPart={turn.id === lastPart}
               activeCheck={turn.id === activeCheckTurn}
               analysis={analysis}
               matcher={matcher}
@@ -269,7 +291,10 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               {...props}
             />
           ))}
-          {!isStreaming && (
+          {written?.done && !isStreaming && (
+            <WrittenEnd lesson={written.lesson} turns={turns} graph={props.graph} hasModel={props.hasModel} demo={!!props.demoTutor} onReadyMade={props.onReadyMade} onOpenSettings={props.onOpenSettings} />
+          )}
+          {!isStreaming && !written && (
             <KeepCard turns={turns} focus={focus} vault={props.vault} canKeep={props.canKeep} onSend={onSend} onOpenNote={props.onOpenNote} />
           )}
           <div ref={endRef} />
@@ -282,14 +307,16 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
           onSend={onSend}
           busy={isStreaming}
           chips={
-            turns.filter((t) => t.role === "assistant" && t.text.trim()).length >= 2
+            written
+              ? undefined
+              : turns.filter((t) => t.role === "assistant" && t.text.trim()).length >= 2
               ? [...CHIPS, WRAP_UP]
               : turns.some((t) => t.role === "assistant" && t.text.trim())
                 ? CHIPS
                 : undefined
           }
-          disabled={!canTeach}
-          disabledHint="The demo tutor is off. Choose Demo to turn it back on."
+          disabled={!canTeach || cannotAsk}
+          disabledHint={cannotAsk ? "This lesson is ready-made. To ask your own questions, choose an AI model in Settings." : "The demo tutor is off. Choose Demo to turn it back on."}
           hint={
             props.demoTutor
               ? "This is a demo, so replies are scripted. In the app, a real AI tutor answers."
@@ -355,6 +382,9 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   );
 };
 
+/** Ready for Enter, without the page jumping to it. */
+const focusInPlace = (el: HTMLButtonElement | null) => el?.focus({ preventScroll: true });
+
 /** Where a turn holds an instrument's box. */
 const InstrumentSlot: React.FC<{ box: HTMLDivElement }> = ({ box }) => {
   const hold = useCallback(
@@ -366,10 +396,11 @@ const InstrumentSlot: React.FC<{ box: HTMLDivElement }> = ({ box }) => {
   return <div ref={hold} />;
 };
 
-const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; newest: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; boxFor: (id: string) => HTMLDivElement }> = ({
+const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; newest: boolean; /** The latest part of a ready-made lesson, even after a question asked in between. */ lastPart: boolean; activeCheck: boolean; analysis: Analysis; matcher: ReturnType<typeof useConceptMatcher>; boxFor: (id: string) => HTMLDivElement }> = ({
   turn,
   live,
   newest,
+  lastPart,
   activeCheck,
   analysis,
   matcher,
@@ -422,14 +453,19 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ne
 
   return (
     <LessonInstrumentsContext.Provider value={inLesson}>
-    <section className="teach">
+    <section className="teach" id={`turn-${turn.id}`}>
       {turn.demo && (
         <p className="demo-tag" title="A scripted reply, for the demo. In the app, a real AI tutor answers.">
           Demo tutor <span>· scripted, not a model</span>
         </p>
       )}
       {turn.via && <p className="demo-tag">From {turn.via}</p>}
-      {turn.tools.length > 0 && <ToolTrace tools={turn.tools} />}
+      {turn.written?.step === 0 && !turn.written.answered && (
+        <p className="demo-tag" title="Written in advance, and the same for everyone. Your answers still change your map.">
+          Ready-made lesson <span>· no AI model</span>
+        </p>
+      )}
+      {turn.tools.length > 0 && !turn.written && <ToolTrace tools={turn.tools} />}
       {turn.text ? (
         <LiveProse content={turn.text} matcher={matcher} writing={live || turn.id === p.uncheckedId} />
       ) : (
@@ -456,13 +492,19 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ne
           nowReady={(id, from, to) =>
             readyAfter(analysis, id, from, to).map((x) => analysis.byId.get(x)?.name ?? x)
           }
-          onAsk={p.onSend}
+          onAsk={turn.written ? undefined : p.onSend}
           canAsk={canTeach}
         />
       )}
 
       {turn.assessorNote && (
         <LightChange note={turn.assessorNote} name={nameOf(concepts, turn.assessorNote.concept_id)} />
+      )}
+
+      {turn.written?.answered && lastPart && !live && (
+        <button type="button" className="btn btn-primary next-step" ref={focusInPlace} onClick={p.onNextStep}>
+          Next <ArrowRight size={15} aria-hidden="true" />
+        </button>
       )}
 
       {turn.lifted && !live && analysis.byId.has(turn.lifted) && (
@@ -480,7 +522,7 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ne
         </div>
       )}
 
-      {!live && !turn.demo && (turn.text || turn.checkCard) && (
+      {!live && !turn.demo && !turn.written && (turn.text || turn.checkCard) && (
         <ReportReply text={[turn.text, turn.checkCard?.prompt, ...(turn.checkCard?.options ?? [])].filter(Boolean).join("\n\n")} />
       )}
     </section>
@@ -643,7 +685,10 @@ const EmptyLesson: React.FC<{
   /** The newest saved lesson other than this one. */
   last?: LessonSummary;
   onOpenLesson?: (id: string) => void;
-}> = ({ onSend, canTeach, focus, graph, onTeachIdea, analysis, onOpenConcept, last, onOpenLesson }) => {
+  onReadyMade: (id: string) => void;
+  hasModel: boolean;
+}> = ({ onSend, canTeach, focus, graph, onTeachIdea, analysis, onOpenConcept, last, onOpenLesson, onReadyMade, hasModel }) => {
+  const readyMade = LESSONS.filter((l) => (ideaOnMap(l, graph)?.mastery ?? 0) < LIT);
   const starts = useMemo(() => (graph && !focus ? suggestStarts(graph) : []), [graph, focus]);
   const [lead, ...others] = starts;
   const leadIdea = lead && analysis.byId.get(lead.conceptId);
@@ -715,7 +760,73 @@ const EmptyLesson: React.FC<{
           ))}
         </div>
       )}
+      {!focus && readyMade.length > 0 && (
+        <section className="ready-made">
+          <h2>Ready-made lessons</h2>
+          <p>{hasModel ? "Five minutes each, the same for everyone." : "Five minutes each. They need no AI model, so you can start now."}</p>
+          <ReadyMade lessons={readyMade} onPick={onReadyMade} />
+        </section>
+      )}
     </div>
+  );
+};
+
+/** Ready-made lessons to pick from. */
+const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; onPick: (id: string) => void }> = ({ lessons, onPick }) => (
+  <ul className="ready-list">
+    {lessons.map((l) => (
+      <li key={l.id}>
+        <button type="button" onClick={() => onPick(l.id)}>
+          <SubjectIcon subject={l.subject} size={18} />
+          <span>
+            <strong>{l.title}</strong>
+            <small>{l.ideaName}</small>
+          </span>
+          <em>{l.minutes} min</em>
+        </button>
+      </li>
+    ))}
+  </ul>
+);
+
+/** After the last question of a ready-made lesson: again, if it needs it, and where to go now. */
+const WrittenEnd: React.FC<{
+  lesson: WrittenLesson;
+  turns: TutorTurn[];
+  graph: FullGraphResponse | null;
+  hasModel: boolean;
+  demo: boolean;
+  onReadyMade: (id: string) => void;
+  onOpenSettings: () => void;
+}> = ({ lesson, turns, graph, hasModel, demo, onReadyMade, onOpenSettings }) => {
+  const others = LESSONS.filter((l) => l.id !== lesson.id && (ideaOnMap(l, graph)?.mastery ?? 0) < LIT);
+  return (
+    <section className="written-end" aria-label="What next">
+      {!pastIt(lesson, turns) && (
+        <p>
+          Not settled yet, and that's normal.{" "}
+          <button type="button" className="link-btn" onClick={() => onReadyMade(lesson.id)}>
+            Take it again
+          </button>
+        </p>
+      )}
+      {others.length > 0 && (
+        <>
+          <h2>Another one?</h2>
+          <ReadyMade lessons={others.slice(0, 3)} onPick={onReadyMade} />
+        </>
+      )}
+      {!hasModel && (
+        <p>
+          {demo
+            ? "These lessons are written in advance. In the app, an AI tutor teaches whatever you ask about. "
+            : "These lessons are written in advance. With an AI model, Lumen teaches whatever you ask about. "}
+          <button type="button" className="link-btn" onClick={demo ? () => void api.openExternal(`${REPO}/releases/latest`) : onOpenSettings}>
+            {demo ? "Get the app" : "Choose a model"}
+          </button>
+        </p>
+      )}
+    </section>
   );
 };
 
