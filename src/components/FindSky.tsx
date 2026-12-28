@@ -1,6 +1,6 @@
 // Find my starting sky: a few questions beside a dark sky, which lights as you
 // answer. No marks: the stars say it.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, X } from "lucide-react";
 import type { FullGraphResponse } from "../types/lumen";
 import { analyse, LIT } from "../lib/graphMath";
@@ -43,9 +43,11 @@ const LittleSky: React.FC<{ graph: FullGraphResponse; levels: Level[]; shadows: 
 export const FindSky: React.FC<{
   /** Every idea there is, with nothing learned. */
   graph: FullGraphResponse;
+  /** There is one from before, and this will take its place. */
+  replaces?: boolean;
   onDone: (levels: Level[], answers: Placed[]) => Promise<void>;
   onClose: () => void;
-}> = ({ graph, onDone, onClose }) => {
+}> = ({ graph, replaces, onDone, onClose }) => {
   const a = useMemo(() => analyse(graph.concepts, graph.edges), [graph]);
   const [subjects, setSubjects] = useState<string[]>(SUBJECTS.map((s) => s.id));
   const [begun, setBegun] = useState(false);
@@ -53,6 +55,17 @@ export const FindSky: React.FC<{
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || busy) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [busy, onClose]);
 
   const levels = useMemo(() => levelsFrom(a, so), [a, so]);
   const mixUps = useMemo(() => mixUpsIn(so), [so]);
@@ -129,6 +142,7 @@ export const FindSky: React.FC<{
             levels={levels}
             mixUps={mixUps.map((q) => name(q.idea))}
             look={so.filter((p) => p.said !== p.question.answer && !mixUps.includes(p.question)).map((p) => name(p.question.idea))}
+            replaces={replaces}
             busy={busy}
             error={error}
             onShow={() => {
@@ -148,11 +162,12 @@ export const FindSky: React.FC<{
 
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: string[]; look: string[]; busy: boolean; error: string | null; onShow: () => void }> = ({
+const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: string[]; look: string[]; replaces?: boolean; busy: boolean; error: string | null; onShow: () => void }> = ({
   graph,
   levels,
   mixUps,
   look,
+  replaces,
   busy,
   error,
   onShow,
@@ -173,6 +188,7 @@ const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: strin
       )}
       {look.length > 0 && <p>Worth another look: {list(look)}.</p>}
       {ready.length > 0 && <p>Ready to learn next: {list(ready)}.</p>}
+      {replaces && <p>This takes the place of the sky you found before.</p>}
       {error && (
         <p className="start-warn" role="alert">
           {error}

@@ -62,7 +62,7 @@ const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ d
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
 import { darkSky, forgetDemo } from "./lib/demo";
-import { blocking, saveMySky, setLiveMixUps, skyOf, withMixUps } from "./lib/mixUps";
+import { blocking, loadMySky, saveMySky, setLiveMixUps, skyOf, withMixUps } from "./lib/mixUps";
 import { mixUpsIn, type Level, type Placed } from "./lib/placement";
 import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
 import { BringNotes } from "./components/BringNotes";
@@ -1702,7 +1702,7 @@ export const App: React.FC = () => {
 
       {findingSky && (
         <Suspense fallback={null}>
-          <FindSky graph={findingSky} onDone={beginFrom} onClose={() => setFindingSky(null)} />
+          <FindSky graph={findingSky} replaces={!desktop && !!loadMySky()} onDone={beginFrom} onClose={() => setFindingSky(null)} />
         </Suspense>
       )}
 
