@@ -64,6 +64,7 @@ import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeO
 import { BringNotes } from "./components/BringNotes";
 import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
+import { leftOff, type LeftOff } from "./lib/leftOff";
 import { heaviestMixup } from "./lib/starts";
 import { explainTutorError } from "./lib/tutorError";
 import { replayActions } from "./lib/replay";
@@ -160,6 +161,11 @@ export const App: React.FC = () => {
   // The lesson's id on the desktop; the screen's copy of the lesson is kept under it.
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
+  /** The lesson from last time, offered on the map until you go to a lesson. */
+  const [resume, setResume] = useState<LeftOff | null>(null);
+  useEffect(() => {
+    if (view === "lesson") setResume(null);
+  }, [view]);
   // A queue: the tutor sends several actions in a row, sometimes before the
   // instrument has loaded, and each one has to reach it.
   const [actions, setActions] = useState<PendingComponentAction[]>([]);
@@ -418,7 +424,11 @@ export const App: React.FC = () => {
         const saved = (lesson.screen ?? old ?? lesson.rebuilt) as ReturnType<typeof readSavedLesson>;
         if (saved?.turns) showLesson(saved);
         setLessonId(lesson.session_id);
-        setLessons(await api.listLessons());
+        const list = await api.listLessons();
+        setLessons(list);
+        if (saved?.turns && viewRef.current !== "lesson") {
+          setResume(leftOff(saved.turns, list.find((l) => l.session_id === lesson.session_id)?.title || lessonTitle(saved.turns)));
+        }
       } catch (err) {
         console.error("Startup failed:", err);
       }
@@ -443,6 +453,7 @@ export const App: React.FC = () => {
     setIsStreaming(false);
     setPath(null);
     setMapPath(false);
+    setResume(null);
     localStorage.removeItem(LESSON_KEY);
   }, []);
 
@@ -1303,6 +1314,7 @@ export const App: React.FC = () => {
               onStudy={desktop ? () => setStudying(true) : undefined}
               onShown={() => setMapShow(null)}
               onReview={() => setShowReview(true)}
+              resume={resume ? { ...resume, onOpen: () => setView("lesson") } : undefined}
               onRemoveIdea={removeIdea}
               demo={
                 demoNote && pack === "seeded"

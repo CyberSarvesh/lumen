@@ -62,6 +62,8 @@ interface MapViewProps {
   maya?: { onMine: () => void; onTour: () => void; onClose: () => void };
   /** The browser demo: says what it is, until closed. */
   demo?: { onTour: () => void; onClose: () => void };
+  /** The lesson left open last time. */
+  resume?: { title: string; waiting: boolean; onOpen: () => void };
   /** Open the review room for fading ideas. */
   onReview?: () => void;
   /** Take an idea you added back off the map. */
@@ -109,6 +111,7 @@ export const MapView: React.FC<MapViewProps> = ({
   onShown,
   onStudy,
   onReview,
+  resume,
   onRemoveIdea,
 }) => {
   const sky = useRef<SkyHandle>(null);
@@ -398,7 +401,7 @@ export const MapView: React.FC<MapViewProps> = ({
   }).filter((s) => s.total > 0 || s.id === subject);
   const layoutIndex = LAYOUTS.findIndex((l) => l.id === layout);
   // On a narrow window an open inspector leaves no room for the notices.
-  const showDock = !!(worst || due.length > 0) && !(compact && selected);
+  const showDock = !!(worst || due.length > 0 || resume) && !(compact && selected);
   // The map keeps clear of the dock (notices and the composer). Its height
   // depends on how many notices there are, so measure it rather than guess.
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -783,6 +786,17 @@ export const MapView: React.FC<MapViewProps> = ({
         {/* One thing at a time: her mix-up is open beside the map already. */}
         {showDock && !grow && !maya && !demo && (
           <div className="notices">
+            {resume && (
+              <div className="notice is-resume">
+                <button type="button" className="notice-what" onClick={resume.onOpen}>
+                  <span className="notice-mark" aria-hidden="true" />
+                  <span>{resume.waiting ? `A question is waiting in ${resume.title}` : `You were on ${resume.title}`}</span>
+                </button>
+                <button type="button" className="btn btn-sm" onClick={resume.onOpen}>
+                  Carry on
+                </button>
+              </div>
+            )}
             {worst && (
               <div className="notice is-shadow">
                 <button

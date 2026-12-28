@@ -1325,6 +1325,10 @@ input[type="range"]:disabled {
   border: 2px solid var(--shadow);
 }
 
+.notice.is-resume .notice-mark {
+  background: var(--accent);
+}
+
 .notice.is-due .notice-mark {
   background: var(--k2500);
 }
