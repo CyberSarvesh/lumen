@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { registeredComponents } from "@components/index";
+import type { FullGraphResponse, TutorTurn } from "../../types/lumen";
+import { isSubject } from "../subjects";
+import { ideaOnMap, inWritten, LESSONS, pastIt, reply, verdictOn, withIdeas, type Show } from "../written";
+
+const sample = (JSON.parse(readFileSync("public/demo/lumen-demo.json", "utf8")) as { graph: FullGraphResponse }).graph;
+const empty: FullGraphResponse = { concepts: [], edges: [], misconceptions: [], sessions: [], store_path: "" };
+const actions = new Map(registeredComponents.map((c) => [c.manifest.id, c.manifest.actions]));
+
+describe.each(LESSONS.map((l) => [l.id, l] as const))("the lesson %s", (_id, l) => {
+  it("teaches an idea on the sample map, named the same there", () => {
+    expect(sample.concepts.find((c) => c.id === l.idea)?.name).toBe(l.ideaName);
+    expect(ideaOnMap(l, sample)?.id).toBe(l.idea);
+  });
+
+  it("brings its idea to an empty map, linked and in order", () => {
+    const g = withIdeas(empty, l);
+    expect(ideaOnMap(l, g)?.id).toBe(l.idea);
+    expect(g.concepts).toHaveLength(l.ideas.length);
+    // Each rests only on ideas listed before it, so nothing goes in a circle or missing.
+    l.ideas.forEach((i, n) => {
+      expect(isSubject(i.subject)).toBe(true);
+      for (const r of i.rests_on ?? []) expect(l.ideas.slice(0, n).map((x) => x.name)).toContain(r);
+    });
+    expect(g.edges).toHaveLength(l.ideas.flatMap((i) => i.rests_on ?? []).length);
+    expect(withIdeas(sample, l)).toBe(sample);
+  });
+
+  it("asks questions that can be answered", () => {
+    expect(l.steps.length).toBeGreaterThanOrEqual(3);
+    for (const { ask, mixedUp } of l.steps) {
+      expect(new Set(ask.options).size).toBe(ask.options.length);
+      expect(ask.options).toContain(ask.answer);
+      if (ask.trap) {
+        expect(ask.options).toContain(ask.trap);
+        expect(ask.trap).not.toBe(ask.answer);
+      }
+      expect(!!mixedUp).toBe(!!ask.trap);
+    }
+    expect(l.steps[0].ask.trap).toBeTruthy();
+    expect(l.steps.at(-1)!.ask.trap).toBeTruthy();
+    // The right answer isn't always in the same place.
+    expect(new Set(l.steps.map((s) => s.ask.options.indexOf(s.ask.answer))).size).toBeGreaterThan(1);
+  });
+
+  it("only does what its instruments can do", () => {
+    const shows: Show[] = l.steps.flatMap((s) => [s, s.right, s.wrong, ...(s.mixedUp ? [s.mixedUp] : [])]).flatMap((s) => s.show ?? []);
+    expect(shows.length).toBeGreaterThan(0);
+    for (const s of shows) {
+      const spec = actions.get(s.on)?.[s.action];
+      expect(spec, `${s.on} ${s.action}`).toBeTruthy();
+      for (const a of Object.keys(s.args ?? {})) expect(Object.keys(spec!.args)).toContain(a);
+    }
+  });
+});
+
+describe("running a lesson", () => {
+  const l = LESSONS[0];
+  const turn = (step: number, correct?: boolean): TutorTurn => ({
+    id: `t${step}`,
+    role: "assistant",
+    text: "",
+    tools: [],
+    timestamp: "",
+    written: { lesson: l.id, step },
+    checkCard: { id: `c${step}`, concept_id: l.idea, kind: "mcq", prompt: "", answered: correct !== undefined, correct },
+  });
+
+  it("answers each kind of answer in its own way", () => {
+    const { ask, right, mixedUp, wrong } = l.steps[0];
+    const said = (a: string, unsure = false) => reply(l, 0, verdictOn(l, 0, a, unsure)).text;
+    expect(said(ask.answer)).toBe(right.text);
+    expect(said(ask.trap!)).toBe(mixedUp!.text);
+    expect(said("something else")).toBe(wrong.text);
+    expect(said("I'm not sure yet", true)).toContain(wrong.text);
+  });
+
+  it("clears the mix-up only after the last two answers are right", () => {
+    expect(pastIt(l, [turn(0, false), turn(1, false), turn(2, true), turn(3, true)])).toBe(true);
+    expect(pastIt(l, [turn(0, true), turn(1, true), turn(2, false), turn(3, true)])).toBe(false);
+    expect(pastIt(l, [turn(0, true), turn(1, true), turn(2, true), turn(3)])).toBe(false);
+    expect(pastIt(l, [turn(2, true), turn(3, true)])).toBe(false);
+  });
+
+  it("knows where a lesson has got to", () => {
+    expect(inWritten([])).toBeNull();
+    expect(inWritten([turn(1)])).toMatchObject({ step: 1, done: false });
+    expect(inWritten([turn(3, true), { ...turn(4), checkCard: undefined }])?.done).toBe(true);
+  });
+});
