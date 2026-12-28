@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { inArc, layoutConcepts, spread } from "../light";
 import { alongEdge, analyse, announce, relationTo } from "../graphMath";
@@ -186,5 +187,16 @@ describe("subject sectors", () => {
       const sec = l.sectors.find((s) => s.subject === n.concept.subject)!;
       expect(inArc(n.angle, sec.start, sec.end)).toBe(true);
     }
+  });
+});
+
+describe("room between ideas", () => {
+  it("leaves no two ideas of the sample map on top of each other", () => {
+    const { graph } = JSON.parse(readFileSync("public/demo/lumen-demo.json", "utf8")) as { graph: { concepts: ConceptNode[]; edges: GraphEdge[] } };
+    const { nodes } = layoutConcepts(graph.concepts, graph.edges);
+    let least = Infinity;
+    nodes.forEach((a, i) => nodes.slice(i + 1).forEach((b) => (least = Math.min(least, Math.hypot(a.x - b.x, a.y - b.y)))));
+    expect(least).toBeGreaterThan(0.11);
+    for (const n of nodes) expect(Math.hypot(n.x, n.y)).toBeLessThanOrEqual(1.0001);
   });
 });

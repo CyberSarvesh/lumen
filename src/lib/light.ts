@@ -107,6 +107,7 @@ export interface Layout {
 const SECTOR_GAP = 0.22; // a dark gap between subjects
 const INNER = 0.22; // radius of the foundations ring
 const MIN_ARC = 0.13; // the least room between two ideas on a ring (outer ring = 1)
+const APART = 0.135; // the least distance between any two ideas
 const MIN_STEP = 0.075; // the least room between two rings
 
 /**
@@ -289,7 +290,43 @@ export function layoutConcepts(concepts: ConceptNode[], edges: GraphEdge[]): Lay
     const r = radii[d];
     return { concept: c, depth: d, angle: a, x: Math.cos(a) * r, y: Math.sin(a) * r };
   });
+  easeApart(nodes);
   return { nodes, byId: new Map(nodes.map((n) => [n.concept.id, n])), maxDepth, sectors, radii };
+}
+
+/**
+ * Move ideas that ended up close together apart, a little off their rings, so
+ * each can be told from its neighbours. Those with room stay where they are.
+ */
+function easeApart(nodes: PlacedConcept[]) {
+  for (let pass = 0; pass < 150; pass++) {
+    let moved = false;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const [a, b] = [nodes[i], nodes[j]];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= APART - 1e-3) continue;
+        if (d < 1e-6) [dx, dy] = [1, 0];
+        const push = ((APART - d) / 2 / Math.max(d, 1e-6)) * (d < 1e-6 ? 1e-6 : 1);
+        a.x -= dx * push;
+        a.y -= dy * push;
+        b.x += dx * push;
+        b.y += dy * push;
+        moved = true;
+      }
+    }
+    // Pushed off the edge of the map: back to it, and the others make room.
+    for (const n of nodes) {
+      const r = Math.hypot(n.x, n.y);
+      if (r > 1) {
+        n.x /= r;
+        n.y /= r;
+      }
+    }
+    if (!moved) break;
+  }
 }
 
 function clampAngleToward(a: number, sector: { start: number; end: number }): number {

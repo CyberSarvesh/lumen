@@ -774,8 +774,8 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         const R = k;
         const src = ctx.createRadialGradient(origin.x, origin.y, 0, origin.x, origin.y, R * 1.15);
         const warm = temperature(pl, 0.75);
-        src.addColorStop(0, rgba(warm, (night ? 0.16 * Math.min(1, t * 2) : 0.09) * W.radiant));
-        src.addColorStop(0.4, rgba(warm, (night ? 0.05 : 0.025) * W.radiant));
+        src.addColorStop(0, rgba(warm, (night ? 0.06 * Math.min(1, t * 2) : 0.05) * W.radiant));
+        src.addColorStop(0.4, rgba(warm, (night ? 0.02 : 0.015) * W.radiant));
         src.addColorStop(1, rgba(warm, 0));
         ctx.fillStyle = src;
         ctx.fillRect(0, 0, w, h);
@@ -1005,12 +1005,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           const g = ctx.createLinearGradient(a.sx, a.sy, b.sx, b.sy);
           const boost = touches || chain ? 0.32 : simLit ? 0.4 : 0;
           const [ka, kb] = [known(ma), known(mb)];
-          g.addColorStop(0, rgba(temperature(pl, ma), (0.16 + 0.6 * ka + boost) * faded));
+          g.addColorStop(0, rgba(temperature(pl, ma), (0.16 + 0.42 * ka + boost) * faded));
           // Only the first end known: the line runs out before it gets there.
           if (ka > kb + 0.3) g.addColorStop(0.7, rgba(temperature(pl, lerp(ma, mb, 0.6)), (0.1 + 0.3 * kb + boost) * faded));
-          g.addColorStop(1, rgba(temperature(pl, mb), (0.07 + 0.6 * Math.min(ka, kb) + boost) * faded));
+          g.addColorStop(1, rgba(temperature(pl, mb), (0.07 + 0.42 * Math.min(ka, kb) + boost) * faded));
           ctx.strokeStyle = g;
-          ctx.lineWidth = ((touches || chain ? 1.6 : 0.9) + 1.3 * known(m)) * Math.min(zs, 1.4);
+          ctx.lineWidth = ((touches || chain ? 1.6 : 0.9) + 0.7 * known(m)) * Math.min(zs, 1.4);
           strokeCubic(ctx, c);
         } else {
           ctx.setLineDash([2, 5]);
@@ -1072,11 +1072,18 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
 
       // ---- 5. ideas: glow, then core, then their marks
       ctx.save();
-      ctx.globalCompositeOperation = night ? "lighter" : "source-over";
+      // A star's light stops short of its nearest neighbour, and lights never add
+      // up, so a bright one can't wash out the faint ones beside it.
+      const room = new Map<Body, number>();
+      for (const b of all) {
+        let near = Infinity;
+        for (const o of all) if (o !== b) near = Math.min(near, Math.hypot(o.sx - b.sx, o.sy - b.sy));
+        room.set(b, near);
+      }
       for (const b of all) {
         const m = masteryOf(b);
         const col = temperature(pl, m);
-        const glowR = (night ? 9 + 25 * m : 8 + 16 * m) * (0.6 + 0.4 * b.c.importance) * zs;
+        const glowR = Math.max(b.core + 3, Math.min((8 + 14 * m) * zs, room.get(b)! * 0.62));
         const fl = flashes.current.get(b.c.id);
         const local = fl ? (now - fl.at) / FLASH_MS : -1;
         let flash = fl && local >= 0 && local < 1 ? (1 - local) * fl.k : 0;
@@ -1091,18 +1098,18 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         } else if (p.sim && b.c.id === p.sim.id && simT < FLASH_MS) flash = Math.max(flash, 1 - simT / FLASH_MS);
         const rr = glowR * (1 + Math.max(0, flash) * 1.4);
         const g = ctx.createRadialGradient(b.sx, b.sy, 0, b.sx, b.sy, rr);
-        g.addColorStop(0, rgba(col, (night ? 0.5 : 0.2) * m * m * b.f + Math.max(0, flash) * 0.55));
+        g.addColorStop(0, rgba(col, (night ? 0.38 : 0.2) * m * m * b.f + Math.max(0, flash) * 0.55));
         g.addColorStop(1, rgba(col, 0));
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(b.sx, b.sy, rr, 0, Math.PI * 2);
         ctx.fill();
         if (next.has(b.c.id)) {
-          const R = 30 * zs;
+          const R = Math.max(b.core + 7, Math.min(24 * zs, room.get(b)! * 0.8));
           const halo = ctx.createRadialGradient(b.sx, b.sy, b.core, b.sx, b.sy, R);
           // Even to halfway out, so it reads as a disc and not as one more glow.
-          halo.addColorStop(0, rgba(pl.accent, (night ? 0.34 : 0.3) * smooth(t)));
-          halo.addColorStop(0.55, rgba(pl.accent, (night ? 0.28 : 0.24) * smooth(t)));
+          halo.addColorStop(0, rgba(pl.accent, (night ? 0.32 : 0.3) * smooth(t)));
+          halo.addColorStop(0.55, rgba(pl.accent, (night ? 0.24 : 0.22) * smooth(t)));
           halo.addColorStop(1, rgba(pl.accent, 0));
           ctx.fillStyle = halo;
           ctx.beginPath();
