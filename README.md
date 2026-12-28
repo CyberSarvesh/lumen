@@ -29,7 +29,7 @@ Something confusing? [Tell us](https://github.com/CyberSarvesh/lumen/issues/new/
 
 ## 🌌 Your knowledge as a night sky
 
-Every idea is a star. Brightness is how well you understand it, and lines are what rests on what, across maths, physics, chemistry, biology and AI.
+Every idea is a star. Brightness is how well you understand it. Lines show what rests on what, and fade where your knowledge stops. A soft halo marks what to learn next. It covers maths, physics, chemistry, biology and AI.
 
 <img src="docs/media/map.webp" alt="The map: 24 of 78 ideas lit, grouped by subject" width="100%">
 
