@@ -122,6 +122,26 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
     }
   }, []);
 
+  /**
+   * At equilibrium the counts stand still while the reaction doesn't: as many
+   * turn back as turn over. Swap that many, so the balance is seen to be busy.
+   */
+  const owed = useRef(0); // whole swaps still to make, and the fraction left over
+  const churn = (dt: number) => {
+    owed.current += rates(sim.current.mix, condRef.current).reverse * PER_MOLAR * dt * SPEED;
+    while (owed.current >= 1) {
+      owed.current -= 1;
+      const pick = (isB: boolean) => {
+        const of = particles.current.filter((p) => p.isB === isB);
+        return of[Math.floor(Math.random() * of.length)];
+      };
+      const [a, b] = [pick(false), pick(true)];
+      if (!a || !b) return;
+      [a.isB, b.isB] = [true, false];
+      a.flash = b.flash = 1;
+    }
+  };
+
   const moveParticles = (dt: number) => {
     // Hotter particles move faster: speed goes as the square root of T.
     const speed = 0.16 * Math.sqrt(condRef.current.T / 300);
@@ -444,6 +464,8 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
           syncParticles();
           setFrame((f) => f + 1);
         }
+        // The graph ends, but a balanced mixture carries on.
+        if (playingRef.current || (sim.current.settled && sim.current.t >= WINDOW)) churn(Math.min(0.25, gap));
         moveParticles(Math.min(0.05, gap));
         drawRef.current();
         if (now - lastReport.current > 1000) {
