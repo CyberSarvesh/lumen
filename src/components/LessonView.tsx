@@ -24,7 +24,7 @@ import { api } from "../lib/tauri";
 import { keepOffer, keepRequest } from "../lib/keep";
 import { suggestStarts, type Start } from "../lib/starts";
 import { groupByDay } from "../lib/lessonDays";
-import { BookmarkPlus, BookOpen, Check as CheckIcon, FileText } from "lucide-react";
+import { BookmarkPlus, BookOpen, Check as CheckIcon, FileText, Sunrise } from "lucide-react";
 import { RichMarkdown } from "../lib/markdown";
 import { MathText } from "../lib/mathText";
 import { LessonInstrumentsContext } from "./EmbeddedInstrument";
@@ -34,7 +34,7 @@ import { Composer } from "./Composer";
 import { PathRail } from "./PathRail";
 import { EgoMap, LessonStrip } from "./LessonStrip";
 import { SubjectIcon } from "./SubjectIcon";
-import { LIT, analyse, readyAfter, type Analysis } from "../lib/graphMath";
+import { LIT, analyse, readyAfter, walk, type Analysis } from "../lib/graphMath";
 import { CalibrationBadge } from "./CalibrationBadge";
 import { ConceptLinkLayer, LiveProse, useConceptMatcher } from "./LiveProse";
 
@@ -75,6 +75,8 @@ interface LessonViewProps {
   concepts: ConceptNode[];
   graph: FullGraphResponse | null;
   onOpenConcept: (id: string) => void;
+  /** Go to the map and see the shadow on this idea go. */
+  onWatchLift: (id: string) => void;
   instrumentAnchors: Record<string, string>;
   pendingAction: PendingComponentAction | null;
   onActionHandled: (id: string) => void;
@@ -463,6 +465,21 @@ const TurnBlock: React.FC<LessonViewProps & { turn: TutorTurn; live: boolean; ne
         <LightChange note={turn.assessorNote} name={nameOf(concepts, turn.assessorNote.concept_id)} />
       )}
 
+      {turn.lifted && !live && analysis.byId.has(turn.lifted) && (
+        <div className="keep-card is-lifted" role="status">
+          <Sunrise size={16} />
+          <div className="keep-text">
+            <p className="keep-title">The shadow on {nameOf(concepts, turn.lifted)} has lifted</p>
+            <p className="keep-sub">{shadeSentence(walk(analysis, turn.lifted, "down").size)}</p>
+          </div>
+          <div className="keep-actions">
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => p.onWatchLift(turn.lifted!)}>
+              Watch it go
+            </button>
+          </div>
+        </div>
+      )}
+
       {!live && !turn.demo && (turn.text || turn.checkCard) && (
         <ReportReply text={[turn.text, turn.checkCard?.prompt, ...(turn.checkCard?.options ?? [])].filter(Boolean).join("\n\n")} />
       )}
@@ -780,6 +797,9 @@ function stepsSentence(n: number): string {
   if (n === 1) return "One idea underneath it still needs light.";
   return `${n} ideas underneath it still need light.`;
 }
+
+const shadeSentence = (n: number) =>
+  n === 0 ? "You cleared up the mix-up." : `You cleared up the mix-up, and ${n === 1 ? "the idea that rests" : `the ${n} ideas that rest`} on it ${n === 1 ? "is" : "are"} out of its shade.`;
 
 const pct = (m: number) => `${Math.round(m * 100)}%`;
 const nameOf = (concepts: ConceptNode[], id: string) => concepts.find((c) => c.id === id)?.name ?? id;

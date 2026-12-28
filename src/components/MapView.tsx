@@ -14,6 +14,7 @@ import {
   Share2,
   Sparkles,
   Sun,
+  Sunrise,
   Waypoints,
   X,
   ZoomIn,
@@ -22,6 +23,7 @@ import {
 import type { FullGraphResponse, LearningPathResponse, MasteryPoint, SimilarIdea, StartupRecall } from "../types/lumen";
 import { api } from "../lib/tauri";
 import { heaviestMixup } from "../lib/starts";
+import { liftOf } from "../lib/lift";
 import { LIT, alongEdge, analyse, announce, route as findRoute, simulate, type Simulation } from "../lib/graphMath";
 import { layoutConcepts, masteryWord } from "../lib/light";
 import { canReplay, growthOf, masteriesAfter, stepMs } from "../lib/growth";
@@ -62,6 +64,9 @@ interface MapViewProps {
   maya?: { onMine: () => void; onTour: () => void; onClose: () => void };
   /** The browser demo: says what it is, until closed. */
   demo?: { onTour: () => void; onClose: () => void };
+  /** The idea whose last mix-up has just been cleared. */
+  lifted?: { id: string; n: number } | null;
+  onLiftSeen?: () => void;
   /** The lesson left open last time. */
   resume?: { title: string; waiting: boolean; onOpen: () => void };
   /** Open the review room for fading ideas. */
@@ -112,6 +117,8 @@ export const MapView: React.FC<MapViewProps> = ({
   onStudy,
   onReview,
   resume,
+  lifted,
+  onLiftSeen,
   onRemoveIdea,
 }) => {
   const sky = useRef<SkyHandle>(null);
@@ -189,6 +196,21 @@ export const MapView: React.FC<MapViewProps> = ({
       edges: graph.edges.filter((e) => keep.has(e.source) && keep.has(e.target)),
     };
   }, [graph, subject]);
+
+  const lift = useMemo(
+    () => (lifted && analysis.byId.has(lifted.id) ? liftOf(analysis, lifted.id, lifted.n) : null),
+    // Not the analysis: the map may be read again while it plays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lifted]
+  );
+  useEffect(() => {
+    if (!lift) return;
+    // The whole sky, with nothing chosen: this is about all of it.
+    setSubject(null);
+    setSelected(null);
+    setLens("mastery");
+    sky.current?.fit();
+  }, [lift]);
 
   // ---- how the map grew: its history, played back in place of today
   const growth = useMemo(() => {
@@ -445,6 +467,7 @@ export const MapView: React.FC<MapViewProps> = ({
         sim={sim}
         similar={similarIds}
         masteries={then}
+        lift={grow ? null : lift}
         still={sharing}
       />
 
@@ -665,6 +688,19 @@ export const MapView: React.FC<MapViewProps> = ({
 
       {/* What's happening on the map right now. */}
       <div className="map-banners">
+        {lift && !grow && (
+          <div className="banner banner-lift" role="status">
+            <Sunrise size={15} />
+            <p>
+              The shadow on <strong>{name(lift.rootId)}</strong> has lifted.
+              {lift.reach.size > 0 &&
+                ` ${lift.reach.size} ${lift.reach.size === 1 ? "idea that rests on it is" : "ideas that rest on it are"} out of its shade.`}
+            </p>
+            <button type="button" className="icon-btn" onClick={onLiftSeen} aria-label="Dismiss">
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {routeFrom && !route && (
           <div className="banner">
             <Route size={15} />

@@ -65,6 +65,7 @@ import { BringNotes } from "./components/BringNotes";
 import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { leftOff, type LeftOff } from "./lib/leftOff";
+import { lastShadow } from "./lib/lift";
 import { heaviestMixup } from "./lib/starts";
 import { explainTutorError } from "./lib/tutorError";
 import { replayActions } from "./lib/replay";
@@ -144,11 +145,16 @@ export const App: React.FC = () => {
   const [mapPath, setMapPath] = useState(false); // draw the path on the map only when asked
   const [focusId, setFocusId] = useState<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
+  /** The idea whose last mix-up was just cleared: the map shows its shadow going, the same way. */
+  const [lifted, setLifted] = useState<{ id: string; n: number } | null>(null);
   // A flash plays when the map shows it (now, or on your next visit), once:
   // leaving the map clears it, so it doesn't replay every time you come back.
   const lastView = useRef(view);
   useEffect(() => {
-    if (lastView.current === "map" && view !== "map") setFlashId(null);
+    if (lastView.current === "map" && view !== "map") {
+      setFlashId(null);
+      setLifted(null);
+    }
     lastView.current = view;
   }, [view]);
   const [notes, setNotes] = useState<NotebookPage[]>([]);
@@ -692,7 +698,12 @@ export const App: React.FC = () => {
       })
     );
     subs.push(
-      onTauriEvent<{ reason: string; concept_id?: string }>("graph:updated", (ev) => {
+      onTauriEvent<{ reason: string; concept_id?: string; misconception_id?: string }>("graph:updated", (ev) => {
+        const cleared = ev.reason === "misconception_resolved" ? ev.concept_id : undefined;
+        if (cleared && lastShadow(graphRef.current?.misconceptions ?? [], ev.misconception_id ?? "", cleared)) {
+          setLifted({ id: cleared, n: Date.now() });
+          patchLast((t) => ({ ...t, lifted: cleared }));
+        }
         if (ev.concept_id) setFlashId(ev.concept_id);
         refreshGraph();
       })
@@ -1305,7 +1316,9 @@ export const App: React.FC = () => {
               onTeach={teach}
               onSend={(text: string) => send(text, { fresh: true })}
               busy={isStreaming}
-              flashId={flashId}
+              flashId={lifted ? null : flashId}
+              lifted={lifted}
+              onLiftSeen={() => setLifted(null)}
               theme={theme}
               canTeach={canTeach}
               selectRequest={mapSelect}
@@ -1369,6 +1382,10 @@ export const App: React.FC = () => {
               concepts={graph?.concepts ?? []}
               graph={graph}
               onOpenConcept={openOnMap}
+              onWatchLift={(id) => {
+                setLifted({ id, n: Date.now() });
+                setView("map");
+              }}
               instrumentAnchors={anchors}
               pendingAction={actions[0] ?? null}
               onActionHandled={actionHandled}

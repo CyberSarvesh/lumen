@@ -7621,6 +7621,11 @@ mark.find {
   gap: 6px;
 }
 
+.keep-card.is-lifted {
+  border-color: color-mix(in srgb, var(--shadow) 55%, var(--line));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--shadow) 16%, transparent), transparent 60%);
+}
+
 .keep-card.is-saved {
   border-color: color-mix(in srgb, var(--k3500) 40%, var(--line));
   background: var(--surface);

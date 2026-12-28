@@ -20,6 +20,7 @@ import {
 } from "../lib/light";
 import { LIT, RELATION_WORDS, walk, type Analysis, type Simulation } from "../lib/graphMath";
 import { SUBJECT_IDS, subjectLabel } from "../lib/subjects";
+import { clearAt, liftLength, shadowLeft, type Lift } from "../lib/lift";
 import { useThemeVersion } from "@components/themeVersion";
 
 export interface Shadow {
@@ -68,6 +69,8 @@ interface SkyCanvasProps {
   similar?: string[];
   /** Shown instead of today's mastery while the map's history plays. */
   masteries?: Map<string, number> | null;
+  /** A shadow that has just been cleared, to watch it go. */
+  lift?: Lift | null;
   /** Hold the last frame: something covers the sky and wants the computer to itself. */
   still?: boolean;
 }
@@ -337,6 +340,19 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
   useEffect(() => {
     simStart.current = performance.now();
   }, [sim]);
+
+  const lift = props.lift ?? null;
+  const liftStart = useRef(0);
+  useEffect(() => {
+    if (!lift || reduce) return;
+    // On a map that is still lighting up, wait for the sky to be there.
+    const start = Math.max(performance.now() + 200, igniteStart.current + IGNITE_MS * 0.8);
+    liftStart.current = start;
+    flashes.current.clear();
+    flashes.current.set(lift.rootId, { at: start + clearAt(0) - 350, k: 1 });
+    for (const [id, hop] of lift.reach) flashes.current.set(id, { at: start + clearAt(hop) - 350, k: 0.85 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lift?.n]);
 
   // ------------------------------------------------------------ geometry
 
@@ -948,6 +964,33 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           }
         }
       }
+      // One that has just been cleared drains away, from its idea outwards.
+      const lifting = p.lift && !reduce && now - liftStart.current < liftLength(p.lift) ? p.lift : null;
+      const liftMs = Math.max(0, now - liftStart.current);
+      if (lifting) {
+        const root = bodies.current.get(lifting.rootId);
+        for (const [id, hop] of lifting.reach) {
+          const b = bodies.current.get(id);
+          const left = shadowLeft(hop, liftMs);
+          if (!root || !b || left === 0) continue;
+          const from = { x: lerp(b.sx, root.sx, left), y: lerp(b.sy, root.sy, left) };
+          ctx.strokeStyle = rgba(pl.shadow, 0.5 * left);
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 7]);
+          ctx.lineDashOffset = -secs * 30;
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(b.sx, b.sy);
+          ctx.stroke();
+          const pool = ctx.createRadialGradient(b.sx, b.sy, 0, b.sx, b.sy, 22 * zs);
+          pool.addColorStop(0, rgba(pl.shadow, (night ? 0.42 : 0.26) * left));
+          pool.addColorStop(1, rgba(pl.shadow, 0));
+          ctx.fillStyle = pool;
+          ctx.beginPath();
+          ctx.arc(b.sx, b.sy, 22 * zs, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
 
       // ---- 3. edges, and the light that travels along them
@@ -1181,6 +1224,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           const flick = reduce ? 1 : 0.8 + 0.2 * Math.sin(secs * 5 + b.depth);
           ring(b, core + 4.5, rgba(pl.shadow, 0.95 * Math.max(fade, 0.5) * flick), 2);
           ring(b, core + 8.5, rgba(pl.shadow, 0.35 * Math.max(fade, 0.5)), 1);
+        }
+        if (lifting && id === lifting.rootId) {
+          const left = shadowLeft(0, liftMs);
+          ring(b, core + 4.5 + (1 - left) * 26, rgba(pl.shadow, 0.95 * left), 2);
         }
         if (id === p.routeFrom) {
           const pulse = reduce ? 0.5 : (secs * 1.2) % 1;
