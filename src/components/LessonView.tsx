@@ -33,6 +33,8 @@ import { LessonInstrumentsContext } from "./EmbeddedInstrument";
 import { masteryColor, masteryWord } from "../lib/light";
 import { CheckCard, type CheckAnswer } from "./CheckCard";
 import { Composer } from "./Composer";
+import { PredictFirst } from "./PredictFirst";
+import type { Show } from "../lib/written/types";
 import { PathRail } from "./PathRail";
 import { EgoMap, LessonStrip } from "./LessonStrip";
 import { SubjectIcon } from "./SubjectIcon";
@@ -76,6 +78,8 @@ interface LessonViewProps {
   hasModel: boolean;
   /** Begin a ready-made lesson. */
   onReadyMade: (id: string) => void;
+  /** Do something on an instrument for the learner, without a word about it. */
+  onShow: (shows: Show[]) => void;
   /** Go on to its next question. */
   onNextStep: () => void;
   focus: ConceptNode | null;
@@ -182,7 +186,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
   useEffect(() => setShown({}), [props.lessonId]);
   useEffect(() => {
     const a = props.pendingAction;
-    if (!a || a.replay) return;
+    if (!a || a.replay || a.quiet) return;
     setDriven({ id: a.componentId, n: a.timestamp });
     const turn = props.instrumentAnchors[a.componentId];
     const step = describeAction(a.action, a.args);
@@ -357,6 +361,10 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
                 onEmitEvent={props.onEmitEvent}
               />
             </Suspense>
+            {/* Not while a ready-made lesson is asking its own question on it. */}
+            {(!written || written.done) && !isStreaming && (
+              <PredictFirst instrument={id} onShow={props.onShow} onAsk={props.hasModel ? onSend : undefined} />
+            )}
           </figure>,
           boxFor(id),
           `${props.lessonId}-${id}`

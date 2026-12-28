@@ -1,0 +1,182 @@
+// "Predict first": guess what an instrument is about to do, then watch it do it.
+// A guess is only for you. It is never graded, and never changes the map.
+import type { Show } from "./written/types";
+
+export interface Prediction {
+  id: string;
+  /** The instrument it is played on. */
+  on: string;
+  /** Gets the instrument ready, showing nothing of the answer. */
+  setup: Show[];
+  ask: string;
+  options: string[];
+  answer: string;
+  reveal: Show[];
+  why: string;
+}
+
+const on = (id: string) => (action: string, args: Record<string, unknown> = {}): Show => ({ on: id, action, args });
+const plot = on("function_plotter");
+const ball = on("gradient_descent");
+const lab = on("projectile_lab");
+const flask = on("reaction_kinetics");
+const cell = on("cell_explorer");
+
+const freshFlask = [flask("set_temperature", { kelvin: 320 }), flask("set_catalyst", { on: false }), flask("set_reversible", { on: true }), flask("set_start", { concentration: 1 })];
+const bowl = [ball("set_mode", { mode: "1d" }), ball("set_surface", { surface: "quadratic" })];
+const earth = [lab("clear_comparison"), lab("set_gravity", { g: "earth" })];
+
+export const PREDICTIONS: readonly Prediction[] = [
+  {
+    id: "top-of-the-wave",
+    on: "function_plotter",
+    setup: [plot("set_expr", { expr: "sin(x)" }), plot("set_point", { x0: 0 }), plot("show_tangent", { visible: true })],
+    ask: "The point slides up to the top of the wave, where the curve is $1$ high. What does its slope become?",
+    options: ["$1$", "$0$", "It keeps growing"],
+    answer: "$0$",
+    reveal: [plot("set_point", { x0: 1.5708 })],
+    why: "At the top the curve has stopped climbing and hasn't started to fall, so the tangent lies flat.",
+  },
+  {
+    id: "through-zero",
+    on: "function_plotter",
+    setup: [plot("set_expr", { expr: "x^3 - 2*x" }), plot("set_point", { x0: -1.5 }), plot("show_tangent", { visible: true })],
+    ask: "At $x = 0$ this curve passes through a height of $0$. What about its slope there?",
+    options: ["Below zero: it is going downhill", "Zero, like the height", "Above zero: it is going uphill"],
+    answer: "Below zero: it is going downhill",
+    reveal: [plot("set_point", { x0: 0 })],
+    why: "The height is $0$, but the curve is on its way down, with a slope of $-2$. Height and slope don't have to match.",
+  },
+  {
+    id: "twice-as-far-out",
+    on: "function_plotter",
+    setup: [plot("set_expr", { expr: "x^2" }), plot("set_point", { x0: 1 }), plot("show_tangent", { visible: true })],
+    ask: "At $x = 1$ the slope of $x^2$ is $2$. What is it twice as far out, at $x = 2$?",
+    options: ["$2$: the same", "$8$: four times as much", "$4$: twice as much"],
+    answer: "$4$: twice as much",
+    reveal: [plot("set_point", { x0: 2 })],
+    why: "The height goes up four times, from $1$ to $4$, but the slope only doubles, from $2$ to $4$. For $x^2$ the slope is always $2x$.",
+  },
+  {
+    id: "two-valleys",
+    on: "gradient_descent",
+    setup: [ball("set_mode", { mode: "1d" }), ball("set_surface", { surface: "nonconvex" }), ball("set_learning_rate", { lr: 0.1 }), ball("set_start", { x: 2.5 })],
+    ask: "The left valley is deeper. The ball starts high on the right. Where does it end up?",
+    options: ["In the deeper valley on the left", "In the nearer valley on the right", "Balanced on the hump between them"],
+    answer: "In the nearer valley on the right",
+    reveal: [ball("step", { count: 12 })],
+    why: "It only feels the slope under it, so it can't know there is a deeper valley further on. It settles in the first one it reaches.",
+  },
+  {
+    id: "already-there",
+    on: "gradient_descent",
+    setup: [...bowl, ball("set_learning_rate", { lr: 0.9 }), ball("set_start", { x: 0 })],
+    ask: "The ball starts exactly at the bottom, with a large learning rate. What happens when it takes steps?",
+    options: ["It jumps out and swings from side to side", "It stays where it is", "It rolls slowly to the left"],
+    answer: "It stays where it is",
+    reveal: [ball("step", { count: 6 })],
+    why: "Each step is the learning rate times the slope. The slope at the bottom is zero, so every step has no length at all.",
+  },
+  {
+    id: "in-one-step",
+    on: "gradient_descent",
+    setup: [...bowl, ball("set_start", { x: 2.5 }), ball("set_learning_rate", { lr: 0.5 })],
+    ask: "On this bowl the slope is always twice the distance to the bottom. With a learning rate of $0.5$, how many steps does it take?",
+    options: ["One", "About ten", "It never quite arrives"],
+    answer: "One",
+    reveal: [ball("step", { count: 1 })],
+    why: "Half of twice the distance is the distance itself, so the first step lands exactly on the bottom. Real losses are never this tidy.",
+  },
+  {
+    id: "thirty-and-sixty",
+    on: "projectile_lab",
+    setup: [...earth, lab("set_launch", { speed: 20, angle: 30, height: 0 }), lab("compare")],
+    ask: "This is a throw at 30°. Thrown just as fast at 60°, where does the ball land?",
+    options: ["Further away", "Nearer", "In the same place"],
+    answer: "In the same place",
+    reveal: [lab("set_launch", { angle: 60 }), lab("launch")],
+    why: "At 60° it stays up longer but moves sideways more slowly, and the two cancel out exactly. Any two angles that add up to 90° do this.",
+  },
+  {
+    id: "twice-as-fast",
+    on: "projectile_lab",
+    setup: [...earth, lab("set_launch", { speed: 10, angle: 45, height: 0 }), lab("compare")],
+    ask: "This is a throw at 10 m/s. Thrown at 20 m/s, how far does it go?",
+    options: ["Twice as far", "Four times as far", "About half as far again"],
+    answer: "Four times as far",
+    reveal: [lab("set_launch", { speed: 20 }), lab("launch")],
+    why: "It moves sideways twice as fast, and it also stays in the air twice as long. Twice times twice is four.",
+  },
+  {
+    id: "on-the-moon",
+    on: "projectile_lab",
+    setup: [...earth, lab("set_launch", { speed: 10, angle: 45, height: 0 }), lab("compare")],
+    ask: "This is a throw on Earth. The Moon's gravity is about a sixth as strong. How far does the same throw go there?",
+    options: ["About six times as far", "About twice as far", "It never comes down"],
+    answer: "About six times as far",
+    reveal: [lab("set_gravity", { g: "moon" }), lab("launch")],
+    why: "With a sixth of the pull it stays up six times as long, and it moves sideways at the same speed all that time.",
+  },
+  {
+    id: "more-heat",
+    on: "reaction_kinetics",
+    setup: [...freshFlask, flask("run")],
+    ask: "This reaction gives out heat. Heating the flask makes it settle faster. What happens to how much B there is in the end?",
+    options: ["A little more B", "A little less B", "Exactly the same"],
+    answer: "A little less B",
+    reveal: [flask("reset"), flask("set_temperature", { kelvin: 380 }), flask("run")],
+    why: "Heat speeds up both directions, but the way back more. So it arrives sooner, at a balance with slightly less B.",
+  },
+  {
+    id: "with-a-catalyst",
+    on: "reaction_kinetics",
+    setup: [...freshFlask, flask("run")],
+    ask: "Now the same again with a catalyst. How will the end compare?",
+    options: ["More B than before", "The same amounts, sooner", "The same amounts, later"],
+    answer: "The same amounts, sooner",
+    reveal: [flask("reset"), flask("set_catalyst", { on: true }), flask("run")],
+    why: "A catalyst makes both directions easier by the same factor. It gets you to the balance sooner, and doesn't move it.",
+  },
+  {
+    id: "no-way-back",
+    on: "reaction_kinetics",
+    setup: [...freshFlask, flask("run")],
+    ask: "Now B can't turn back into A any more. What is left at the end?",
+    options: ["Mostly B, and still a little A", "Half and half", "Almost only B"],
+    answer: "Almost only B",
+    reveal: [flask("reset"), flask("set_reversible", { on: false }), flask("run")],
+    why: "It was the way back that kept some A in the flask. Without it, A runs down towards nothing.",
+  },
+  {
+    id: "only-in-plants",
+    on: "cell_explorer",
+    setup: [cell("set_cell", { cell: "plant" })],
+    ask: "How many of the parts drawn in this plant cell would you not find in an animal cell?",
+    options: ["One: the chloroplast", "Three", "About half of them"],
+    answer: "Three",
+    reveal: [cell("show_differences")],
+    why: "The cell wall, the chloroplast and the large central vacuole. Everything else drawn here is in both.",
+  },
+  {
+    id: "where-atp-is-made",
+    on: "cell_explorer",
+    setup: [cell("set_cell", { cell: "animal" })],
+    ask: "Which part makes most of this cell's ATP, the molecule it spends to get work done?",
+    options: ["The nucleus", "The lysosome", "The mitochondrion"],
+    answer: "The mitochondrion",
+    reveal: [cell("select_part", { part: "mitochondrion" })],
+    why: "Its inner membrane is folded, which leaves more room for the machinery that makes ATP.",
+  },
+  {
+    id: "where-proteins-are-made",
+    on: "cell_explorer",
+    setup: [cell("set_cell", { cell: "animal" })],
+    ask: "The nucleus holds the instructions for making proteins. Which part actually joins them together?",
+    options: ["The ribosomes", "The nucleus itself", "The Golgi apparatus"],
+    answer: "The ribosomes",
+    reveal: [cell("select_part", { part: "ribosomes" })],
+    why: "Ribosomes read a copy of the instructions and join amino acids in that order. The Golgi apparatus packs up what they make.",
+  },
+];
+
+export const predictionsFor = (instrument: string) => PREDICTIONS.filter((p) => p.on === instrument);

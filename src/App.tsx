@@ -1508,6 +1508,12 @@ export const App: React.FC = () => {
               demoTutor={!desktop && demoTutor}
               hasModel={desktop && apiKeyStatus.configured}
               onReadyMade={(id) => void startWritten(id)}
+              onShow={(shows) =>
+                setActions((q) => [
+                  ...q,
+                  ...shows.map((s) => ({ id: `${Date.now()}-${Math.random()}`, componentId: s.on, action: s.action, args: s.args ?? {}, timestamp: Date.now(), quiet: true })),
+                ])
+              }
               onNextStep={() => {
                 const at = inWritten(turnsRef.current);
                 if (at?.next != null) sayWritten(at.lesson, at.next, [at.lesson.steps[at.next]]);
