@@ -60,6 +60,10 @@ It cannot read your notes unless you also turn on **Let them read your notes**, 
 - Links you open go to your web browser. Lumen does not load pictures from the web that a note or a reply points to.
 - **Report this reply** opens a new, public GitHub issue in your browser with the reply filled in. Opening the page sends that text to GitHub, but it is not published unless you post it.
 
+## The browser demo
+
+The demo on the web has a made-up learner and a scripted tutor. What you type and change stays in your browser, and no AI provider is involved. GitHub hosts the page, so, like any website, it can see that you visited.
+
 ## Removing your data
 
 Your data is in Lumen's folder on your computer (Settings shows where) and is yours to copy or delete. Pictures and videos of your map that you choose to save go to a **Lumen** folder in your Pictures, and the map packs and study files you make go to one in your Documents. Saved API keys can be removed in Settings, or in the Windows Credential Manager. When you start over, the map you had is kept in the same folder until the next time you do. Uninstalling the app may leave this data behind. The Microsoft Store version leaves it in the **Lumen** folder in your own user folder.
