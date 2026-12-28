@@ -8529,11 +8529,207 @@ mark.find {
   }
 }
 
+/* Find my starting sky: the sky takes most of the room, the question sits beside it. */
+.find-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 40px 6vw 40px 4vw;
+  overflow: auto;
+  background: radial-gradient(70% 70% at 32% 50%, color-mix(in srgb, var(--accent) 6%, transparent), transparent), var(--bg-deep);
+  animation: chover-in 300ms var(--ease) both;
+}
+
+.find-sky-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+
+.little-sky {
+  width: 100%;
+  height: min(78vh, 720px);
+}
+
+.little-sky line {
+  stroke: var(--text-faint);
+  stroke-width: 0.004;
+  transition: opacity 700ms var(--ease), stroke 700ms var(--ease);
+}
+
+.little-sky circle {
+  transition: fill 700ms var(--ease), opacity 700ms var(--ease);
+}
+
+.little-sky .little-glow {
+  filter: blur(0.012px);
+}
+
+.little-sky .little-shadow {
+  fill: none;
+  stroke: var(--shadow);
+  stroke-width: 0.007;
+}
+
+.find-sky-side {
+  max-width: 500px;
+}
+
+.find-sky-side h2 {
+  margin: 0 0 14px;
+  font-family: var(--font-text);
+  font-size: 38px;
+  font-weight: 440;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.find-sky-side p {
+  margin: 0 0 16px;
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.find-sky-side .find-sky-label {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.find-sky-side .find-sky-mix {
+  color: var(--shadow-text);
+}
+
+.find-sky-question {
+  animation: fade-up 300ms var(--ease) both;
+}
+
+.find-sky-side .find-sky-prompt p {
+  margin: 0 0 20px;
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 25px;
+  line-height: 1.35;
+}
+
+.find-sky-options {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.find-sky-options button,
+.find-sky-subjects button {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.find-sky-options button {
+  min-height: 48px;
+  padding: 11px 16px;
+}
+
+.find-sky-options button p {
+  margin: 0;
+  color: inherit;
+  font-size: 16.5px;
+  line-height: 1.4;
+}
+
+.find-sky-options button:hover,
+.find-sky-subjects button:hover {
+  border-color: var(--accent);
+}
+
+.find-sky-options [aria-pressed="true"],
+.find-sky-subjects [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.find-sky-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.find-sky-subjects button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+}
+
+.find-sky-subjects [aria-pressed="false"] {
+  color: var(--text-soft);
+}
+
+.find-sky-do {
+  display: flex;
+  gap: 8px;
+}
+
+.find-sky .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .find-sky {
+    grid-template: auto auto / minmax(0, 1fr);
+    align-content: start;
+    gap: 6px;
+    padding: 14px 20px 28px;
+  }
+
+  .little-sky {
+    height: min(34vh, 320px);
+  }
+
+  .find-sky-side {
+    justify-self: center;
+    width: 100%;
+  }
+
+  .find-sky-side h2 {
+    font-size: 30px;
+  }
+
+  .find-sky-side .find-sky-prompt p {
+    margin-bottom: 14px;
+    font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .little-sky line,
+  .little-sky circle {
+    transition: none;
+  }
+}
+
 /* The question after a card. */
 .start-ask {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.start-ask label {
+  margin: 6px 0 -4px;
+  color: var(--text-soft);
+  font-size: 14px;
 }
 
 .start-ask input {

@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Download, Eraser, Github, MessagesSquare } from "lucide-react";
+import { Check, Download, Eraser, Github, MessagesSquare, Sparkles } from "lucide-react";
 import { api } from "../lib/tauri";
 import { REPO } from "./DemoNote";
-import { PACKS, type PackId } from "../lib/demoPacks";
+import { MY_PACK, PACKS, type PackId } from "../lib/demoPacks";
+import { loadMySky } from "../lib/mixUps";
 
 interface PreviewMenuProps {
   pack: PackId;
   onPickPack: (id: PackId) => void;
+  /** Answer a few questions and get a map of your own. */
+  onFindSky: () => void;
   /** Empty the map and delete what the preview saved in this browser. */
   onStartBlank: () => void;
   /** The scripted tutor that answers in the lesson without the desktop app. */
@@ -19,7 +22,7 @@ interface PreviewMenuProps {
  * rail: which demo dataset to run on, the scripted demo tutor, and starting over from
  * an empty map. Never shown in the desktop app.
  */
-export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onStartBlank, demoTutor, onDemoTutor }) => {
+export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onFindSky, onStartBlank, demoTutor, onDemoTutor }) => {
   const [open, setOpen] = useState(false);
   // Starting from blank deletes saved work, so it asks first, in place.
   const [confirming, setConfirming] = useState(false);
@@ -119,14 +122,16 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
               <p className="preview-pop-note">
                 {pack === "blank"
                   ? "You're on a blank map. Pick a learner to load one."
-                  : "This is a demo of Lumen, with a made-up learner. What you do here stays in this browser. The app keeps a map of your own."}
+                  : pack === "mine"
+                    ? "This is your own sky, kept in this browser. The app keeps one for good, with a real AI tutor."
+                    : "This is a demo of Lumen, with a made-up learner. What you do here stays in this browser. The app keeps a map of your own."}
               </p>
 
               <p className="preview-pop-label" id="pp-packs">
                 Learner
               </p>
               <div role="menu" aria-labelledby="pp-packs" onKeyDown={onListKey}>
-                {PACKS.map((p) => (
+                {(loadMySky() ? [MY_PACK, ...PACKS] : PACKS).map((p) => (
                   <button
                     key={p.id}
                     type="button"
@@ -150,6 +155,17 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onSt
               </div>
 
               <div className="preview-pop-sep" role="separator" />
+              <button
+                type="button"
+                className="preview-action"
+                onClick={() => {
+                  close(false);
+                  onFindSky();
+                }}
+              >
+                <Sparkles size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span>{loadMySky() ? "Find my starting sky again" : "Find my starting sky"}</span>
+              </button>
               <button
                 type="button"
                 role="switch"

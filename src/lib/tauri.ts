@@ -31,6 +31,7 @@ import type {
   StartupRecall,
 } from "../types/lumen";
 import { demo } from "./demo";
+import type { Level } from "./placement";
 import type { Shelf } from "./plugins/shelf";
 import { previewHistory } from "./history";
 import { previewVault } from "./vault";
@@ -281,6 +282,8 @@ export const api = {
   getKeptMap: () => invoke<{ at: number } | null>("get_kept_map"),
   /** Swaps it with the open one. Lumen closes and opens again. */
   bringBackMap: () => invoke<void>("bring_back_map"),
+  /** A new map with every idea on it, lit by a few answers. Puts the open one away, like startLearner. */
+  startFromAnswers: (levels: Level[], answers: Record<string, unknown>[]) => invoke<FullGraphResponse>("start_from_answers", { levels, answers }),
   startLearner: (kind: "blank" | "sample") => invoke<FullGraphResponse>("start_learner", { kind }),
 };
 

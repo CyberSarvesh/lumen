@@ -1,7 +1,7 @@
 // Dataset packs for the browser preview: which snapshot the map, lesson, notes and
 // vault are served from. The desktop app never reads this; it has its own store.
 
-export type PackId = "seeded" | "ml-starter" | "blank";
+export type PackId = "seeded" | "ml-starter" | "blank" | "mine";
 
 export interface DemoPack {
   id: PackId;
@@ -37,6 +37,16 @@ export const PACKS: DemoPack[] = [
   },
 ];
 
+/** Yours, once "Find my starting sky" has made one: every idea, lit by your answers. */
+export const MY_PACK: DemoPack = {
+  id: "mine",
+  name: "You",
+  blurb: "The sky you lit. Kept in this browser.",
+  url: PACKS[0].url,
+  vault: () => false,
+  sampleLesson: false,
+};
+
 /** Not offered in the list: "Start from blank" puts the preview here. */
 export const BLANK_PACK: DemoPack = {
   id: "blank",
@@ -57,6 +67,7 @@ export function currentPack(): DemoPack {
     /* storage unavailable: use the default */
   }
   if (id === "blank") return BLANK_PACK;
+  if (id === "mine") return MY_PACK;
   return PACKS.find((p) => p.id === id) ?? PACKS[0];
 }
 

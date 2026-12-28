@@ -18,12 +18,16 @@ interface StartChooserProps {
   /** Opens the document reader, or Settings when there is no model to read it. */
   onMapDocument: () => void;
   onOpenPack: () => void;
+  /** A few questions that light a first map. */
+  onFindSky: () => void;
+  /** An empty map, at the list of lessons that need no model. */
+  onReadyMade: () => Promise<void>;
   hasModel: boolean;
 }
 
 type Step = "sure" | "cards" | "learn" | "bring";
 
-export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLook, onLearn, onClose, onBringNotes, onMapDocument, onOpenPack, hasModel }) => {
+export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLook, onLearn, onClose, onBringNotes, onMapDocument, onOpenPack, onFindSky, onReadyMade, hasModel }) => {
   const [step, setStep] = useState<Step>(again ? "sure" : "cards");
   const [stuckOn, setStuckOn] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +74,7 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLoo
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="start-title">
-          {step === "learn" ? "What are you stuck on?" : step === "bring" ? "What are you bringing?" : step === "sure" ? "Put this map away?" : "Where would you like to start?"}
+          {step === "learn" ? "Where shall we begin?" : step === "bring" ? "What are you bringing?" : step === "sure" ? "Put this map away?" : "Where would you like to start?"}
         </h3>
         {step === "sure" && (
           <>
@@ -99,7 +103,7 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLoo
             <button type="button" className="start-card" disabled={busy} onClick={() => setStep("learn")}>
               <LearnArt />
               <strong>Learn something</strong>
-              <span>Say what you're stuck on, and the tutor starts there.</span>
+              <span>Find out where to begin, or say what you're stuck on.</span>
             </button>
             <button type="button" className="start-card" disabled={busy} onClick={() => setStep("bring")}>
               <BringArt />
@@ -110,6 +114,15 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLoo
         )}
 
         {step === "learn" && (
+          <>
+          <button type="button" className="start-choice" disabled={busy} onClick={onFindSky}>
+            <strong>Find my starting sky</strong>
+            <span>Up to 8 quick questions light the ideas you already have. No AI model needed.</span>
+          </button>
+          <button type="button" className="start-choice" disabled={busy} onClick={() => run(onReadyMade)}>
+            <strong>Take a ready-made lesson</strong>
+            <span>Five minutes on one idea people often get wrong. No AI model needed.</span>
+          </button>
           <form
             className="start-ask"
             onSubmit={(e) => {
@@ -117,14 +130,14 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLoo
               if (stuckOn.trim()) void run(() => onLearn(stuckOn.trim()));
             }}
           >
+            <label htmlFor="start-stuck">Or say what you're stuck on</label>
             <input
-              autoFocus
               value={stuckOn}
               maxLength={200}
               disabled={busy}
               onChange={(e) => setStuckOn(e.target.value)}
+              id="start-stuck"
               placeholder="Derivatives, photosynthesis, why ice floats…"
-              aria-labelledby="start-title"
             />
             {!hasModel && <p>The tutor needs an AI model. You choose one next, and Lumen remembers what you typed.</p>}
             <div className="start-actions">
@@ -139,6 +152,7 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLoo
               </button>
             </div>
           </form>
+          </>
         )}
 
         {step === "bring" && (

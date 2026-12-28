@@ -1,0 +1,168 @@
+// "Find my starting sky": a few questions that jump about the map, each chosen
+// to settle as much of it as it can, and what the answers light.
+import { analyse, walk, type Analysis } from "./graphMath";
+import type { ConceptNode, FullGraphResponse } from "../types/lumen";
+
+export interface PlacementQuestion {
+  idea: string;
+  prompt: string;
+  options: string[];
+  answer: string;
+  /** The option a common wrong belief leads to, and that belief. */
+  trap?: string;
+  mixUp?: string;
+}
+
+export type Placed = {
+  question: PlacementQuestion;
+  /** Null: "not sure". */
+  said: string | null;
+  sure: boolean;
+};
+
+export const HOW_MANY = 8;
+
+/** What an answer is worth. Nothing starts as mastered: these are first guesses. */
+const LEVEL = { sure: 0.75, underSure: 0.7, guess: 0.45, underGuess: 0.3, wrong: 0.15, unsure: 0.08 };
+const DARK = 0.05;
+
+export const QUESTIONS: readonly PlacementQuestion[] = [
+  // maths
+  { idea: "slope", prompt: "A path rises $3$ metres for every $4$ metres along. How steep is it?", options: ["$\\frac{3}{4}$", "$\\frac{4}{3}$", "$12$"], answer: "$\\frac{3}{4}$" },
+  {
+    idea: "derivative",
+    prompt: "What does the derivative of a function tell you at a point?",
+    options: ["How high its graph is there", "How steeply its graph is climbing there", "How much area is under its graph"],
+    answer: "How steeply its graph is climbing there",
+    trap: "How high its graph is there",
+    mixUp: "A derivative at x0 is the height (y-value) of the function f(x0) rather than the slope of its tangent line.",
+  },
+  { idea: "chain-rule", prompt: "What is the derivative of $(3x + 1)^2$?", options: ["$2(3x + 1)$", "$9x^2$", "$6(3x + 1)$"], answer: "$6(3x + 1)$" },
+  { idea: "matrix-multiplication", prompt: "You multiply a $2 \\times 3$ matrix by a $3 \\times 4$ matrix. What size is the result?", options: ["$3 \\times 3$", "$2 \\times 4$", "It can't be done"], answer: "$2 \\times 4$" },
+  { idea: "expectation", prompt: "A game pays $10$ half of the time, and nothing the other half. What does it pay on average?", options: ["$10$", "$5$", "$2.5$"], answer: "$5$" },
+  { idea: "logarithm", prompt: "What is $\\log_{10} 1000$?", options: ["$3$", "$100$", "$30$"], answer: "$3$" },
+  // physics
+  {
+    idea: "acceleration",
+    prompt: "A ball is thrown straight up. What is its acceleration at the very top?",
+    options: ["Zero", "Downwards, the same as all the way up", "Upwards"],
+    answer: "Downwards, the same as all the way up",
+    trap: "Zero",
+    mixUp: "At the top of its flight a ball has no acceleration, because it has stopped.",
+  },
+  { idea: "newtons-second-law", prompt: "You push two trolleys equally hard. One is twice as heavy. How does it speed up?", options: ["Half as quickly", "Just as quickly", "Twice as quickly"], answer: "Half as quickly" },
+  { idea: "conservation-of-energy", prompt: "A ball rolls down a smooth hill, with no friction. What happens to its energy?", options: ["It gains energy", "It loses energy", "Energy of height becomes energy of motion"], answer: "Energy of height becomes energy of motion" },
+  { idea: "momentum", prompt: "Which has more momentum?", options: ["A 1 kg ball at 10 m/s", "A 5 kg ball at 4 m/s", "They have the same"], answer: "A 5 kg ball at 4 m/s" },
+  // chemistry
+  { idea: "atom", prompt: "What decides which element an atom is?", options: ["How many neutrons it has", "How many protons it has", "How heavy it is"], answer: "How many protons it has" },
+  { idea: "chemical-bonding", prompt: "Sodium and chlorine make table salt. What holds it together?", options: ["Sodium gives an electron to chlorine, and opposite charges attract", "They share all their electrons equally", "Their nuclei join together"], answer: "Sodium gives an electron to chlorine, and opposite charges attract" },
+  { idea: "mole", prompt: "What is a mole of something?", options: ["One gram of it", "One litre of it", "A fixed, enormous number of its particles"], answer: "A fixed, enormous number of its particles" },
+  { idea: "reaction-rate", prompt: "Why does food keep longer in a fridge?", options: ["Cold slows down the reactions that spoil it", "Cold kills all the bacteria", "There is less oxygen in a fridge"], answer: "Cold slows down the reactions that spoil it" },
+  {
+    idea: "chemical-equilibrium",
+    prompt: "A reaction reaches equilibrium. What is happening?",
+    options: ["Nothing: it has stopped", "Both directions run, equally fast", "Everything has turned into product"],
+    answer: "Both directions run, equally fast",
+    trap: "Nothing: it has stopped",
+    mixUp: "At equilibrium a reaction has stopped.",
+  },
+  // biology
+  { idea: "cell-membrane", prompt: "What is the main job of a cell's membrane?", options: ["To make energy", "To hold the DNA", "To control what gets in and out"], answer: "To control what gets in and out" },
+  { idea: "dna", prompt: "What does a gene in your DNA usually hold?", options: ["Instructions for making a protein", "Energy for the cell", "A copy of a whole cell"], answer: "Instructions for making a protein" },
+  {
+    idea: "cellular-respiration",
+    prompt: "Do plants respire?",
+    options: ["No: they photosynthesise instead", "Yes, but only at night", "Yes, day and night"],
+    answer: "Yes, day and night",
+    trap: "No: they photosynthesise instead",
+    mixUp: "Plants photosynthesise instead of respiring.",
+  },
+  { idea: "natural-selection", prompt: "Antibiotics are used a lot, and resistant bacteria become common. Why?", options: ["Each bacterium learned to resist", "The few that already resisted survived and multiplied", "The antibiotic grew weaker"], answer: "The few that already resisted survived and multiplied" },
+  // ai
+  { idea: "loss-function", prompt: "When a model is trained, what does its loss measure?", options: ["How wrong its answers are", "How long training takes", "How big the model is"], answer: "How wrong its answers are" },
+  { idea: "overfitting", prompt: "A model gets every training example right, and does badly on new ones. What happened?", options: ["It needs to train for longer", "It is too simple", "It memorised the examples"], answer: "It memorised the examples" },
+  { idea: "neural-network", prompt: "What changes inside a neural network while it learns?", options: ["The number of its layers", "The weights on its connections", "The data it is shown"], answer: "The weights on its connections" },
+  { idea: "gradient-descent", prompt: "Which way does gradient descent step?", options: ["Against the gradient: downhill", "Along the gradient: uphill", "In a random direction"], answer: "Against the gradient: downhill" },
+  {
+    idea: "learning-rate",
+    prompt: "You make the learning rate ten times bigger. What will training do?",
+    options: ["Finish ten times sooner", "It may overshoot, and never settle", "Nothing different"],
+    answer: "It may overshoot, and never settle",
+    trap: "Finish ten times sooner",
+    mixUp: "A larger learning rate always makes gradient descent converge faster to the minimum.",
+  },
+];
+
+const isRight = (p: Placed) => p.said === p.question.answer;
+
+/** Ideas the answers already speak for, one way or the other. */
+function settled(a: Analysis, so: Placed[]): Set<string> {
+  const out = new Set<string>();
+  for (const p of so) {
+    out.add(p.question.idea);
+    for (const id of walk(a, p.question.idea, isRight(p) ? "up" : "down").keys()) out.add(id);
+  }
+  return out;
+}
+
+/**
+ * The next question: from the subject asked about least so far, the one whose
+ * answer settles the most, whichever way it goes. Null when done.
+ */
+export function nextQuestion(a: Analysis, so: Placed[], subjects: readonly string[]): PlacementQuestion | null {
+  if (so.length >= HOW_MANY) return null;
+  const known = settled(a, so);
+  const subjectOf = (q: PlacementQuestion) => a.byId.get(q.idea)?.subject ?? "";
+  const asked = new Map<string, number>();
+  for (const p of so) asked.set(subjectOf(p.question), (asked.get(subjectOf(p.question)) ?? 0) + 1);
+  const open = (id: string, dir: "up" | "down") => 1 + [...walk(a, id, dir).keys()].filter((x) => !known.has(x)).length;
+  return (
+    QUESTIONS.filter((q) => a.byId.has(q.idea) && subjects.includes(subjectOf(q)) && !known.has(q.idea))
+      .map((q) => ({ q, asked: asked.get(subjectOf(q)) ?? 0, settles: Math.min(open(q.idea, "up"), open(q.idea, "down")) }))
+      .sort((x, y) => x.asked - y.asked || y.settles - x.settles)[0]?.q ?? null
+  );
+}
+
+export interface Level {
+  id: string;
+  mastery: number;
+  evidence: string;
+}
+
+/**
+ * What the answers light. A right answer lights its idea and, less, what it
+ * rests on; a guess lights little; a wrong one only marks its own idea.
+ */
+export function levelsFrom(a: Analysis, so: Placed[]): Level[] {
+  const out = new Map<string, Level>();
+  const put = (id: string, mastery: number, evidence: string) => {
+    if ((out.get(id)?.mastery ?? DARK) < mastery) out.set(id, { id, mastery, evidence });
+  };
+  for (const p of so.filter(isRight)) {
+    const name = a.byId.get(p.question.idea)?.name ?? p.question.idea;
+    put(p.question.idea, p.sure ? LEVEL.sure : LEVEL.guess, p.sure ? "You answered a question about it" : "You guessed right about it");
+    for (const id of walk(a, p.question.idea, "up").keys()) put(id, p.sure ? LEVEL.underSure : LEVEL.underGuess, `You knew ${name}, which rests on this`);
+  }
+  // What they said about an idea itself counts over what another answer implies.
+  for (const p of so.filter((x) => !isRight(x)))
+    out.set(p.question.idea, { id: p.question.idea, mastery: p.said === null ? LEVEL.unsure : LEVEL.wrong, evidence: p.said === null ? "You weren't sure yet" : "You answered a question about it" });
+  return [...out.values()];
+}
+
+/** Mix-ups the answers showed. A guess doesn't show one. */
+export const mixUpsIn = (so: Placed[]) => so.filter((p) => p.sure && p.said !== null && p.said === p.question.trap && p.question.mixUp).map((p) => p.question);
+
+/** The map with nothing learned on it, or with these levels. */
+export function darkMap(g: FullGraphResponse, levels: Level[] = []): FullGraphResponse {
+  const at = new Map(levels.map((l) => [l.id, l.mastery]));
+  const dark = (c: ConceptNode): ConceptNode => ({ ...c, mastery: at.get(c.id) ?? DARK, learned: undefined, confidence: 0.1, due_for_review: false, next_review: "", unresolved_misconception_count: 0 });
+  return { ...g, concepts: g.concepts.map(dark), misconceptions: [], sessions: [] };
+}
+
+/** What to say about the sky they found. */
+export function summary(g: FullGraphResponse, levels: Level[]) {
+  const lit = darkMap(g, levels);
+  const a = analyse(lit.concepts, lit.edges);
+  const ready = [...a.frontier].map((id) => a.byId.get(id)!).sort((x, y) => (a.prereqs.get(y.id)!.length ? 1 : 0) - (a.prereqs.get(x.id)!.length ? 1 : 0) || y.importance - x.importance);
+  return { lit: lit.concepts.filter((c) => c.mastery >= 0.65).length, of: lit.concepts.length, ready: ready.slice(0, 3).map((c) => c.name) };
+}

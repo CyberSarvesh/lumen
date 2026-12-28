@@ -63,7 +63,7 @@ interface MapViewProps {
   /** This is the made-up learner's map, and nobody has said they know that yet. */
   maya?: { onMine: () => void; onTour: () => void; onClose: () => void };
   /** The browser demo: says what it is, until closed. */
-  demo?: { onTour: () => void; onClose: () => void };
+  demo?: { onFind: () => void; onClose: () => void };
   /** The idea whose last mix-up has just been cleared. */
   lifted?: { id: string; n: number } | null;
   onLiftSeen?: () => void;
@@ -791,7 +791,7 @@ export const MapView: React.FC<MapViewProps> = ({
         {demo && !grow && (
           <DemoNote
             phone={phone}
-            onTour={demo.onTour}
+            onFind={demo.onFind}
             onClose={demo.onClose}
             onMixUp={
               worst

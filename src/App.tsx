@@ -57,9 +57,13 @@ const OpenPack = lazy(() => import("./components/OpenPack").then((m) => ({ defau
 const StudyTogether = lazy(() => import("./components/StudyTogether").then((m) => ({ default: m.StudyTogether })));
 const AddPlugin = lazy(() => import("./components/AddPlugin").then((m) => ({ default: m.AddPlugin })));
 const MakePack = lazy(() => import("./components/MakePack").then((m) => ({ default: m.MakePack })));
+const FindSky = lazy(() => import("./components/FindSky").then((m) => ({ default: m.FindSky })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
 import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
 import { StartChooser } from "./components/StartChooser";
+import { darkSky, forgetDemo } from "./lib/demo";
+import { blocking, saveMySky, setLiveMixUps, skyOf, withMixUps } from "./lib/mixUps";
+import { mixUpsIn, type Level, type Placed } from "./lib/placement";
 import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
 import { BringNotes } from "./components/BringNotes";
 import { MapDocument } from "./components/MapDocument";
@@ -68,7 +72,7 @@ import { leftOff, type LeftOff } from "./lib/leftOff";
 import { lastShadow } from "./lib/lift";
 import { ideaOnMap, inWritten, lessonAskedFor, lessonById, pastIt, reply as replyTo, verdictOn, withIdeas, type Say, type WrittenLesson } from "./lib/written";
 import { heaviestMixup } from "./lib/starts";
-import { analyse, walk } from "./lib/graphMath";
+import type { MisconceptionNode } from "./types/lumen";
 import { explainTutorError } from "./lib/tutorError";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
@@ -191,6 +195,9 @@ export const App: React.FC = () => {
   // Desktop: how the learner began (null until read), and the "Start over" dialog.
   const [startState, setStartState] = useState<StartState | null>(desktop ? null : "sample");
   const [startingOver, setStartingOver] = useState(false);
+  /** "Find my starting sky": every idea, dark, while its questions are asked. */
+  const [findingSky, setFindingSky] = useState<FullGraphResponse | null>(null);
+  const findSky = useCallback(() => void darkSky().then(setFindingSky, (e) => console.error("Could not begin:", e)), []);
   const [theirs, setTheirs] = useState<boolean | null>(null);
   useEffect(() => {
     if (!startingOver) return setTheirs(null);
@@ -409,6 +416,11 @@ export const App: React.FC = () => {
     switchPack("blank");
   }, [switchPack]);
 
+  // Your own sky in the demo is kept as it changes.
+  useEffect(() => {
+    if (!desktop && pack === "mine" && graph?.concepts.length) saveMySky(skyOf(graph));
+  }, [desktop, pack, graph]);
+
   // Startup: read the learner's graph (from Relate, or the demo snapshot in a browser).
   useEffect(() => {
     (async () => {
@@ -527,10 +539,10 @@ export const App: React.FC = () => {
 
   /** Begin (or begin again) as a blank or sample learner: nothing of the old map lingers. */
   const begin = useCallback(
-    async (kind: "blank" | "sample") => {
+    async (kind: "blank" | "sample", start = () => api.startLearner(kind)) => {
       setSwapping(true);
       try {
-        const g = await api.startLearner(kind);
+        const g = await start();
         await newLesson();
         setFocusId(null);
         setGraph(g);
@@ -556,6 +568,43 @@ export const App: React.FC = () => {
     const stuck = heaviestMixup(await api.getStartupRecall().catch(() => null));
     if (stuck) setMapSelect({ id: stuck.root_concept_id, n: Date.now() });
   }, [begin]);
+
+  /** Make the map the answers lit. */
+  const beginFrom = useCallback(
+    async (levels: Level[], so: Placed[]) => {
+      if (desktop) {
+        await begin("blank", () =>
+          api.startFromAnswers(
+            levels,
+            so.map(({ question: q, said, sure }) => ({
+              concept_id: q.idea,
+              prompt: q.prompt,
+              kind: "mcq",
+              options: q.options,
+              expected_answer: q.answer,
+              answer_given: said ?? "I'm not sure yet",
+              // A guess doesn't show what someone believes.
+              misconception_hint: sure ? q.mixUp : undefined,
+              misconception_answer: sure ? q.trap : undefined,
+              confidence: said === null ? undefined : sure ? 0.85 : 0.25,
+              unsure: said === null,
+            }))
+          )
+        );
+      } else {
+        const now = new Date().toISOString();
+        saveMySky({
+          levels: Object.fromEntries(levels.map((l) => [l.id, l.mastery])),
+          mixUps: mixUpsIn(so).map((q) => ({ id: `mix-${q.idea}`, concept_id: q.idea, concept_name: "", statement: q.mixUp!, first_seen: now, resolved: false })),
+        });
+        forgetDemo();
+        switchPack("mine");
+        setView("map");
+      }
+      setFindingSky(null);
+    },
+    [desktop, begin, switchPack, setView]
+  );
 
   /**
    * Put an instrument into the lesson at the latest tutor turn (or a new block).
@@ -835,6 +884,16 @@ export const App: React.FC = () => {
     [desktop, newLesson, sayWritten, setView]
   );
 
+  /** The demo's map, with these mix-ups on it. */
+  const putMixUps = useCallback((change: (all: MisconceptionNode[]) => MisconceptionNode[]) => {
+    const g = graphRef.current;
+    if (!g) return;
+    const next = withMixUps(g, change(g.misconceptions));
+    setLiveMixUps(next.misconceptions);
+    setGraph((now) => now && withMixUps(now, next.misconceptions));
+    setRecall((r) => r && { ...r, unresolved_misconceptions: blocking(next) });
+  }, []);
+
   /** What a ready-made lesson says to an answer, and the end after the last one. */
   const answerWritten = useCallback(
     async (l: WrittenLesson, step: number, card: CheckCardData, a: CheckAnswer) => {
@@ -850,12 +909,11 @@ export const App: React.FC = () => {
       if (desktop) {
         for (const m of theirs) await api.clearMixUp(m.id, `Answered the last two questions of the lesson "${l.title}" right`).catch((e) => console.error("Could not clear the mix-up:", e));
       } else if (ids.size > 0) {
-        setGraph((g) => g && { ...g, misconceptions: g.misconceptions.map((m) => (ids.has(m.id) ? { ...m, resolved: true } : m)) });
-        setRecall((r) => r && { ...r, unresolved_misconceptions: r.unresolved_misconceptions.filter((m) => !ids.has(m.id)) });
+        putMixUps((was) => was.map((m) => (ids.has(m.id) ? { ...m, resolved: true } : m)));
         if (lifts) setLifted({ id: card.concept_id, n: Date.now() });
       }
     },
-    [desktop, sayWritten]
+    [desktop, sayWritten, putMixUps]
   );
 
   const lastSent = useRef<{ text: string; shown?: string } | null>(null);
@@ -1001,14 +1059,11 @@ export const App: React.FC = () => {
         if (written) {
           // The app's Assessor would put this on the map.
           const open = graph?.misconceptions.some((m) => !m.resolved && m.concept_id === card.concept_id && m.statement === written.mixUp);
-          if (mixedUp && !open && graph) {
-            const id = `mix-${Date.now()}`;
-            const idea = graph.concepts.find((c) => c.id === card.concept_id);
-            const at = analyse(graph.concepts, graph.edges);
-            const blocked = [...walk(at, card.concept_id, "down").keys()].map((x) => at.byId.get(x)!.name);
-            const m = { id, concept_id: card.concept_id, concept_name: idea?.name ?? "", statement: written.mixUp, first_seen: new Date().toISOString(), resolved: false };
-            setGraph((g) => g && { ...g, misconceptions: [...g.misconceptions, m] });
-            setRecall((r) => r && { ...r, unresolved_misconceptions: [...r.unresolved_misconceptions, { id, statement: m.statement, root_concept_id: m.concept_id, root_concept_name: m.concept_name, blocked_concepts: blocked }] });
+          if (mixedUp && !open) {
+            putMixUps((was) => [
+              ...was,
+              { id: `mix-${Date.now()}`, concept_id: card.concept_id, concept_name: written.ideaName, statement: written.mixUp, first_seen: new Date().toISOString(), resolved: false },
+            ]);
           }
           window.setTimeout(() => void answerWritten(written, part.step, card, a), 900);
         } else if (demoTutor) {
@@ -1083,7 +1138,7 @@ export const App: React.FC = () => {
       });
       return outcome;
     },
-    [send, desktop, graph, refreshGraph, demoTutor, playDemo, answerWritten]
+    [send, desktop, graph, refreshGraph, demoTutor, playDemo, answerWritten, putMixUps]
   );
 
   // Record the verdict on the turn itself, so the lesson knows which checks are
@@ -1404,6 +1459,7 @@ export const App: React.FC = () => {
             <PreviewMenu
               pack={pack}
               onPickPack={switchPack}
+              onFindSky={findSky}
               onStartBlank={startBlank}
               demoTutor={demoTutor}
               onDemoTutor={(on) => {
@@ -1461,7 +1517,7 @@ export const App: React.FC = () => {
               demo={
                 demoNote && pack === "seeded"
                   ? {
-                      onTour: () => setShowTour(true),
+                      onFind: findSky,
                       onClose: () => {
                         localStorage.setItem(DEMO_NOTE_KEY, "off");
                         setDemoNote(false);
@@ -1494,7 +1550,7 @@ export const App: React.FC = () => {
         )}
         {view === "map" && !desktop && graph?.concepts.length === 0 && (
           <p className="preview-blank-note">
-            A blank map: nothing here yet. Choose Demo, then a learner, to load one.
+            A blank map: nothing here yet. Choose Demo to load a learner, or to find your own starting sky.
           </p>
         )}
 
@@ -1619,7 +1675,7 @@ export const App: React.FC = () => {
         <WelcomeTour onDone={() => setShowTour(false)} />
       )}
 
-      {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && !openingPack && (
+      {(startState === "pending" || startingOver) && !showSettings && !mappingDocument && !openingPack && !findingSky && (
         <StartChooser
           again={startingOver}
           theirs={theirs}
@@ -1636,7 +1692,18 @@ export const App: React.FC = () => {
           onMapDocument={() => mapDocument("fresh")}
           hasModel={apiKeyStatus.configured}
           onOpenPack={() => setOpeningPack("fresh")}
+          onFindSky={findSky}
+          onReadyMade={async () => {
+            await begin("blank");
+            setView("lesson");
+          }}
         />
+      )}
+
+      {findingSky && (
+        <Suspense fallback={null}>
+          <FindSky graph={findingSky} onDone={beginFrom} onClose={() => setFindingSky(null)} />
+        </Suspense>
       )}
 
       {openingPack && (
