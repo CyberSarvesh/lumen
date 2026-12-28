@@ -83,6 +83,14 @@ export const GradientDescent: React.FC<ComponentProps> = ({
     });
   }, [mode, surface, lr, startPos]);
 
+  /** Steps the tutor asked for that haven't been taken yet. */
+  const toCome = useRef<number[]>([]);
+  const stopSteps = useCallback(() => {
+    toCome.current.forEach((t) => window.clearTimeout(t));
+    toCome.current = [];
+  }, []);
+  useEffect(() => stopSteps, [stopSteps]);
+
   // Auto-play loop
   useEffect(() => {
     if (!playing) return;
@@ -115,6 +123,9 @@ export const GradientDescent: React.FC<ComponentProps> = ({
       setTimeout(() => setTutorCursor((p) => ({ ...p, active: false })), 1800);
     };
 
+    // Steps still to come belong to what was there before.
+    if (["set_mode", "set_surface", "set_start", "reset"].includes(action)) stopSteps();
+
     if (action === "set_mode" && (args.mode === "1d" || args.mode === "2d")) {
       setPlaying(false);
       setMode(args.mode);
@@ -141,7 +152,9 @@ export const GradientDescent: React.FC<ComponentProps> = ({
     } else if (action === "step") {
       const count = Math.max(1, Math.min(15, Number(args.count ?? 1)));
       for (let i = 0; i < count; i++) {
-        setTimeout(() => takeStep(), i * 240);
+        // A reopened lesson shows where they ended.
+        if (pendingAction.replay) takeStep();
+        else toCome.current.push(window.setTimeout(() => takeStep(), i * 240));
       }
       showCursor(`Tutor ran ${count} gradient step${count > 1 ? "s" : ""}`);
     } else if (action === "reset") {
