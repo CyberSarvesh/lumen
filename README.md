@@ -22,7 +22,8 @@ Free. No account. The browser demo works on a phone too: its learner is made up 
 
 1. **[Download the installer](https://github.com/CyberSarvesh/lumen/releases/latest)** (the file ending in `-setup.exe`) and open it. It isn't signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
 2. Choose **Just look around** to see the sky of Maya, a made-up learner, at the idea she has wrong. This needs no key and no AI.
-3. Press **Make my own** when you want yours. For lessons you give Lumen an AI model: a free key from Google, or one that runs on your own computer. Settings shows you how.
+3. Press **Make my own**, then **Learn something**. **Find my starting sky** asks up to 8 quick questions and lights the ideas you already have, and a **ready-made lesson** takes five minutes. Neither needs a key.
+4. To be taught anything you ask about, give Lumen an AI model: a free key from Google, or one that runs on your own computer. Settings shows you how.
 
 Something confusing? [Tell us](https://github.com/CyberSarvesh/lumen/issues/new/choose). That is a bug too.
 
@@ -46,6 +47,14 @@ Say you are stuck on **gradient descent**. The real cause may be older: you beli
 
 <img src="docs/media/shadow.webp" alt="Derivative selected: its mix-up shades the ideas built on it, with the side panel explaining why" width="100%">
 
+When you clear one up, its shadow drains off the map, idea by idea.
+
+## 📖 Lessons that need no AI
+
+Five ready-made lessons, one for each subject, each about something people often get wrong: *At the top of a throw, does a ball have any acceleration? When a reaction settles, has it stopped?* They ask first, answer what you said, and show you on an instrument. Your answers light your map like any others.
+
+They work in the [online demo](https://lumen.sarveshmohite.me) too. Know a subject well? [Write one](docs/ready-made-lessons.md): it is one file of text and questions.
+
 ## ✅ Checks that ask why
 
 Say how sure you are and why. A separate assessor grades the answer, and the idea brightens on your map.
@@ -67,6 +76,8 @@ Lessons come with things you can play with, and you can drag every slider yourse
 Launch a ball, change its speed, angle, height and gravity, and watch the two parts of its velocity: the sideways one stays put while the vertical one runs down and turns round. Keep one shot on screen to compare it with the next.
 
 <p align="center"><img src="docs/media/motion.webp" alt="A ball rising with its velocity arrows, a fainter second path for comparison, and graphs of height and vertical speed" width="70%"></p>
+
+**Predict what happens**, under each one, asks for your guess before it runs. A guess is only for you: it is never graded, and never changes your map.
 
 For topics without a built-in instrument, the tutor can build a running simulation, graph, geometry, circuit or field inside its reply.
 

@@ -62,7 +62,7 @@ It cannot read your notes unless you also turn on **Let them read your notes**, 
 
 ## The browser demo
 
-The demo on the web has a made-up learner and a scripted tutor. What you type and change stays in your browser, and no AI provider is involved. GitHub hosts the page, so, like any website, it can see that you visited.
+The demo on the web has a made-up learner and a scripted tutor. What you type and change stays in your browser, including the sky you make with **Find my own sky**, and no AI provider is involved. **Demo**, then **Start from blank**, deletes it. GitHub hosts the page, so, like any website, it can see that you visited.
 
 ## Removing your data
 

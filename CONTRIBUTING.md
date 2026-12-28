@@ -19,6 +19,7 @@ Before you write any code, comment on the issue asking for it to be assigned to 
 | **Make a plugin** | one file in [`plugins/`](plugins/README.md) | HTML and JavaScript. Nothing to build |
 | Test the tutor on an answer | [`data/grading/said.json`](docs/grading.md) | to know the subject. No code |
 | Fix or add ideas in a subject | `data/packs/*.cypher`, `data/seed.cypher` | to know the subject |
+| **Write a ready-made lesson** | [one file of text and questions](docs/ready-made-lessons.md) | to know the topic, and copy a file |
 | Add an instrument | a new folder in `components/` | TypeScript and React |
 | Change the app | `src/`, `src-tauri/` | TypeScript, or Rust |
 
