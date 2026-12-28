@@ -29,7 +29,8 @@ fn same(a: &str, b: &str) -> bool {
 /// The learner's words out of what the window sends the tutor: an answer to a
 /// card comes wrapped in what the Assessor made of it.
 fn their_words(message: &str) -> String {
-    let m = message.trim();
+    // A question asked in a ready-made lesson comes with what the lesson had said (src/lib/written).
+    let m = message.rsplit_once("[Ready-made lesson] My question:").map_or(message, |(_, q)| q).trim();
     let words = match m.strip_prefix("My answer to the check on") {
         None => m.to_string(),
         Some(rest) => {
@@ -148,6 +149,7 @@ mod tests {
     fn an_answer_to_a_card_is_unwrapped() {
         let card = r#"My answer to the check on `force`: "It would stop" (Assessor marked incorrect and already updated mastery to 30%, with no mix-up recorded). I was 70% sure. My reasoning: "nothing is pushing it""#;
         assert_eq!(their_words(card), "It would stop. nothing is pushing it");
+        assert_eq!(their_words("[Ready-made lesson] I am taking \"Slope\".\nJust shown: x\n[Ready-made lesson] My question:\nis it the height?"), "is it the height?");
         assert_eq!(their_words(&"é".repeat(400)).chars().count(), MOST_WORDS + 1);
     }
 }

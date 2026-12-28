@@ -15,12 +15,39 @@ export const LESSONS: readonly WrittenLesson[] = [slope, freefall, stepSize, bal
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 export const lessonFor = (idea: string) => LESSONS.find((l) => l.idea === idea);
 
-/** The lesson on the page, if its last question is still open. */
+/** The ready-made lesson on the page and where it has got to. Once it has ended and the talk goes on, it is a lesson like any other. */
 export const inWritten = (turns: TutorTurn[]) => {
   const at = turns.filter((t) => t.written).at(-1)?.written;
   const lesson = at && lessonById(at.lesson);
+  if (lesson && at!.step >= lesson.steps.length && !turns.at(-1)!.written) return null;
   return lesson ? { lesson, step: at!.step, done: at!.step >= lesson.steps.length, next: at!.answered ? at!.step + 1 : null } : null;
 };
+
+const AHEAD = "[Ready-made lesson]";
+
+/**
+ * What the tutor is told before a question asked in, or just after, a
+ * ready-made lesson, which it had no part in. Empty once it knows.
+ * graph/disputes.rs takes this off again when it keeps the learner's words.
+ */
+export function forTutor(turns: TutorTurn[]): string {
+  const last = turns.map((t) => !!t.written).lastIndexOf(true);
+  if (last < 0 || turns.slice(last + 1).some((t) => t.role === "user")) return "";
+  const lesson = lessonById(turns[last].written!.lesson);
+  if (!lesson) return "";
+  const card = turns.filter((t) => t.written && t.checkCard).at(-1)?.checkCard;
+  const line = (s: string) => s.replace(/\s+/g, " ").trim();
+  return [
+    `${AHEAD} I am taking "${lesson.title}", about ${lesson.ideaName} (\`${lesson.idea}\`). It was written in advance; you didn't write it.`,
+    `Just shown: ${line(turns[last].text)}`,
+    card &&
+      `Its last question: ${line(card.prompt)} Options: ${(card.options ?? []).join(" / ")}. ` +
+        (card.answered ? `I answered "${card.answerGiven}", which was ${card.correct ? "right" : "not right"}; it is already recorded.` : "I haven't answered it yet, so don't give the answer away."),
+    `${AHEAD} My question:`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 /** The lesson for a request to be taught an idea, or helped with a mix-up on it. */
 export function lessonAskedFor(text: string): WrittenLesson | undefined {

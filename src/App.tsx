@@ -70,7 +70,7 @@ import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { leftOff, type LeftOff } from "./lib/leftOff";
 import { lastShadow } from "./lib/lift";
-import { ideaOnMap, inWritten, lessonAskedFor, lessonById, pastIt, reply as replyTo, verdictOn, withIdeas, type Say, type WrittenLesson } from "./lib/written";
+import { forTutor, ideaOnMap, inWritten, lessonAskedFor, lessonById, pastIt, reply as replyTo, verdictOn, withIdeas, type Say, type WrittenLesson } from "./lib/written";
 import { heaviestMixup } from "./lib/starts";
 import type { MisconceptionNode } from "./types/lumen";
 import { explainTutorError } from "./lib/tutorError";
@@ -418,7 +418,10 @@ export const App: React.FC = () => {
 
   // Your own sky in the demo is kept as it changes.
   useEffect(() => {
-    if (!desktop && pack === "mine" && graph?.concepts.length) saveMySky(skyOf(graph));
+    if (desktop || pack !== "mine" || !graph?.concepts.length) return;
+    saveMySky(skyOf(graph));
+    // The next time it is read, it is this one.
+    forgetDemo();
   }, [desktop, pack, graph]);
 
   // Startup: read the learner's graph (from Relate, or the demo snapshot in a browser).
@@ -897,6 +900,8 @@ export const App: React.FC = () => {
   /** What a ready-made lesson says to an answer, and the end after the last one. */
   const answerWritten = useCallback(
     async (l: WrittenLesson, step: number, card: CheckCardData, a: CheckAnswer) => {
+      // They have gone to another lesson since.
+      if (!turnsRef.current.some((t) => t.checkCard?.id === card.id)) return;
       const verdict = verdictOn(l, step, a.answer, a.unsure);
       const said = replyTo(l, step, verdict);
       if (step + 1 < l.steps.length) return sayWritten(l, step, [said], { answered: true });
@@ -945,6 +950,7 @@ export const App: React.FC = () => {
         if (streamingRef.current) return setView("lesson");
         await newLesson();
       }
+      const ahead = opts?.fresh ? "" : forTutor(turnsRef.current);
       const now = new Date().toISOString();
       const replyId = `a-${Date.now() + 1}`;
       if (!opts?.stay) setView("lesson");
@@ -957,7 +963,7 @@ export const App: React.FC = () => {
       setIsStreaming(true);
       setUnchecked({ id: replyId, saved: false });
       try {
-        await api.sendTutorMessage(text, focusRef.current);
+        await api.sendTutorMessage(ahead ? `${ahead}\n${text}` : text, focusRef.current);
         setUnchecked({ id: replyId, saved: true });
       } catch (err) {
         setIsStreaming(false);

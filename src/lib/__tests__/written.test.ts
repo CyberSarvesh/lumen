@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { registeredComponents } from "@components/index";
 import type { FullGraphResponse, TutorTurn } from "../../types/lumen";
 import { isSubject } from "../subjects";
-import { ideaOnMap, inWritten, lessonAskedFor, LESSONS, pastIt, reply, verdictOn, withIdeas, type Show } from "../written";
+import { forTutor, ideaOnMap, inWritten, lessonAskedFor, LESSONS, pastIt, reply, verdictOn, withIdeas, type Show } from "../written";
 
 const sample = (JSON.parse(readFileSync("public/demo/lumen-demo.json", "utf8")) as { graph: FullGraphResponse }).graph;
 const empty: FullGraphResponse = { concepts: [], edges: [], misconceptions: [], sessions: [], store_path: "" };
@@ -91,6 +91,27 @@ describe("running a lesson", () => {
     expect(lessonAskedFor("Teach me Chain Rule (`chain-rule`).")).toBeUndefined();
     expect(lessonAskedFor("Teach me about the derivative of sin")).toBeUndefined();
     expect(lessonAskedFor("Quiz me on Derivative (`derivative`).")).toBeUndefined();
+  });
+
+  it("tells the tutor what was taught, once", () => {
+    const you = { ...turn(0), id: "u", role: "user" as const, text: "why?", written: undefined, checkCard: undefined };
+    const open = forTutor([{ ...turn(1), checkCard: { ...turn(1).checkCard!, prompt: "Which?", options: ["a", "b"] } }]);
+    expect(open).toContain(l.title);
+    expect(open).toContain("don't give the answer away");
+    const done = forTutor([{ ...turn(1, false), checkCard: { ...turn(1, false).checkCard!, answerGiven: "a" } }]);
+    expect(done).toContain('I answered "a", which was not right');
+    expect(done.split("\n").at(-1)).toBe("[Ready-made lesson] My question:");
+    expect(forTutor([turn(1, true), you])).toBe("");
+    expect(forTutor([you])).toBe("");
+  });
+
+  it("is over once the talk goes on after its end", () => {
+    const end = { ...turn(4), checkCard: undefined };
+    const you = { ...end, id: "u", role: "user" as const, written: undefined };
+    expect(inWritten([turn(3, true), end])?.done).toBe(true);
+    expect(inWritten([turn(3, true), end, you])).toBeNull();
+    // A question asked half way doesn't end it.
+    expect(inWritten([{ ...turn(1), written: { lesson: l.id, step: 1, answered: true } }, you])?.next).toBe(2);
   });
 
   it("knows where a lesson has got to", () => {
