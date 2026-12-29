@@ -54,7 +54,7 @@ mod tests {
         let s = GraphStore::open_memory().unwrap();
         s.start_dark().unwrap();
         let g = s.get_full_graph(None).unwrap();
-        assert_eq!(g.concepts.len(), 78);
+        assert_eq!(g.concepts.len(), 100);
         assert!(g.edges.len() > 100);
         assert!(g.misconceptions.is_empty() && g.sessions.is_empty());
         assert!(g.concepts.iter().all(|c| c.mastery <= 0.051 && !c.due_for_review && !c.learner_added));

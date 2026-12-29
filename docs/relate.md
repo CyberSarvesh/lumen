@@ -52,7 +52,7 @@ erDiagram
 
 ### The queries that matter
 
-`npm run inspect` runs all of these (and a count by subject) on the committed store. The tables below are from the sample learner **after the app's first launch**, which adds the chemistry and biology packs: 78 ideas and 16 in the shadow. On the committed file as it is, before the packs are added, you will see 48 ideas (maths 18, physics 14, AI 16) and 10 in the shadow, with the same shape of results.
+`npm run inspect` runs all of these (and a count by subject) on the committed store. The tables below are from the sample learner **after the app's first launch**, which adds the chemistry, biology and AI packs: 100 ideas and 16 in the shadow. On the committed file as it is, before the packs are added, you will see 48 ideas (maths 18, physics 14, AI 16) and 10 in the shadow, with the same shape of results.
 
 **What is each mix-up holding back?**
 

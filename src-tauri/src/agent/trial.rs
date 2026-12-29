@@ -66,7 +66,7 @@ pub fn cards() -> Vec<Card> {
     serde_json::from_str::<List<Card>>(CARDS).expect("data/grading/cards.json").answers
 }
 
-/// The sample's 78 ideas, with nobody's mix-ups or answers on them, so there is
+/// The sample's 100 ideas, with nobody's mix-ups or answers on them, so there is
 /// nothing to copy the right verdict from.
 fn fresh_map() -> Result<GraphStore> {
     let store = GraphStore::open_memory()?;

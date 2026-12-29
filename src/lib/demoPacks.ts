@@ -21,7 +21,7 @@ export const PACKS: DemoPack[] = [
   {
     id: "seeded",
     name: "Maya",
-    blurb: "78 ideas across five subjects, with lessons, notes and two mix-ups.",
+    blurb: "100 ideas across five subjects, with lessons, notes and two mix-ups.",
     url: `${import.meta.env.BASE_URL}demo/lumen-demo.json`,
     vault: () => true,
     sampleLesson: true,
@@ -29,7 +29,7 @@ export const PACKS: DemoPack[] = [
   {
     id: "ml-starter",
     name: "A newer learner",
-    blurb: "16 ideas about AI. No lessons yet.",
+    blurb: "38 ideas about AI. No lessons yet.",
     url: `${import.meta.env.BASE_URL}demo/lumen-ml-starter.json`,
     vault: (_file, concept) => concept === "gradient-descent",
     sampleLesson: false,

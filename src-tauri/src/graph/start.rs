@@ -24,7 +24,8 @@ impl GraphStore {
     pub fn open_for_app(path: impl AsRef<Path>) -> Result<Self> {
         let store = Self::open_unseeded(path)?;
         match store.start_state()?.as_str() {
-            PENDING | BLANK => {}
+            PENDING => {}
+            BLANK => store.grow_placed_map(),
             _ => {
                 store.apply_subject_packs();
                 store.apply_sample_embeddings();
@@ -32,6 +33,36 @@ impl GraphStore {
         }
         store.fade();
         Ok(store)
+    }
+
+    /// "Find my starting sky" makes a map of the sample's ideas, which should
+    /// grow with it. The new ones arrive dark. A map begun empty is left alone.
+    fn grow_placed_map(&self) {
+        let grow = || -> Result<()> {
+            let ours = self.query(
+                "MATCH (c:Concept) WHERE c.id IN ['function', 'velocity', 'atom', 'cell', 'gradient-descent']
+                 AND coalesce(c.origin, '') <> 'learner' RETURN count(c)",
+            )?;
+            if ours.rows.first().map(|r| val_i64(&r[0])).unwrap_or(0) < 5 {
+                return Ok(());
+            }
+            let new = self.add_more_ai()?;
+            for id in &new {
+                let mut p = BTreeMap::new();
+                p.insert("id".to_string(), v_str(id));
+                self.query_params(
+                    "MATCH (c:Concept {id: $id}) SET c.mastery = 0.05, c.confidence = 0.1, c.next_review = ''",
+                    p,
+                )?;
+            }
+            if !new.is_empty() {
+                self.apply_sample_embeddings();
+            }
+            Ok(())
+        };
+        if let Err(e) = grow() {
+            eprintln!("[lumen] could not add the new ideas: {e}");
+        }
     }
 
     /// Vectors are an extra: if they cannot be applied the map still works.
@@ -105,7 +136,7 @@ mod tests {
             assert_eq!(s.start_state().unwrap(), BLANK);
             assert_eq!(count(&s), 0, "no subject pack may arrive uninvited");
             s.start_learner(SAMPLE).unwrap();
-            assert_eq!(count(&s), 78);
+            assert_eq!(count(&s), 100);
             s.start_learner(BLANK).unwrap();
             assert_eq!(count(&s), 0);
         }
@@ -129,6 +160,29 @@ mod tests {
         {
             let s = GraphStore::open_for_app(&file).unwrap();
             assert!(!s.similar_ideas("chain-rule", 5, true).unwrap().is_empty());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_map_that_was_found_grows_dark_and_keeps_its_light() {
+        let dir = std::env::temp_dir().join(format!("lumen-start-{}", uuid::Uuid::new_v4()));
+        let file = dir.join("learner.rl");
+        {
+            // As an earlier version left it: placed, without the newer AI ideas.
+            let s = GraphStore::open_for_app(&file).unwrap();
+            s.start_dark().unwrap();
+            s.query("MATCH (c:Concept) WHERE c.id IN ['language-model', 'tokens', 'hallucination'] DETACH DELETE c").unwrap();
+            s.update_mastery("slope", 0.6, "got it right").unwrap();
+            assert_eq!(count(&s), 97);
+        }
+        {
+            let s = GraphStore::open_for_app(&file).unwrap();
+            assert_eq!(count(&s), 100);
+            let m = |id: &str| s.get_concept_detail(id).unwrap().concept;
+            assert!(m("language-model").mastery < 0.06 && !m("language-model").due_for_review);
+            assert!(m("slope").mastery > 0.6);
+            assert_eq!(s.start_state().unwrap(), BLANK);
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

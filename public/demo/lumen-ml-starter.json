@@ -8,6 +8,7 @@
     "id": "activation-function",
     "importance": 0.8,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.28,
     "name": "Activation Function",
     "next_review": "2026-12-10",
@@ -21,6 +22,7 @@
     "id": "backpropagation",
     "importance": 0.96,
     "last_reviewed": "2026-11-28",
+    "learner_added": false,
     "mastery": 0.06,
     "name": "Backpropagation",
     "next_review": "2026-12-05",
@@ -34,6 +36,7 @@
     "id": "cross-entropy",
     "importance": 0.82,
     "last_reviewed": "2026-11-29",
+    "learner_added": false,
     "mastery": 0.14,
     "name": "Cross-Entropy Loss",
     "next_review": "2026-12-06",
@@ -47,6 +50,7 @@
     "id": "forward-pass",
     "importance": 0.78,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.28,
     "name": "Forward Pass",
     "next_review": "2026-12-10",
@@ -60,6 +64,7 @@
     "id": "gradient-descent",
     "importance": 0.98,
     "last_reviewed": "2026-12-03",
+    "learner_added": false,
     "mastery": 0.09,
     "name": "Gradient Descent",
     "next_review": "2026-12-05",
@@ -73,6 +78,7 @@
     "id": "learning-rate",
     "importance": 0.9,
     "last_reviewed": "2026-12-03",
+    "learner_added": false,
     "mastery": 0.12,
     "name": "Learning Rate",
     "next_review": "2026-12-05",
@@ -86,6 +92,7 @@
     "id": "linear-regression",
     "importance": 0.82,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.37,
     "name": "Linear Regression",
     "next_review": "2026-12-15",
@@ -99,6 +106,7 @@
     "id": "local-minima",
     "importance": 0.78,
     "last_reviewed": "2026-11-30",
+    "learner_added": false,
     "mastery": 0.13,
     "name": "Local Minima & Saddle Points",
     "next_review": "2026-12-06",
@@ -112,6 +120,7 @@
     "id": "loss-function",
     "importance": 0.92,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.36,
     "name": "Loss Function",
     "next_review": "2026-12-14",
@@ -125,6 +134,7 @@
     "id": "mse-loss",
     "importance": 0.76,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.35,
     "name": "Mean Squared Error",
     "next_review": "2026-12-14",
@@ -138,6 +148,7 @@
     "id": "neural-network",
     "importance": 0.94,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.21,
     "name": "Neural Network",
     "next_review": "2026-12-07",
@@ -151,6 +162,7 @@
     "id": "optimization",
     "importance": 0.88,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.29,
     "name": "Optimization",
     "next_review": "2026-12-09",
@@ -164,6 +176,7 @@
     "id": "overfitting",
     "importance": 0.84,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.33,
     "name": "Overfitting",
     "next_review": "2026-12-13",
@@ -177,6 +190,7 @@
     "id": "perceptron",
     "importance": 0.76,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.31,
     "name": "Perceptron",
     "next_review": "2026-12-12",
@@ -190,6 +204,7 @@
     "id": "regularization",
     "importance": 0.8,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.24,
     "name": "Regularization",
     "next_review": "2026-12-08",
@@ -203,9 +218,318 @@
     "id": "stochastic-gradient-descent",
     "importance": 0.84,
     "last_reviewed": "2026-11-28",
+    "learner_added": false,
     "mastery": 0.07,
     "name": "Stochastic Gradient Descent",
     "next_review": "2026-12-06",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.08,
+    "description": "A model that works in a loop: it picks a tool, such as a search, sees what came back, and decides what to do next.",
+    "due_for_review": false,
+    "id": "ai-agents",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "AI Agents",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.07,
+    "description": "How a model decides which other tokens matter for this one, such as which noun an 'it' stands for.",
+    "due_for_review": false,
+    "id": "attention",
+    "importance": 0.85,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Attention",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.12,
+    "description": "When a model treats some people or cases unfairly, often because its training data did or left them out.",
+    "due_for_review": false,
+    "id": "ai-bias",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.08,
+    "name": "Bias in AI",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.2,
+    "description": "Sorting things into named groups, such as spam or not spam, after learning from examples that were already sorted.",
+    "due_for_review": false,
+    "id": "classification",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.14,
+    "name": "Classification",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.09,
+    "description": "Finding groups in examples nobody has labelled, by putting the ones that are alike together.",
+    "due_for_review": false,
+    "id": "clustering",
+    "importance": 0.6,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.05,
+    "name": "Clustering",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.1,
+    "description": "How much text a model can take into account at once, counted in tokens. Anything outside it might as well not have been said.",
+    "due_for_review": false,
+    "id": "context-window",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.06,
+    "name": "Context Window",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.06,
+    "description": "Making a picture by starting from random noise and removing a little at a time, as learned from pictures that had noise added.",
+    "due_for_review": false,
+    "id": "diffusion-models",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Diffusion Models",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.1,
+    "description": "A list of numbers for each token, word or text, arranged so that things used in similar ways end up close together.",
+    "due_for_review": false,
+    "id": "embeddings",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.06,
+    "name": "Embeddings",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.16,
+    "description": "The facts about an example a model gets to use, such as a flat's size and age when guessing its rent. Deep networks work out many of their own.",
+    "due_for_review": false,
+    "id": "features",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.11,
+    "name": "Features",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.08,
+    "description": "Training a model that already knows a lot a little further, on examples of the behaviour you want.",
+    "due_for_review": false,
+    "id": "fine-tuning",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Fine-Tuning",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.08,
+    "description": "A small grid of numbers slid across a picture to pick out one pattern, such as an edge. Networks that see can learn thousands of them.",
+    "due_for_review": false,
+    "id": "image-filters",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Image Filters",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.21,
+    "description": "To a computer a picture is a grid of numbers: how bright each dot is, usually in red, green and blue.",
+    "due_for_review": false,
+    "id": "images-as-numbers",
+    "importance": 0.65,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.15,
+    "name": "Images as Numbers",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.12,
+    "description": "A model that gives each possible next token a chance, based on the text so far. Writing is choosing one, adding it, and asking again.",
+    "due_for_review": false,
+    "id": "language-model",
+    "importance": 0.95,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.08,
+    "name": "Language Model",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.07,
+    "description": "Finding passages that fit a question and putting them in the prompt, so the answer can rest on them.",
+    "due_for_review": false,
+    "id": "retrieval",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Looking Things Up First (RAG)",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.15,
+    "description": "When a model writes something false as smoothly as something true, because it writes what is likely and not what it has checked.",
+    "due_for_review": false,
+    "id": "hallucination",
+    "importance": 0.85,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.1,
+    "name": "Made-Up Answers",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.24,
+    "description": "What you write to a model. Saying what you want, for whom, and showing an example usually gets a better answer.",
+    "due_for_review": false,
+    "id": "prompting",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.18,
+    "name": "Prompts",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.08,
+    "description": "Learning by trying: actions that lead to more reward are made more likely, as in a program learning a game.",
+    "due_for_review": false,
+    "id": "reinforcement-learning",
+    "importance": 0.75,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Reinforcement Learning",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.08,
+    "description": "How the next token is chosen from the chances. Low temperature keeps to the likeliest; high temperature evens the chances out.",
+    "due_for_review": false,
+    "id": "temperature",
+    "importance": 0.65,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Sampling & Temperature",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.18,
+    "description": "Examples kept back during training, to see how a model does on something it has never seen.",
+    "due_for_review": false,
+    "id": "test-data",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.13,
+    "name": "Test Data",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.15,
+    "description": "The pieces a language model reads and writes: whole short words, parts of longer ones, and punctuation.",
+    "due_for_review": false,
+    "id": "tokens",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.1,
+    "name": "Tokens",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.21,
+    "description": "The examples a model learns from. What is in them, and what is missing, decides what it can do.",
+    "due_for_review": false,
+    "id": "training-data",
+    "importance": 0.9,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.15,
+    "name": "Training Data",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   {
+    "confidence": 0.06,
+    "description": "The network design behind most chatbots: layers of attention, each followed by a small neural network.",
+    "due_for_review": false,
+    "id": "transformer",
+    "importance": 0.9,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Transformer",
+    "next_review": "2027-01-02",
     "subject": "ai",
     "unresolved_misconception_count": 0
    }
@@ -213,111 +537,315 @@
   "edges": [
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-linear-regression-PREREQUISITE_OF-mse-loss-53",
+    "id": "e-linear-regression-PREREQUISITE_OF-mse-loss-64",
     "source": "linear-regression",
     "target": "mse-loss"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-loss-function-PREREQUISITE_OF-overfitting-54",
+    "id": "e-loss-function-PREREQUISITE_OF-overfitting-65",
     "source": "loss-function",
     "target": "overfitting"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-loss-function-PREREQUISITE_OF-optimization-55",
+    "id": "e-loss-function-PREREQUISITE_OF-optimization-66",
     "source": "loss-function",
     "target": "optimization"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-mse-loss-PREREQUISITE_OF-loss-function-56",
+    "id": "e-mse-loss-PREREQUISITE_OF-loss-function-67",
     "source": "mse-loss",
     "target": "loss-function"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-optimization-PREREQUISITE_OF-gradient-descent-57",
+    "id": "e-optimization-PREREQUISITE_OF-gradient-descent-68",
     "source": "optimization",
     "target": "gradient-descent"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-gradient-descent-PREREQUISITE_OF-backpropagation-58",
+    "id": "e-gradient-descent-PREREQUISITE_OF-backpropagation-69",
     "source": "gradient-descent",
     "target": "backpropagation"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-gradient-descent-PREREQUISITE_OF-local-minima-59",
+    "id": "e-gradient-descent-PREREQUISITE_OF-local-minima-70",
     "source": "gradient-descent",
     "target": "local-minima"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-gradient-descent-PREREQUISITE_OF-stochastic-gradient-descent-60",
+    "id": "e-gradient-descent-PREREQUISITE_OF-stochastic-gradient-descent-71",
     "source": "gradient-descent",
     "target": "stochastic-gradient-descent"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-gradient-descent-PREREQUISITE_OF-learning-rate-61",
+    "id": "e-gradient-descent-PREREQUISITE_OF-learning-rate-72",
     "source": "gradient-descent",
     "target": "learning-rate"
    },
    {
     "edge_type": "CONTRASTS_WITH",
-    "id": "e-gradient-descent-CONTRASTS_WITH-stochastic-gradient-descent-62",
+    "id": "e-gradient-descent-CONTRASTS_WITH-stochastic-gradient-descent-73",
     "source": "gradient-descent",
     "target": "stochastic-gradient-descent"
    },
    {
     "edge_type": "PART_OF",
-    "id": "e-learning-rate-PART_OF-gradient-descent-63",
+    "id": "e-learning-rate-PART_OF-gradient-descent-74",
     "source": "learning-rate",
     "target": "gradient-descent"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-perceptron-PREREQUISITE_OF-neural-network-64",
+    "id": "e-perceptron-PREREQUISITE_OF-neural-network-75",
     "source": "perceptron",
     "target": "neural-network"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-activation-function-PREREQUISITE_OF-neural-network-65",
+    "id": "e-activation-function-PREREQUISITE_OF-neural-network-76",
     "source": "activation-function",
     "target": "neural-network"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-neural-network-PREREQUISITE_OF-forward-pass-66",
+    "id": "e-neural-network-PREREQUISITE_OF-forward-pass-77",
     "source": "neural-network",
     "target": "forward-pass"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-forward-pass-PREREQUISITE_OF-backpropagation-67",
+    "id": "e-forward-pass-PREREQUISITE_OF-backpropagation-78",
     "source": "forward-pass",
     "target": "backpropagation"
    },
    {
     "edge_type": "PART_OF",
-    "id": "e-forward-pass-PART_OF-neural-network-68",
+    "id": "e-forward-pass-PART_OF-neural-network-79",
     "source": "forward-pass",
     "target": "neural-network"
    },
    {
     "edge_type": "PREREQUISITE_OF",
-    "id": "e-overfitting-PREREQUISITE_OF-regularization-69",
+    "id": "e-overfitting-PREREQUISITE_OF-regularization-80",
     "source": "overfitting",
     "target": "regularization"
    },
    {
     "edge_type": "CONTRASTS_WITH",
-    "id": "e-overfitting-CONTRASTS_WITH-regularization-70",
+    "id": "e-overfitting-CONTRASTS_WITH-regularization-81",
     "source": "overfitting",
     "target": "regularization"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-gradient-descent-RELATED_TO-fine-tuning-132",
+    "source": "gradient-descent",
+    "target": "fine-tuning"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-neural-network-PREREQUISITE_OF-diffusion-models-133",
+    "source": "neural-network",
+    "target": "diffusion-models"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-neural-network-PREREQUISITE_OF-transformer-134",
+    "source": "neural-network",
+    "target": "transformer"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-training-data-PREREQUISITE_OF-language-model-136",
+    "source": "training-data",
+    "target": "language-model"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-training-data-PREREQUISITE_OF-ai-bias-137",
+    "source": "training-data",
+    "target": "ai-bias"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-training-data-PREREQUISITE_OF-fine-tuning-138",
+    "source": "training-data",
+    "target": "fine-tuning"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-training-data-PREREQUISITE_OF-test-data-139",
+    "source": "training-data",
+    "target": "test-data"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-training-data-PREREQUISITE_OF-features-140",
+    "source": "training-data",
+    "target": "features"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-features-PREREQUISITE_OF-clustering-141",
+    "source": "features",
+    "target": "clustering"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-features-PREREQUISITE_OF-classification-142",
+    "source": "features",
+    "target": "classification"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-classification-RELATED_TO-cross-entropy-143",
+    "source": "classification",
+    "target": "cross-entropy"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-reinforcement-learning-RELATED_TO-ai-agents-144",
+    "source": "reinforcement-learning",
+    "target": "ai-agents"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-reinforcement-learning-RELATED_TO-optimization-145",
+    "source": "reinforcement-learning",
+    "target": "optimization"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-test-data-RELATED_TO-overfitting-146",
+    "source": "test-data",
+    "target": "overfitting"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-tokens-PREREQUISITE_OF-context-window-147",
+    "source": "tokens",
+    "target": "context-window"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-tokens-PREREQUISITE_OF-language-model-148",
+    "source": "tokens",
+    "target": "language-model"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-tokens-PREREQUISITE_OF-embeddings-149",
+    "source": "tokens",
+    "target": "embeddings"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-embeddings-PREREQUISITE_OF-retrieval-150",
+    "source": "embeddings",
+    "target": "retrieval"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-embeddings-PREREQUISITE_OF-attention-151",
+    "source": "embeddings",
+    "target": "attention"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-language-model-PREREQUISITE_OF-hallucination-152",
+    "source": "language-model",
+    "target": "hallucination"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-language-model-PREREQUISITE_OF-context-window-153",
+    "source": "language-model",
+    "target": "context-window"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-language-model-PREREQUISITE_OF-prompting-154",
+    "source": "language-model",
+    "target": "prompting"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-language-model-PREREQUISITE_OF-fine-tuning-155",
+    "source": "language-model",
+    "target": "fine-tuning"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-language-model-PREREQUISITE_OF-temperature-156",
+    "source": "language-model",
+    "target": "temperature"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-attention-PREREQUISITE_OF-transformer-158",
+    "source": "attention",
+    "target": "transformer"
+   },
+   {
+    "edge_type": "APPLIES_TO",
+    "id": "e-transformer-APPLIES_TO-language-model-159",
+    "source": "transformer",
+    "target": "language-model"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-images-as-numbers-PREREQUISITE_OF-diffusion-models-160",
+    "source": "images-as-numbers",
+    "target": "diffusion-models"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-images-as-numbers-PREREQUISITE_OF-image-filters-161",
+    "source": "images-as-numbers",
+    "target": "image-filters"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-image-filters-RELATED_TO-neural-network-162",
+    "source": "image-filters",
+    "target": "neural-network"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-prompting-PREREQUISITE_OF-ai-agents-163",
+    "source": "prompting",
+    "target": "ai-agents"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-prompting-PREREQUISITE_OF-retrieval-164",
+    "source": "prompting",
+    "target": "retrieval"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-context-window-PREREQUISITE_OF-ai-agents-165",
+    "source": "context-window",
+    "target": "ai-agents"
+   },
+   {
+    "edge_type": "PREREQUISITE_OF",
+    "id": "e-context-window-PREREQUISITE_OF-retrieval-166",
+    "source": "context-window",
+    "target": "retrieval"
+   },
+   {
+    "edge_type": "RELATED_TO",
+    "id": "e-retrieval-RELATED_TO-hallucination-167",
+    "source": "retrieval",
+    "target": "hallucination"
    }
   ],
   "misconceptions": [
@@ -358,12 +886,14 @@
     "id": "activation-function",
     "importance": 0.8,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.28,
     "name": "Activation Function",
     "next_review": "2026-12-10",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [],
    "sessions": [],
@@ -382,12 +912,14 @@
     "id": "backpropagation",
     "importance": 0.96,
     "last_reviewed": "2026-11-28",
+    "learner_added": false,
     "mastery": 0.06,
     "name": "Backpropagation",
     "next_review": "2026-12-05",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Gradient Descent",
@@ -407,12 +939,14 @@
     "id": "cross-entropy",
     "importance": 0.82,
     "last_reviewed": "2026-11-29",
+    "learner_added": false,
     "mastery": 0.14,
     "name": "Cross-Entropy Loss",
     "next_review": "2026-12-06",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [],
    "sessions": [],
@@ -429,12 +963,14 @@
     "id": "forward-pass",
     "importance": 0.78,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.28,
     "name": "Forward Pass",
     "next_review": "2026-12-10",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Neural Network"
@@ -457,12 +993,14 @@
     "id": "gradient-descent",
     "importance": 0.98,
     "last_reviewed": "2026-12-03",
+    "learner_added": false,
     "mastery": 0.09,
     "name": "Gradient Descent",
     "next_review": "2026-12-05",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Optimization"
@@ -488,12 +1026,14 @@
     "id": "learning-rate",
     "importance": 0.9,
     "last_reviewed": "2026-12-03",
+    "learner_added": false,
     "mastery": 0.12,
     "name": "Learning Rate",
     "next_review": "2026-12-05",
     "subject": "ai",
     "unresolved_misconception_count": 1
    },
+   "history": [],
    "misconceptions": [
     {
      "concept_id": "learning-rate",
@@ -529,12 +1069,14 @@
     "id": "linear-regression",
     "importance": 0.82,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.37,
     "name": "Linear Regression",
     "next_review": "2026-12-15",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [],
    "sessions": [],
@@ -555,12 +1097,14 @@
     "id": "local-minima",
     "importance": 0.78,
     "last_reviewed": "2026-11-30",
+    "learner_added": false,
     "mastery": 0.13,
     "name": "Local Minima & Saddle Points",
     "next_review": "2026-12-06",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Gradient Descent"
@@ -589,12 +1133,14 @@
     "id": "loss-function",
     "importance": 0.92,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.36,
     "name": "Loss Function",
     "next_review": "2026-12-14",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Mean Squared Error"
@@ -631,12 +1177,14 @@
     "id": "mse-loss",
     "importance": 0.76,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.35,
     "name": "Mean Squared Error",
     "next_review": "2026-12-14",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Linear Regression"
@@ -657,12 +1205,14 @@
     "id": "neural-network",
     "importance": 0.94,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.21,
     "name": "Neural Network",
     "next_review": "2026-12-07",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Perceptron",
@@ -670,7 +1220,9 @@
    ],
    "sessions": [],
    "unlocks": [
-    "Forward Pass"
+    "Forward Pass",
+    "Diffusion Models",
+    "Transformer"
    ]
   },
   "optimization": {
@@ -692,12 +1244,14 @@
     "id": "optimization",
     "importance": 0.88,
     "last_reviewed": "2026-12-02",
+    "learner_added": false,
     "mastery": 0.29,
     "name": "Optimization",
     "next_review": "2026-12-09",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Loss Function"
@@ -726,12 +1280,14 @@
     "id": "overfitting",
     "importance": 0.84,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.33,
     "name": "Overfitting",
     "next_review": "2026-12-13",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Loss Function"
@@ -752,12 +1308,14 @@
     "id": "perceptron",
     "importance": 0.76,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.31,
     "name": "Perceptron",
     "next_review": "2026-12-12",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [],
    "sessions": [],
@@ -776,12 +1334,14 @@
     "id": "regularization",
     "importance": 0.8,
     "last_reviewed": "2026-12-01",
+    "learner_added": false,
     "mastery": 0.24,
     "name": "Regularization",
     "next_review": "2026-12-08",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Overfitting"
@@ -800,15 +1360,622 @@
     "id": "stochastic-gradient-descent",
     "importance": 0.84,
     "last_reviewed": "2026-11-28",
+    "learner_added": false,
     "mastery": 0.07,
     "name": "Stochastic Gradient Descent",
     "next_review": "2026-12-06",
     "subject": "ai",
     "unresolved_misconception_count": 0
    },
+   "history": [],
    "misconceptions": [],
    "prerequisites": [
     "Gradient Descent"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "ai-agents": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.08,
+    "description": "A model that works in a loop: it picks a tool, such as a search, sees what came back, and decides what to do next.",
+    "due_for_review": false,
+    "id": "ai-agents",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "AI Agents",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Prompts",
+    "Context Window"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "attention": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.07,
+    "description": "How a model decides which other tokens matter for this one, such as which noun an 'it' stands for.",
+    "due_for_review": false,
+    "id": "attention",
+    "importance": 0.85,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Attention",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Embeddings"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Transformer"
+   ]
+  },
+  "ai-bias": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.12,
+    "description": "When a model treats some people or cases unfairly, often because its training data did or left them out.",
+    "due_for_review": false,
+    "id": "ai-bias",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.08,
+    "name": "Bias in AI",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Training Data"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "classification": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.2,
+    "description": "Sorting things into named groups, such as spam or not spam, after learning from examples that were already sorted.",
+    "due_for_review": false,
+    "id": "classification",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.14,
+    "name": "Classification",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Features"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "clustering": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.09,
+    "description": "Finding groups in examples nobody has labelled, by putting the ones that are alike together.",
+    "due_for_review": false,
+    "id": "clustering",
+    "importance": 0.6,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.05,
+    "name": "Clustering",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Features"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "context-window": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.1,
+    "description": "How much text a model can take into account at once, counted in tokens. Anything outside it might as well not have been said.",
+    "due_for_review": false,
+    "id": "context-window",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.06,
+    "name": "Context Window",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Tokens",
+    "Language Model"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "AI Agents",
+    "Looking Things Up First (RAG)"
+   ]
+  },
+  "diffusion-models": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.06,
+    "description": "Making a picture by starting from random noise and removing a little at a time, as learned from pictures that had noise added.",
+    "due_for_review": false,
+    "id": "diffusion-models",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Diffusion Models",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Neural Network",
+    "Images as Numbers"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "embeddings": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.1,
+    "description": "A list of numbers for each token, word or text, arranged so that things used in similar ways end up close together.",
+    "due_for_review": false,
+    "id": "embeddings",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.06,
+    "name": "Embeddings",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Tokens"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Looking Things Up First (RAG)",
+    "Attention"
+   ]
+  },
+  "features": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.16,
+    "description": "The facts about an example a model gets to use, such as a flat's size and age when guessing its rent. Deep networks work out many of their own.",
+    "due_for_review": false,
+    "id": "features",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.11,
+    "name": "Features",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Training Data"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Clustering",
+    "Classification"
+   ]
+  },
+  "fine-tuning": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.08,
+    "description": "Training a model that already knows a lot a little further, on examples of the behaviour you want.",
+    "due_for_review": false,
+    "id": "fine-tuning",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Fine-Tuning",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Training Data",
+    "Language Model"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "image-filters": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.08,
+    "description": "A small grid of numbers slid across a picture to pick out one pattern, such as an edge. Networks that see can learn thousands of them.",
+    "due_for_review": false,
+    "id": "image-filters",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Image Filters",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Images as Numbers"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "images-as-numbers": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.21,
+    "description": "To a computer a picture is a grid of numbers: how bright each dot is, usually in red, green and blue.",
+    "due_for_review": false,
+    "id": "images-as-numbers",
+    "importance": 0.65,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.15,
+    "name": "Images as Numbers",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": [
+    "Diffusion Models",
+    "Image Filters"
+   ]
+  },
+  "language-model": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.12,
+    "description": "A model that gives each possible next token a chance, based on the text so far. Writing is choosing one, adding it, and asking again.",
+    "due_for_review": false,
+    "id": "language-model",
+    "importance": 0.95,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.08,
+    "name": "Language Model",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Training Data",
+    "Tokens"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "Made-Up Answers",
+    "Context Window",
+    "Prompts",
+    "Fine-Tuning",
+    "Sampling & Temperature"
+   ]
+  },
+  "retrieval": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.07,
+    "description": "Finding passages that fit a question and putting them in the prompt, so the answer can rest on them.",
+    "due_for_review": false,
+    "id": "retrieval",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Looking Things Up First (RAG)",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Embeddings",
+    "Prompts",
+    "Context Window"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "hallucination": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.15,
+    "description": "When a model writes something false as smoothly as something true, because it writes what is likely and not what it has checked.",
+    "due_for_review": false,
+    "id": "hallucination",
+    "importance": 0.85,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.1,
+    "name": "Made-Up Answers",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Language Model"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "prompting": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.24,
+    "description": "What you write to a model. Saying what you want, for whom, and showing an example usually gets a better answer.",
+    "due_for_review": false,
+    "id": "prompting",
+    "importance": 0.7,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.18,
+    "name": "Prompts",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Language Model"
+   ],
+   "sessions": [],
+   "unlocks": [
+    "AI Agents",
+    "Looking Things Up First (RAG)"
+   ]
+  },
+  "reinforcement-learning": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.08,
+    "description": "Learning by trying: actions that lead to more reward are made more likely, as in a program learning a game.",
+    "due_for_review": false,
+    "id": "reinforcement-learning",
+    "importance": 0.75,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Reinforcement Learning",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": []
+  },
+  "temperature": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.08,
+    "description": "How the next token is chosen from the chances. Low temperature keeps to the likeliest; high temperature evens the chances out.",
+    "due_for_review": false,
+    "id": "temperature",
+    "importance": 0.65,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.04,
+    "name": "Sampling & Temperature",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Language Model"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "test-data": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.18,
+    "description": "Examples kept back during training, to see how a model does on something it has never seen.",
+    "due_for_review": false,
+    "id": "test-data",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.13,
+    "name": "Test Data",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Training Data"
+   ],
+   "sessions": [],
+   "unlocks": []
+  },
+  "tokens": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.15,
+    "description": "The pieces a language model reads and writes: whole short words, parts of longer ones, and punctuation.",
+    "due_for_review": false,
+    "id": "tokens",
+    "importance": 0.8,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.1,
+    "name": "Tokens",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": [
+    "Context Window",
+    "Language Model",
+    "Embeddings"
+   ]
+  },
+  "training-data": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.21,
+    "description": "The examples a model learns from. What is in them, and what is missing, decides what it can do.",
+    "due_for_review": false,
+    "id": "training-data",
+    "importance": 0.9,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.15,
+    "name": "Training Data",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [],
+   "sessions": [],
+   "unlocks": [
+    "Language Model",
+    "Bias in AI",
+    "Fine-Tuning",
+    "Test Data",
+    "Features"
+   ]
+  },
+  "transformer": {
+   "bridges": [],
+   "checks": [],
+   "components": [],
+   "concept": {
+    "confidence": 0.06,
+    "description": "The network design behind most chatbots: layers of attention, each followed by a small neural network.",
+    "due_for_review": false,
+    "id": "transformer",
+    "importance": 0.9,
+    "last_reviewed": "2026-12-19",
+    "learner_added": false,
+    "mastery": 0.03,
+    "name": "Transformer",
+    "next_review": "2027-01-02",
+    "subject": "ai",
+    "unresolved_misconception_count": 0
+   },
+   "history": [],
+   "misconceptions": [],
+   "prerequisites": [
+    "Neural Network",
+    "Attention"
    ],
    "sessions": [],
    "unlocks": []
@@ -1183,6 +2350,901 @@
    "target_id": "stochastic-gradient-descent",
    "target_mastery": 0.07,
    "target_name": "Stochastic Gradient Descent"
+  },
+  "ai-agents": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "context-window"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "language-model",
+     "context-window"
+    ],
+    [
+     "language-model",
+     "prompting"
+    ],
+    [
+     "prompting",
+     "ai-agents"
+    ],
+    [
+     "context-window",
+     "ai-agents"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "language-model",
+    "tokens",
+    "context-window",
+    "prompting",
+    "ai-agents"
+   ],
+   "steps": [
+    {
+     "distance": 3,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "context-window",
+     "mastery": 0.06,
+     "name": "Context Window",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "prompting",
+     "mastery": 0.18,
+     "name": "Prompts",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "ai-agents",
+   "target_mastery": 0.04,
+   "target_name": "AI Agents"
+  },
+  "attention": {
+   "highlighted_edges": [
+    [
+     "tokens",
+     "embeddings"
+    ],
+    [
+     "embeddings",
+     "attention"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "embeddings",
+    "attention"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "embeddings",
+     "mastery": 0.06,
+     "name": "Embeddings",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "attention",
+   "target_mastery": 0.03,
+   "target_name": "Attention"
+  },
+  "ai-bias": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "ai-bias"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "ai-bias"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "ai-bias",
+   "target_mastery": 0.08,
+   "target_name": "Bias in AI"
+  },
+  "classification": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "features"
+    ],
+    [
+     "features",
+     "classification"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "features",
+    "classification"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "features",
+     "mastery": 0.11,
+     "name": "Features",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "classification",
+   "target_mastery": 0.14,
+   "target_name": "Classification"
+  },
+  "clustering": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "features"
+    ],
+    [
+     "features",
+     "clustering"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "features",
+    "clustering"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "features",
+     "mastery": 0.11,
+     "name": "Features",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "clustering",
+   "target_mastery": 0.05,
+   "target_name": "Clustering"
+  },
+  "context-window": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "context-window"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "language-model",
+     "context-window"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "language-model",
+    "tokens",
+    "context-window"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "context-window",
+   "target_mastery": 0.06,
+   "target_name": "Context Window"
+  },
+  "diffusion-models": {
+   "highlighted_edges": [
+    [
+     "activation-function",
+     "neural-network"
+    ],
+    [
+     "neural-network",
+     "diffusion-models"
+    ],
+    [
+     "images-as-numbers",
+     "diffusion-models"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "activation-function",
+    "images-as-numbers",
+    "neural-network",
+    "diffusion-models"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "activation-function",
+     "mastery": 0.28,
+     "name": "Activation Function",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "images-as-numbers",
+     "mastery": 0.15,
+     "name": "Images as Numbers",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "neural-network",
+     "mastery": 0.21,
+     "name": "Neural Network",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "diffusion-models",
+   "target_mastery": 0.03,
+   "target_name": "Diffusion Models"
+  },
+  "embeddings": {
+   "highlighted_edges": [
+    [
+     "tokens",
+     "embeddings"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "embeddings"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "embeddings",
+   "target_mastery": 0.06,
+   "target_name": "Embeddings"
+  },
+  "features": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "features"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "features"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "features",
+   "target_mastery": 0.11,
+   "target_name": "Features"
+  },
+  "fine-tuning": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "training-data",
+     "fine-tuning"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "language-model",
+     "fine-tuning"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "language-model",
+    "training-data",
+    "fine-tuning"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "fine-tuning",
+   "target_mastery": 0.04,
+   "target_name": "Fine-Tuning"
+  },
+  "image-filters": {
+   "highlighted_edges": [
+    [
+     "images-as-numbers",
+     "image-filters"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "images-as-numbers",
+    "image-filters"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "images-as-numbers",
+     "mastery": 0.15,
+     "name": "Images as Numbers",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "image-filters",
+   "target_mastery": 0.04,
+   "target_name": "Image Filters"
+  },
+  "images-as-numbers": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "images-as-numbers"
+   ],
+   "steps": [],
+   "target_id": "images-as-numbers",
+   "target_mastery": 0.15,
+   "target_name": "Images as Numbers"
+  },
+  "language-model": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "training-data",
+    "language-model"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "language-model",
+   "target_mastery": 0.08,
+   "target_name": "Language Model"
+  },
+  "retrieval": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "context-window"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "embeddings"
+    ],
+    [
+     "embeddings",
+     "retrieval"
+    ],
+    [
+     "language-model",
+     "context-window"
+    ],
+    [
+     "language-model",
+     "prompting"
+    ],
+    [
+     "prompting",
+     "retrieval"
+    ],
+    [
+     "context-window",
+     "retrieval"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "language-model",
+    "tokens",
+    "embeddings",
+    "context-window",
+    "prompting",
+    "retrieval"
+   ],
+   "steps": [
+    {
+     "distance": 3,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "embeddings",
+     "mastery": 0.06,
+     "name": "Embeddings",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "context-window",
+     "mastery": 0.06,
+     "name": "Context Window",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "prompting",
+     "mastery": 0.18,
+     "name": "Prompts",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "retrieval",
+   "target_mastery": 0.03,
+   "target_name": "Looking Things Up First (RAG)"
+  },
+  "hallucination": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "language-model",
+     "hallucination"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "training-data",
+    "language-model",
+    "hallucination"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "hallucination",
+   "target_mastery": 0.1,
+   "target_name": "Made-Up Answers"
+  },
+  "prompting": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "language-model",
+     "prompting"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "training-data",
+    "language-model",
+    "prompting"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "prompting",
+   "target_mastery": 0.18,
+   "target_name": "Prompts"
+  },
+  "reinforcement-learning": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "reinforcement-learning"
+   ],
+   "steps": [],
+   "target_id": "reinforcement-learning",
+   "target_mastery": 0.04,
+   "target_name": "Reinforcement Learning"
+  },
+  "temperature": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "language-model"
+    ],
+    [
+     "tokens",
+     "language-model"
+    ],
+    [
+     "language-model",
+     "temperature"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "training-data",
+    "language-model",
+    "temperature"
+   ],
+   "steps": [
+    {
+     "distance": 2,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "language-model",
+     "mastery": 0.08,
+     "name": "Language Model",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "temperature",
+   "target_mastery": 0.04,
+   "target_name": "Sampling & Temperature"
+  },
+  "test-data": {
+   "highlighted_edges": [
+    [
+     "training-data",
+     "test-data"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "training-data",
+    "test-data"
+   ],
+   "steps": [
+    {
+     "distance": 1,
+     "id": "training-data",
+     "mastery": 0.15,
+     "name": "Training Data",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "test-data",
+   "target_mastery": 0.13,
+   "target_name": "Test Data"
+  },
+  "tokens": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "tokens"
+   ],
+   "steps": [],
+   "target_id": "tokens",
+   "target_mastery": 0.1,
+   "target_name": "Tokens"
+  },
+  "training-data": {
+   "highlighted_edges": [],
+   "highlighted_node_ids": [
+    "training-data"
+   ],
+   "steps": [],
+   "target_id": "training-data",
+   "target_mastery": 0.15,
+   "target_name": "Training Data"
+  },
+  "transformer": {
+   "highlighted_edges": [
+    [
+     "activation-function",
+     "neural-network"
+    ],
+    [
+     "neural-network",
+     "transformer"
+    ],
+    [
+     "tokens",
+     "embeddings"
+    ],
+    [
+     "embeddings",
+     "attention"
+    ],
+    [
+     "attention",
+     "transformer"
+    ]
+   ],
+   "highlighted_node_ids": [
+    "tokens",
+    "embeddings",
+    "activation-function",
+    "attention",
+    "neural-network",
+    "transformer"
+   ],
+   "steps": [
+    {
+     "distance": 3,
+     "id": "tokens",
+     "mastery": 0.1,
+     "name": "Tokens",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "embeddings",
+     "mastery": 0.06,
+     "name": "Embeddings",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 2,
+     "id": "activation-function",
+     "mastery": 0.28,
+     "name": "Activation Function",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "attention",
+     "mastery": 0.03,
+     "name": "Attention",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    },
+    {
+     "distance": 1,
+     "id": "neural-network",
+     "mastery": 0.21,
+     "name": "Neural Network",
+     "subject": "ai",
+     "unresolved_misconceptions": []
+    }
+   ],
+   "target_id": "transformer",
+   "target_mastery": 0.03,
+   "target_name": "Transformer"
   }
  },
  "notes": []

@@ -1,6 +1,6 @@
 // Every subject Lumen teaches, in one place. The backend's list is
 // graph/packs.rs SUBJECTS; keep the two in step. A new subject is an entry
-// here plus a pack in data/packs/<id>.cypher.
+// here plus a pack in data/packs/<id>.cypher. (AI's is only what the seed lacks.)
 
 export interface Subject {
   id: string;
