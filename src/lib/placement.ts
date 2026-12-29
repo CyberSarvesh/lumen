@@ -84,6 +84,15 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
   { idea: "neural-network", prompt: "What changes inside a neural network while it learns?", options: ["The number of its layers", "The weights on its connections", "The data it is shown"], answer: "The weights on its connections" },
   { idea: "gradient-descent", prompt: "Which way does gradient descent step?", options: ["Against the gradient: downhill", "Along the gradient: uphill", "In a random direction"], answer: "Against the gradient: downhill" },
   {
+    idea: "language-model",
+    prompt: "A chatbot that can't search the web answers a question. Where does the answer come from?",
+    options: ["It looks it up in a store of facts", "It writes it a piece at a time, each a likely next one", "People wrote it in advance"],
+    answer: "It writes it a piece at a time, each a likely next one",
+    trap: "It looks it up in a store of facts",
+    mixUp: "A chatbot looks its answers up in a store of facts.",
+  },
+  { idea: "ai-bias", prompt: "A program that picks job applicants learned from past hiring, which was unfair. What will it probably do?", options: ["Be fair, because it is a computer", "Pick at random", "Repeat the unfairness"], answer: "Repeat the unfairness" },
+  {
     idea: "learning-rate",
     prompt: "You make the learning rate ten times bigger. What will training do?",
     options: ["Finish ten times sooner", "It may overshoot, and never settle", "Nothing different"],

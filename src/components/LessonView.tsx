@@ -704,7 +704,7 @@ const EmptyLesson: React.FC<{
   const asks = focus
     ? [`Teach me ${focus.name}`, `What do I need before ${focus.name}?`, "Quiz me on what's fading"]
     : starts.length === 0
-      ? ["Teach me gradient descent", "Teach me how vaccines work", "Teach me why the sky is blue"]
+      ? ["Teach me how chatbots write", "Teach me how vaccines work", "Teach me why the sky is blue"]
       : [];
   return (
     <div className="lesson-empty">
