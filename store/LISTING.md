@@ -2,15 +2,15 @@
 
 ## Description
 
-Before you start: being taught whatever you ask about, and turning a PDF into ideas, need an AI model. It can be a free one on your own computer, with Ollama or LM Studio, or a hosted one with a key from a provider you choose. An AI app you already have can teach you too. The map, the starting questions, five ready-made lessons, review, the built-in instruments, plugins, map packs and Study together need no model, and there is a sample map to explore.
+Before you start: being taught whatever you ask about, and turning a PDF into ideas, need an AI model. It can be a free one on your own computer, with Ollama or LM Studio, or a hosted one with a key from a provider you choose. An AI app you already have can teach you too. The map, the starting questions, six ready-made lessons, review, the built-in instruments, plugins, map packs and Study together need no model, and there is a sample map to explore.
 
 Lumen is an AI tutor that remembers how your understanding is connected. Every idea you learn is a star, and it shines as brightly as you understand it. Lines show what rests on what, so Lumen can find the older idea that is really holding you back.
 
 WHAT YOU CAN DO
 • See everything you know as a night sky across maths, physics, chemistry, biology and AI
 • Find your starting sky: up to 8 quick questions light the ideas you already have
-• Take five ready-made lessons that need no AI model, each on something people often get wrong
-• Learn with instruments you can play with: a function plotter, a motion lab, reaction kinetics, a cell explorer and more
+• Take six ready-made lessons that need no AI model, each on something people often get wrong
+• Learn with instruments you can play with: a function plotter, a small language model, a motion lab, reaction kinetics, a cell explorer and more
 • Answer checks that ask how sure you are and why, and watch ideas light up
 • Review ideas before they fade
 • Start from a syllabus, a PDF or your own Markdown notes
@@ -50,7 +50,7 @@ Lumen is a Win32 desktop app built with Tauri (Rust and WebView2). It needs full
 
 No account or key is needed to test Lumen.
 
-1. On the first screen choose "Just look around". This opens the map of Maya, a made-up learner with 78 ideas, at the idea she has wrong.
+1. On the first screen choose "Just look around". This opens the map of Maya, a made-up learner with 100 ideas, at the idea she has wrong.
 2. Select any star to see what it rests on. Drag to move, scroll to zoom.
 3. On the map choose the plus button, then a ready-made lesson, such as "Slope, not height". It needs no AI model.
 4. Press Ctrl+K and type "Review what's fading" to review ideas and see them brighten. This needs no AI model.

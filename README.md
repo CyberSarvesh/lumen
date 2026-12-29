@@ -31,7 +31,7 @@ Something confusing? [Tell us](https://github.com/CyberSarvesh/lumen/issues/new/
 
 ## 🌌 Your knowledge as a night sky
 
-Every idea is a star. Brightness is how well you understand it. Lines show what rests on what, and fade where your knowledge stops. A soft halo marks what to learn next. It covers maths, physics, chemistry, biology and AI.
+Every idea is a star. Brightness is how well you understand it. Lines show what rests on what, and fade where your knowledge stops. A soft halo marks what to learn next. It covers maths, physics, chemistry, biology and AI, from the maths of training to how a chatbot picks its next word.
 
 <img src="docs/media/map.webp" alt="The map: 24 of 78 ideas lit, grouped by subject" width="100%">
 
@@ -53,7 +53,7 @@ When you clear one up, its shadow drains off the map, idea by idea.
 
 ## 📖 Lessons that need no AI
 
-Five ready-made lessons, one for each subject, each about something people often get wrong: *At the top of a throw, does a ball have any acceleration? When a reaction settles, has it stopped?* They ask first, answer what you said, and show you on an instrument. Your answers light your map like any others.
+Six ready-made lessons, at least one for each subject, each about something people often get wrong: *Does a chatbot look its answers up? At the top of a throw, does a ball have any acceleration? When a reaction settles, has it stopped?* They ask first, answer what you said, and show you on an instrument. Your answers light your map like any others.
 
 They work in the [online demo](https://lumen.sarveshmohite.me) too. Know a subject well? [Write one](docs/ready-made-lessons.md): it is one file of text and questions.
 
@@ -67,7 +67,7 @@ Say how sure you are and why. A separate assessor grades the answer, and the ide
 
 ## 🎛️ Instruments, not paragraphs
 
-Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent, reaction kinetics, cell explorer and motion lab are built in, and the tutor can drive them.
+Lessons come with things you can play with, and you can drag every slider yourself. The function plotter, gradient descent, next word, reaction kinetics, cell explorer and motion lab are built in, and the tutor can drive them.
 
 **Maths: slope and tangent**
 
@@ -234,7 +234,7 @@ When running from source, build the helper once first: `cargo build --manifest-p
 
 ## ⏱️ A five-minute tour
 
-In the desktop app, choose **Just look around** (the sky of Maya, a made-up learner with 78 ideas and two open mix-ups) and add a key:
+In the desktop app, choose **Just look around** (the sky of Maya, a made-up learner with 100 ideas and two open mix-ups) and add a key:
 
 1. **See the shadow.** Her map opens at **Derivative**, with the mix-up and the ideas it holds back in violet.
 2. **Clear it up.** Press **Teach me Derivative**. The tutor reads your map, plots a curve and draws the tangent.
@@ -263,7 +263,7 @@ A model writes the lessons, so wording and steps differ from run to run.
 | `notebooks/` | session summaries |
 | `sessions/` | logs of what the tutor, the assessor and you did |
 
-The committed [`data/learner.rl`](data/learner.rl) is the starting sample for maths, physics and AI. Chemistry and biology come from [`data/packs`](data/packs) and are added when the app first opens the store, which makes **78 ideas with 124 links** between them.
+The committed [`data/learner.rl`](data/learner.rl) is the starting sample for maths, physics and AI. Chemistry, biology and most of AI (how chatbots write, how AI sees, using it well) come from [`data/packs`](data/packs) and are added when the app first opens the store, which makes **100 ideas with 168 links** between them.
 
 **What leaves your machine:** your messages, and the parts of your graph and notes that a lesson needs, go to the model provider you chose.
 
@@ -288,7 +288,7 @@ npm run store:package  # build the Microsoft Store package (see store/)
 <br>
 
 ```text
-components/            instruments: function plotter, gradient descent, reaction kinetics, cell explorer, motion lab
+components/            instruments: function plotter, gradient descent, next word, reaction kinetics, cell explorer, motion lab
 data/                  learner.rl, seed.cypher, subject packs
 map-packs/             maps people have shared, one file each
 plugins/               plugins people have shared, one file each, and how to make one
