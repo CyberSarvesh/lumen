@@ -14,6 +14,12 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return `highlighted the ${String(args.target ?? "")}`;
     case "set_learning_rate":
       return `set the learning rate${num(args.lr) && ` to ${num(args.lr)}`}`;
+    case "set_text":
+      return `began with “${String(args.text ?? "")}”`;
+    case "write":
+      return args.count === 1 ? "let it write one word" : "let it write";
+    case "show_read":
+      return args.on === false ? "hid what it read" : "showed what it read";
     case "set_start":
       return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
     case "step":
@@ -32,7 +38,7 @@ export function describeAction(action: string, args: Record<string, unknown>): s
     case "set_gravity":
       return `set gravity to ${typeof args.g === "string" ? args.g[0].toUpperCase() + args.g.slice(1) : `${num(args.g)} m/s²`}`;
     case "set_temperature":
-      return `set ${num(args.kelvin)} K`;
+      return typeof args.value === "number" ? `set the temperature to ${args.value.toFixed(1)}` : `set ${num(args.kelvin)} K`;
     case "set_catalyst":
       return args.on === false ? "took out the catalyst" : "added a catalyst";
     case "set_reversible":

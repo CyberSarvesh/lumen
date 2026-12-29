@@ -21,6 +21,7 @@ const ball = on("gradient_descent");
 const lab = on("projectile_lab");
 const flask = on("reaction_kinetics");
 const cell = on("cell_explorer");
+const words = on("next_word");
 
 const freshFlask = [flask("set_temperature", { kelvin: 320 }), flask("set_catalyst", { on: false }), flask("set_reversible", { on: true }), flask("set_start", { concentration: 1 })];
 const bowl = [ball("set_mode", { mode: "1d" }), ball("set_surface", { surface: "quadratic" })];
@@ -176,6 +177,36 @@ export const PREDICTIONS: readonly Prediction[] = [
     answer: "The ribosomes",
     reveal: [cell("select_part", { part: "ribosomes" })],
     why: "Ribosomes read a copy of the instructions and join amino acids in that order. The Golgi apparatus packs up what they make.",
+  },
+  {
+    id: "a-place-it-never-read",
+    on: "next_word",
+    setup: [words("set_temperature", { value: 0 }), words("set_text", { text: "The capital of Japan is" })],
+    ask: "It has read about Japan. Atlantis is nowhere in what it read. What will it write after “The capital of Atlantis is”?",
+    options: ["Nothing: it stops", "“Paris”, just as smoothly", "That it doesn't know"],
+    answer: "“Paris”, just as smoothly",
+    reveal: [words("set_text", { text: "The capital of Atlantis is" }), words("write", { count: 1 })],
+    why: "In what it read, “is” was always followed by a city, and most often by Paris. It gives the likeliest next word, and has no way to tell that this one is false.",
+  },
+  {
+    id: "turn-it-up",
+    on: "next_word",
+    setup: [words("set_temperature", { value: 1 }), words("set_text", { text: "The cat sat on the" })],
+    ask: "The temperature goes up from 1 to 2. What happens to the chances?",
+    options: ["They come closer together", "The likeliest word gets likelier still", "They stay the same, but it writes faster"],
+    answer: "They come closer together",
+    reveal: [words("set_temperature", { value: 2 })],
+    why: "A high temperature evens the chances out, so unlikely words get picked more often. The writing is more surprising, and makes less sense.",
+  },
+  {
+    id: "all-the-way-down",
+    on: "next_word",
+    setup: [words("set_temperature", { value: 1 }), words("set_text", { text: "The old sailor" })],
+    ask: "At temperature 0, how many of these words can still be picked?",
+    options: ["All of them", "The top three", "Only one"],
+    answer: "Only one",
+    reveal: [words("set_temperature", { value: 0 })],
+    why: "At 0 it always takes the word at the top, so the same start gives the same sentence every time.",
   },
 ];
 
