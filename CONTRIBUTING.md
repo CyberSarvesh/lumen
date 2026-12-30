@@ -21,6 +21,7 @@ Before you write any code, comment on the issue asking for it to be assigned to 
 | Fix or add ideas in a subject | `data/packs/*.cypher`, `data/seed.cypher` | to know the subject |
 | **Write a ready-made lesson** | [one file of text and questions](docs/ready-made-lessons.md) | to know the topic, and copy a file |
 | Add an instrument | [three files in a new folder](docs/build-an-instrument.md) | TypeScript and React |
+| Add a kind of drawing | [one section of a guide](#add-a-kind-of-drawing), one reader and one picture | TypeScript and React |
 | Change the app | `src/`, `src-tauri/` | TypeScript, or Rust |
 
 A wrong fact or a wrong "you need this before that" is a real bug. Please report it even if you do not want to fix it.
@@ -82,6 +83,24 @@ An instrument is part of the app and the tutor can drive it. If you want a game,
 | `WaveLab.tsx` | the controls and the picture; bigger pictures go in `drawing/` |
 
 Keep **one** `.tsx` file directly in the folder, since that is the one loaded; put others in `drawing/`. Test the model (see `src/lib/__tests__/waves.test.ts`), use theme colours so it reads in light and dark, and say in the instrument what it simplifies.
+
+## Add a kind of drawing
+
+A drawing is something the tutor can put in any reply or note, on any topic: a molecule, a circuit, a 3D graph. The tutor writes a few lines of JSON, and Lumen does the rest.
+
+1. **The guide.** Add a section to [`data/drawings.md`](data/drawings.md): when to use it, how to write it, and an example. This is all the tutor knows, so keep it short. The first example goes along with every request, so keep that one under 400 letters.
+2. **The reader and the maths**, in `src/lib/`. Turn the JSON into something exact, or say in plain words what is wrong: that message goes back to the model, which tries again. `src/lib/forces.ts` is a good one to copy.
+3. **The picture**, in `src/components/`. It has to work with a mouse, with keys and on a phone.
+4. **Join it up** in `src/lib/visual.ts` and `src/components/Visual.tsx`. The tests tell you what you missed.
+
+**Never show a number the model gave you as if it were a result.** Ask it for the setting, and work the answer out. `forces` takes the mass and the slope, not the friction.
+
+Then see whether models can use it, if you have a Gemini key. Add a request or two to [`data/grading/draw.json`](data/grading/draw.json), and run:
+
+```bash
+cargo run --manifest-path src-tauri/Cargo.toml --bin lumen-cli -- draw-check --out drawings.json
+node scripts/check-drawings.mjs drawings.json
+```
 
 ## No API key? Simulating is fine
 

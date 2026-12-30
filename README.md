@@ -81,7 +81,13 @@ Launch a ball, change its speed, angle, height and gravity, and watch the two pa
 
 **Predict what happens**, under each one, asks for your guess before it runs. A guess is only for you: it is never graded, and never changes your map.
 
-For topics without a built-in instrument, the tutor can build a running simulation, graph, geometry, circuit or field inside its reply.
+**And it can draw almost anything else.** Inside a reply or a note, the tutor can put any of 17 kinds of live drawing: graphs, geometry, simulations, circuits, fields, algorithms step by step, and these four. It only says *what* to draw. Lumen works out the numbers itself: the angles, slopes, forces and eigenvectors.
+
+| A molecule to turn | A 3D graph, with its slopes |
+|:---:|:---:|
+| <img src="docs/media/draw-molecule.webp" alt="Caffeine as balls and sticks, with its formula" width="100%"> | <img src="docs/media/draw-surface.webp" alt="A saddle surface in 3D, with a point on it, the slope each way and the gradient" width="100%"> |
+| **What a matrix does to the plane** | **The forces on a block** |
+| <img src="docs/media/draw-matrix.webp" alt="A grid moved by a matrix, with its eigenvectors as dashed lines" width="100%"> | <img src="docs/media/draw-forces.webp" alt="A block on a slope with its weight, friction and the push of the surface, and sliders" width="100%"> |
 
 **Chemistry: reaction rate and equilibrium**
 

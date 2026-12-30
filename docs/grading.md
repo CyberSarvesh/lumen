@@ -41,6 +41,19 @@ With Gemini (`gemini-3.5-flash`), one run each.
 - **Whether a recorded mix-up is the expected one is checked by looking for words in it.** We also read all 23 ourselves.
 - **It tests one answer at a time**, not a whole lesson, and not whether the teaching helps. Only real learners can show that.
 
+## How well it draws
+
+A separate check, on 30 December 2026: 20 plain requests for a picture, such as "Draw the forces on a 2 kg block on a 30 degree slope". Each reply is read by the same code that draws it on your screen. Before and after are the same requests. The new version could draw four more kinds of thing, and eight of the 20 requests ask for those.
+
+| Drawn, readable, and the right kind | Before | After |
+|---|---|---|
+| `gemini-3.5-flash` | 12 of 20 | **20 of 20** |
+| `gemini-3.5-flash-lite`, a cheaper model, two runs after | 12 of 20 | **19 and 20 of 20** |
+
+The one miss was a polar curve written in a way Lumen couldn't read. It can now, which we haven't counted here. We also ran the answers above again with this version: 22 of 23 mix-ups found and none invented. The other one was recorded in different words from the ones we look for.
+
+We wrote these requests ourselves, and they are plain ones. Whether a drawing suits the lesson is something only a person can judge. The requests are in [`draw.json`](../data/grading/draw.json).
+
 ## When it gets you wrong
 
 <img src="media/why.webp" alt="A mix-up on Derivative, showing the question that was asked and the learner's own answer" width="100%">
