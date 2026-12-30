@@ -2,6 +2,7 @@
 // still or a short film. Drawn on this computer; nothing here touches a network.
 import type { ConceptNode, GraphEdge } from "../types/lumen";
 import { LIT } from "./graphMath";
+import { SITE } from "./sendLink";
 import { layoutConcepts, readPalette, rgba, temperature, type Layout, type Palette } from "./light";
 
 export type PictureShape = "tall" | "wide";
@@ -13,7 +14,7 @@ export const SHAPES: Record<PictureShape, { w: number; h: number; label: string 
 const UI = '"Instrument Sans Variable", system-ui, sans-serif';
 const SERIF = '"Newsreader Variable", Georgia, serif';
 /** Where someone who sees the picture can find the app. */
-const HOME = "github.com/CyberSarvesh/lumen";
+const HOME = SITE.replace("https://", "");
 const FILAMENT = "M10.5 20.5c1.6-5 3-5 3.9-2.4.9 2.6 2.3 2.6 3.2 0 .9-2.6 2.3-2.6 3.2 0 .6 1.6 1.2 2.4 2.7 2.4";
 
 interface Box {
@@ -47,9 +48,9 @@ export function pictureScene(concepts: ConceptNode[], edges: GraphEdge[]): Scene
 
 export const countLit = (masteries: Iterable<number>) => [...masteries].filter((v) => v >= LIT).length;
 
-/** "24 of 78" and "ideas are lit"; one subject says which. */
+/** "24 of 100" and "ideas are lit"; one subject says which. */
 export function pictureTitle(lit: number, total: number, subject?: string | null): [string, string] {
-  return [`${lit} of ${total}`, `${subject ? `${subject} ` : ""}ideas are lit`];
+  return [`${lit} of ${total}`, `${subject ? `${subject} ` : ""}ideas ${lit === 1 ? "is" : "are"} lit`];
 }
 
 /** The box a picture has to show, in map units: the whole dial, or one subject's own arc. */

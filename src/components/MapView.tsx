@@ -480,7 +480,7 @@ export const MapView: React.FC<MapViewProps> = ({
               <span>
                 {lit} of {graph.concepts.length}
               </span>{" "}
-              ideas are lit
+              ideas {lit === 1 ? "is" : "are"} lit
             </>
           )}
         </h1>

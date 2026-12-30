@@ -1,13 +1,15 @@
 // Find my starting sky: a few questions beside a dark sky, which lights as you
 // answer. No marks: the stars say it.
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, ImageDown, X } from "lucide-react";
 import type { FullGraphResponse } from "../types/lumen";
+import type { Growth } from "../lib/growth";
 import { analyse, LIT } from "../lib/graphMath";
 import { layoutConcepts, masteryColor } from "../lib/light";
 import { RichMarkdown } from "../lib/markdown";
 import { darkMap, FIRST, HOW_MANY, levelsFrom, mixUpsIn, nextQuestion, summary, type Level, type Placed } from "../lib/placement";
 import { SUBJECTS } from "../lib/subjects";
+import { ShareSky } from "./ShareSky";
 import { SubjectIcon } from "./SubjectIcon";
 
 /** The whole map, small: what has been lit so far. */
@@ -63,9 +65,12 @@ export const FindSky: React.FC<{
   const [so, setSo] = useState<Placed[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The sky they found, as a picture to keep or send. */
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (sharing) return; // Escape is the picture's while it is open.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || busy) return;
       e.preventDefault();
@@ -74,7 +79,7 @@ export const FindSky: React.FC<{
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [busy, onClose]);
+  }, [busy, sharing, onClose]);
 
   const levels = useMemo(() => levelsFrom(a, so), [a, so]);
   const mixUps = useMemo(() => mixUpsIn(so), [so]);
@@ -90,6 +95,7 @@ export const FindSky: React.FC<{
   const got = pausing ? (so[0].said === null ? "unsure" : so[0].said !== first!.question.answer ? "wrong" : so[0].sure ? "right" : "guessed") : null;
 
   return (
+    <>
     <div className="find-sky" role="dialog" aria-modal="true" aria-labelledby="find-sky-title">
       <button type="button" className="icon-btn find-sky-close" onClick={onClose} disabled={busy} aria-label="Close">
         <X size={18} />
@@ -172,6 +178,7 @@ export const FindSky: React.FC<{
             replaces={replaces}
             busy={busy}
             error={error}
+            onShare={() => setSharing(true)}
             onShow={() => {
               setBusy(true);
               setError(null);
@@ -184,12 +191,16 @@ export const FindSky: React.FC<{
         )}
       </div>
     </div>
+    {sharing && <ShareSky graph={darkMap(graph, levels)} growth={NO_GROWTH} subject={null} onClose={() => setSharing(false)} />}
+    </>
   );
 };
 
+/** Found just now: there is nothing to play back yet. */
+const NO_GROWTH: Growth = { start: new Map(), steps: [] };
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: string[]; look: string[]; replaces?: boolean; busy: boolean; error: string | null; onShow: () => void }> = ({
+const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: string[]; look: string[]; replaces?: boolean; busy: boolean; error: string | null; onShow: () => void; onShare: () => void }> = ({
   graph,
   levels,
   mixUps,
@@ -198,6 +209,7 @@ const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: strin
   busy,
   error,
   onShow,
+  onShare,
 }) => {
   const { lit, of, ready } = useMemo(() => summary(darkMap(graph), levels), [graph, levels]);
   return (
@@ -223,9 +235,16 @@ const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: strin
           {error}
         </p>
       )}
-      <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={onShow}>
-        Show me my sky <ArrowRight size={15} aria-hidden="true" />
-      </button>
+      <div className="find-sky-do">
+        <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={onShow}>
+          Show me my sky <ArrowRight size={15} aria-hidden="true" />
+        </button>
+        {lit > 0 && (
+          <button type="button" className="btn" disabled={busy} onClick={onShare}>
+            <ImageDown size={15} aria-hidden="true" /> Share my sky
+          </button>
+        )}
+      </div>
     </>
   );
 };

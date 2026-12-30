@@ -4330,6 +4330,10 @@ input[type="range"]:disabled {
   flex: none;
 }
 
+.share-send {
+  grid-column: 1 / -1;
+}
+
 .share-film {
   position: relative;
   grid-column: 1 / -1;
@@ -8525,6 +8529,11 @@ mark.find {
   animation: chover-in 300ms var(--ease) both;
 }
 
+/* The picture of a sky just found opens over it. */
+.find-sky + .modal-backdrop {
+  z-index: 86;
+}
+
 .find-sky-close {
   position: absolute;
   top: 20px;
@@ -10397,4 +10406,13 @@ mark.find {
 .se-text { fill: var(--text-soft); font: 500 12px var(--font-ui); }
 @media (prefers-reduced-motion: reduce) {
   .se-soil, .se-beetle { transition: none; }
+}
+
+/* Share, on a phone: the picture above, what to do with it below. */
+@media (max-width: 720px) {
+  .share { grid-template-columns: minmax(0, 1fr); width: 94vw; overflow-y: auto; }
+  .share-stage, .share-stage.is-wide { width: auto; height: 42vh; padding: 18px 18px 12px; }
+  .share-stage.is-wide { height: auto; }
+  .share-side { gap: 14px; padding: 16px 20px 22px; overflow: visible; }
+  .share .btn { min-height: 44px; }
 }

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Film, ImageDown, X } from "lucide-react";
+import { Copy, Film, ImageDown, Send, X } from "lucide-react";
 import type { FullGraphResponse } from "../types/lumen";
 import { api, isTauriRuntime } from "../lib/tauri";
 import { canReplay, type Growth } from "../lib/growth";
 import { SHAPES, drawPicture, pictureScene, type PictureShape } from "../lib/skyPicture";
 import { filmMs, filmType, recordFilm } from "../lib/skyFilm";
+import { canSendPictures, send } from "../lib/sendLink";
 import { SlidingThumb } from "./SlidingThumb";
 
 const NAME_KEY = "lumen.shareName";
@@ -34,6 +35,7 @@ export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onCl
   const [note, setNote] = useState<{ text: string; saved?: boolean; bad?: boolean } | null>(null);
   const stop = useRef<AbortController | null>(null);
   const scene = useMemo(() => pictureScene(graph.concepts, graph.edges), [graph]);
+  const canSend = useMemo(() => !isTauriRuntime() && canSendPictures(), []);
   const canFilm = canReplay(growth) && filmType() !== null;
   const { w, h } = SHAPES[shape];
 
@@ -146,7 +148,23 @@ export const ShareSky: React.FC<ShareSkyProps> = ({ graph, growth, subject, onCl
             />
           </label>
           <div className="share-do">
-            <button type="button" className="btn btn-primary" autoFocus disabled={!!busy} onClick={() => attempt("picture", async () => save(await png(), "png"))}>
+            {canSend && (
+              <button
+                type="button"
+                className="btn btn-primary share-send"
+                disabled={!!busy}
+                onClick={() =>
+                  attempt("picture", async () => {
+                    const files = [new File([await png()], `lumen-${stamp()}.png`, { type: "image/png" })];
+                    const how = await send({ title: "My sky in Lumen", text: "My map of what I understand. Light your own:", files });
+                    if (how === "copied") setNote({ text: "The picture couldn't be sent from here. The link to Lumen is copied." });
+                  })
+                }
+              >
+                <Send size={15} /> Send it to someone
+              </button>
+            )}
+            <button type="button" className={canSend ? "btn" : "btn btn-primary"} autoFocus disabled={!!busy} onClick={() => attempt("picture", async () => save(await png(), "png"))}>
               <ImageDown size={16} /> Save picture
             </button>
             <button
