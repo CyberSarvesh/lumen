@@ -41,6 +41,14 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
   { idea: "matrix-multiplication", prompt: "You multiply a $2 \\times 3$ matrix by a $3 \\times 4$ matrix. What size is the result?", options: ["$3 \\times 3$", "$2 \\times 4$", "It can't be done"], answer: "$2 \\times 4$" },
   { idea: "expectation", prompt: "A game pays $10$ half of the time, and nothing the other half. What does it pay on average?", options: ["$10$", "$5$", "$2.5$"], answer: "$5$" },
   { idea: "logarithm", prompt: "What is $\\log_{10} 1000$?", options: ["$3$", "$100$", "$30$"], answer: "$3$" },
+  {
+    idea: "probability",
+    prompt: "An ordinary coin lands on heads five times in a row. What is the sixth flip likely to be?",
+    options: ["Tails, because it's due", "Heads, because it's on a roll", "Either, just as likely"],
+    answer: "Either, just as likely",
+    trap: "Tails, because it's due",
+    mixUp: "After a run of heads, tails becomes more likely.",
+  },
   // physics
   {
     idea: "acceleration",

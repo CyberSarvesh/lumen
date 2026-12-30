@@ -4,6 +4,7 @@ import { conceptId } from "../growMap";
 import { balance } from "./balance";
 import { corkOnWater } from "./corkOnWater";
 import { freefall } from "./freefall";
+import { isTailsDue } from "./isTailsDue";
 import { moreTraining } from "./moreTraining";
 import { nextWord } from "./nextWord";
 import { plantsBreathe } from "./plantsBreathe";
@@ -14,7 +15,7 @@ import type { Say, WrittenLesson } from "./types";
 
 export type { Say, Show, Step, WrittenLesson } from "./types";
 
-export const LESSONS: readonly WrittenLesson[] = [slope, freefall, corkOnWater, nextWord, soundsSure, stepSize, moreTraining, balance, plantsBreathe];
+export const LESSONS: readonly WrittenLesson[] = [slope, isTailsDue, freefall, corkOnWater, nextWord, soundsSure, stepSize, moreTraining, balance, plantsBreathe];
 
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 export const lessonFor = (idea: string) => LESSONS.find((l) => l.idea === idea);
