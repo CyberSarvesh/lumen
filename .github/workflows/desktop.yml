@@ -1,0 +1,57 @@
+name: Mac and Linux
+
+# Started by hand, from the Actions tab. It makes copies of the app to try, kept
+# for two weeks on the run's page. Nothing is released. Windows is built and tried
+# on a real computer instead.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac (Apple chip)
+            os: macos-latest
+            bundles: dmg
+          # An older Ubuntu, so the result also runs on newer systems.
+          - name: Linux
+            os: ubuntu-22.04
+            bundles: deb,appimage
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: What Tauri needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev libssl-dev libxdo-dev patchelf file
+      - run: npm ci
+      - run: npm test
+      # Signed for this computer only ("-"): without that a Mac with an Apple chip won't open it at all.
+      - run: npm run tauri build -- --bundles ${{ matrix.bundles }} --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+      # Worth knowing, but some need a keychain, which these machines may not have.
+      - name: Rust tests
+        continue-on-error: true
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lumen-${{ runner.os }}-untested
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

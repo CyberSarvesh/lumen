@@ -230,7 +230,7 @@ It is off until you turn it on. An app can't set a score: it has to send the que
 When running from source, build the helper once first: `cargo build --manifest-path src-tauri/Cargo.toml --bin lumen-cli`.
 
 > [!NOTE]
-> Lumen has been built and run on **Windows**. The only installer target configured is the Windows one (NSIS). macOS and Linux have not been tested.
+> Lumen has been built and run on **Windows**. The only installer target configured is the Windows one (NSIS). macOS and Linux have not been tested. If you have one, you can help: run the **Mac and Linux** workflow in the Actions tab of your fork, try the app it makes, and [say what happened](https://github.com/CyberSarvesh/lumen/issues/new/choose).
 
 ## ⏱️ A five-minute tour
 
