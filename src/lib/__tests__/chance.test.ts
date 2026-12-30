@@ -46,8 +46,11 @@ describe("what the lesson and the guesses say about it", () => {
     expect(s.after).toEqual({ heads: 84, tails: 85 });
     expect(Math.abs(heads(s) - 0.5)).toBeLessThan(0.01);
     expect(heads(thrown("coin", 10))).toBeCloseTo(0.7, 9);
+    const lead = (x: State) => x.counts[1] - x.counts[0];
+    expect([lead(thrown("coin", 10)), lead(s)]).toEqual([4, 52]);
     // The hundred shown does have five heads in a row, near enough the end to be seen.
     const hundred = thrown("coin", 100);
+    expect(hundred.after).toEqual({ heads: 0, tails: 2 });
     expect(hundred.last.join("")).toMatch(/11111./);
     // A run of five heads in 100 flips, worked out exactly.
     let runs = [1, 0, 0, 0, 0, 0];

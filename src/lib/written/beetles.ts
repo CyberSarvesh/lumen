@@ -1,6 +1,8 @@
 import type { Show, WrittenLesson } from "./types";
 
 const lab = (action: string, args: Record<string, unknown> = {}): Show => ({ on: "selection_lab", action, args });
+/** The fire has been: dark ground, and the first beetles still on it. */
+const burnt = [lab("set_birds", { on: true }), lab("set_variety", { on: true }), lab("set_ground", { shade: "dark" })];
 
 export const beetles: WrittenLesson = {
   id: "nobody-changed",
@@ -18,7 +20,6 @@ export const beetles: WrittenLesson = {
   steps: [
     {
       text: "Beetles live on pale ground, and birds hunt them by sight. Most of the beetles are light. Then a fire leaves the ground **dark**, and it stays dark. Now the light ones are easy to see.\n\nThirty generations later, most of the beetles are dark.",
-      show: [lab("set_birds", { on: true }), lab("set_variety", { on: true }), lab("set_ground", { shade: "dark" })],
       ask: {
         kind: "mcq",
         prompt: "How did that happen?",
@@ -26,9 +27,9 @@ export const beetles: WrittenLesson = {
         answer: "The darker ones were caught less, and left more young",
         trap: "The beetles turned darker, because they had to",
       },
-      right: { text: "Yes. Watch it happen. A white dot marks a beetle that was here from the start. **None of them ever changes colour.** They are caught, one after another, and the gaps fill with young that take after whoever is left.", show: [lab("pass_generations", { count: 30 })] },
-      mixedUp: { text: "It is easy to put it that way. But watch the beetles themselves. A white dot marks one that was here from the start. **None of them ever changes colour**, however much it would help. They are caught, one after another, and the gaps fill with young that take after whoever is left.", show: [lab("pass_generations", { count: 30 })] },
-      wrong: { text: "These beetles can't hide, and there is a simpler way. Watch. A white dot marks a beetle that was here from the start. **None of them ever changes colour.** They are caught, one after another, and the gaps fill with young that take after whoever is left.", show: [lab("pass_generations", { count: 30 })] },
+      right: { text: "Yes. Watch it happen. A white dot marks a beetle that was here from the start. **None of them ever changes colour.** They are caught, one after another, and the gaps fill with young that take after whoever is left.", show: [...burnt, lab("pass_generations", { count: 30 })] },
+      mixedUp: { text: "It is easy to put it that way. But watch the beetles themselves. A white dot marks one that was here from the start. **None of them ever changes colour**, however much it would help. They are caught, one after another, and the gaps fill with young that take after whoever is left.", show: [...burnt, lab("pass_generations", { count: 30 })] },
+      wrong: { text: "These beetles can't hide, and there is a simpler way. Watch. A white dot marks a beetle that was here from the start. **None of them ever changes colour.** They are caught, one after another, and the gaps fill with young that take after whoever is left.", show: [...burnt, lab("pass_generations", { count: 30 })] },
     },
     {
       text: "Now the same dark ground and the same birds. But this time all the beetles are **exactly alike**, and their young are perfect copies. They need to be dark just as badly.",

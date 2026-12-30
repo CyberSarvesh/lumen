@@ -37,8 +37,8 @@ export const isTailsDue: WrittenLesson = {
         options: ["The early heads were swamped by thousands of ordinary flips", "Tails came up more often for a while, to make up for it", "The coin wore down evenly"],
         answer: "The early heads were swamped by thousands of ordinary flips",
       },
-      right: { text: "Yes. Four heads too many is a lot among ten flips, and next to nothing among 5,000. Nothing was put right. It just stopped mattering." },
-      wrong: { text: "Nothing was put right, and nothing changed about the coin. Four heads too many is a lot among ten flips, and next to nothing among 5,000. The early luck was swamped." },
+      right: { text: "Yes. After ten flips there were 4 more heads than tails. After 5,000 there were 52 more, so nothing was paid back. But 4 in ten is a lot, and 52 in 5,000 is about 1%. The early luck just stopped mattering." },
+      wrong: { text: "Nothing was paid back, and nothing changed about the coin. After ten flips there were 4 more heads than tails, and after 5,000 there were 52 more. But 4 in ten is a lot, and 52 in 5,000 is about 1%. The early luck was swamped." },
     },
     {
       text: "Five heads in a row still feels strange. So here's a guess to make: somebody flips a coin **100 times**, and starts again if you ask.",
@@ -48,8 +48,8 @@ export const isTailsDue: WrittenLesson = {
         options: ["About 1 time in 30", "About 8 times in 10", "About half the time"],
         answer: "About 8 times in 10",
       },
-      right: { text: "Yes, about 81% of the time. Here is one such hundred. A ring marks a flip that came right after five heads.\n\nReal luck has more runs in it than people expect. Ask someone to make up 100 flips, and they'll hardly dare write five the same.", show: [coin("set_experiment", { kind: "coin" }), coin("throw_it", { times: 100 })] },
-      wrong: { text: "It's about 8 times in 10. Five in a row from one try is rare, 1 in 32, but 100 flips give it nearly a hundred places to start. Here is one such hundred.\n\nReal luck has more runs in it than people expect. Ask someone to make up 100 flips, and they'll hardly dare write five the same.", show: [coin("set_experiment", { kind: "coin" }), coin("throw_it", { times: 100 })] },
+      right: { text: "Yes, about 81% of the time. Here is one such hundred. A ring marks a flip that came right after five heads. There are only two here, and both are tails, but two are far too few to mean anything. Over 5,000 flips it was 84 and 85.\n\nReal luck has more runs in it than people expect. Ask someone to make up 100 flips, and they'll hardly dare write five the same.", show: [coin("set_experiment", { kind: "coin" }), coin("throw_it", { times: 100 })] },
+      wrong: { text: "It's about 8 times in 10. Five in a row from one try is rare, 1 in 32, but 100 flips give it nearly a hundred places to start. Here is one such hundred. A ring marks a flip that came right after five heads. There are only two here, and both are tails, but two are far too few to mean anything. Over 5,000 flips it was 84 and 85.\n\nReal luck has more runs in it than people expect. Ask someone to make up 100 flips, and they'll hardly dare write five the same.", show: [coin("set_experiment", { kind: "coin" }), coin("throw_it", { times: 100 })] },
     },
     {
       text: "Last one. In a lottery, number 17 hasn't been drawn for a whole year. A friend says: *“Play 17, it has to come soon.”*",

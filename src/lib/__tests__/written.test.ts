@@ -133,3 +133,10 @@ describe("running a lesson", () => {
     expect(inWritten([turn(3, true), { ...turn(4), checkCard: undefined }])?.done).toBe(true);
   });
 });
+
+describe("not giving it away", () => {
+  // These say on their own face what the first question asks.
+  it("keeps instruments that answer the first question off the page until it is answered", () => {
+    for (const id of ["what-a-wave-carries", "nobody-changed", "does-it-look-it-up", "sounding-sure"]) expect(LESSONS.find((l) => l.id === id)!.steps[0].show ?? []).toEqual([]);
+  });
+});

@@ -62,12 +62,12 @@ const SelectionLab: React.FC<ComponentProps> = (props) => {
   const { ground, birds, variety, round, left, caught, note, means } = state;
   const busy = left > 0;
 
-  // Caught, a moment to see it, then the young. A long run goes quickly, and slows down for its end.
+  // Caught, a moment to see it, then the young. Slowly while any of the first beetles are left to watch, then quickly, and slowly again at the end.
   useEffect(() => {
     if (!busy) return;
-    const id = setTimeout(() => setState((s) => (s.caught ? breed(s) : hunt(s))), (caught ? 380 : 220) * (left > 4 ? 0.25 : 1));
+    const id = setTimeout(() => setState((s) => (s.caught ? breed(s) : hunt(s))), (caught ? 380 : 220) * (state.beetles.some((b) => b.born === 0) ? 2 : left > 4 ? 0.25 : 1));
     return () => clearTimeout(id);
-  }, [busy, caught, round, left, setState]);
+  }, [busy, caught, round, left, state.beetles, setState]);
 
   useEffect(() => {
     const s = latest.current;

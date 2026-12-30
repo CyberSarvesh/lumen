@@ -20,8 +20,7 @@ export const corkOnWater: WrittenLesson = {
   ],
   steps: [
     {
-      text: "A cork floats on a lake, on a day with no wind. Waves come from a passing boat, moving to the right. In a moment I'll set them going.",
-      show: one,
+      text: "A cork floats on a lake, on a day with no wind. Waves come from a passing boat, moving to the right.",
       ask: {
         kind: "predict",
         prompt: "After ten waves have gone by, where is the cork?",
@@ -29,9 +28,9 @@ export const corkOnWater: WrittenLesson = {
         answer: "About where it started",
         trap: "Carried along to the right with the waves",
       },
-      right: { text: "Yes. Follow the marked top: it goes right across. The cork goes up, down, up, down, and stays in its place.\n\nThe water under it does the same.", show: [waves("play")] },
-      mixedUp: { text: "It looks as if everything is moving to the right. But follow the marked top, and then the cork. The top goes right across. The cork goes up, down, up, down, and stays in its place.\n\nThe water under it does the same.", show: [waves("play")] },
-      wrong: { text: "Neither way. Follow the marked top: it goes right across. The cork goes up, down, up, down, and stays in its place.\n\nThe water under it does the same.", show: [waves("play")] },
+      right: { text: "Yes. Here is a cork, with waves going by. Follow the marked top: it goes right across. The cork goes up, down, up, down, and stays in its place.\n\nThe water under it does the same.", show: [...one, waves("play")] },
+      mixedUp: { text: "It looks as if everything moves along. Here is a cork, with waves going by. Follow the marked top, and then the cork. The top goes right across. The cork goes up, down, up, down, and stays in its place.\n\nThe water under it does the same.", show: [...one, waves("play")] },
+      wrong: { text: "Neither way. Here is a cork, with waves going by. Follow the marked top: it goes right across. The cork goes up, down, up, down, and stays in its place.\n\nThe water under it does the same.", show: [...one, waves("play")] },
     },
     {
       text: "Each bit of water swings about its own place, like a weight on a spring. That's a **harmonic oscillator**. Its neighbour does the same a moment later, and the next one a moment after that.",
