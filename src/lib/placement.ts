@@ -106,6 +106,8 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
     trap: "It has checked the date",
     mixUp: "If a chatbot sounds sure, its answer is right.",
   },
+  { idea: "attention", prompt: "“The dog left the ball because it was flat.” How can a language model tell what “it” is?", options: ["It takes the nearest thing before it", "It was given a rule for “it”", "It weighs every other word, and “flat” points to the ball"], answer: "It weighs every other word, and “flat” points to the ball" },
+  { idea: "test-data", prompt: "Why are some examples kept aside while a model trains?", options: ["To see how it does on ones it never learned from", "To make training faster", "In case the others get lost"], answer: "To see how it does on ones it never learned from" },
   { idea: "ai-bias", prompt: "A program that picks job applicants learned from past hiring, which was unfair. What will it probably do?", options: ["Be fair, because it is a computer", "Pick at random", "Repeat the unfairness"], answer: "Repeat the unfairness" },
   {
     idea: "learning-rate",
