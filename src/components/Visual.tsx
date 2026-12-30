@@ -15,6 +15,8 @@ import { TrialsVisual } from "./TrialsVisual";
 import { StepsVisual } from "./StepsVisual";
 import { RedrawingContext } from "../lib/redrawing";
 import { CircuitVisual } from "./CircuitVisual";
+import { ForcesVisual } from "./ForcesVisual";
+import { MatrixVisual } from "./MatrixVisual";
 import { InViewContext, useOnScreen } from "./simKit";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
@@ -60,6 +62,10 @@ const Drawn: React.FC<{ spec: VisualSpec }> = ({ spec: s }) => {
         <GeometryVisual spec={s} />
       ) : s.type === "circuit" ? (
         <CircuitVisual spec={s} />
+      ) : s.type === "matrix" ? (
+        <MatrixVisual spec={s} />
+      ) : s.type === "forces" ? (
+        <ForcesVisual spec={s} />
       ) : s.type === "steps" ? (
         <StepsVisual spec={s} />
       ) : s.type === "trials" ? (

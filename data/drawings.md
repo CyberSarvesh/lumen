@@ -136,3 +136,37 @@ The battery plus side is its "a" end. Parts: battery (v), resistor (r), bulb (r)
 ```json
 {"type":"circuit","nodes":{"a":[0,0],"b":[4,0],"c":[4,2.5],"d":[0,2.5]},"parts":[{"kind":"battery","a":"d","b":"a","v":9},{"kind":"resistor","a":"a","b":"b","r":"R"},{"kind":"bulb","a":"b","b":"c","r":40},{"kind":"switch","a":"c","b":"d","closed":true}],"ground":"a","params":[{"name":"R","min":1,"max":200,"value":20}]}
 ```
+
+## matrix
+What a 2 by 2 matrix does to the plane: the grid moves, with areas and eigenvectors
+
+"matrix" is given by rows. The app works out the determinant and the eigenvectors, and the learner can drag where the basis arrows land. "eigen": true shows the directions that keep their line. "vector": [1,2] is followed through it. "then" is a second matrix applied after the first, to show a product.
+
+```json
+{"type":"matrix","matrix":[[2,1],[1,2]],"eigen":true}
+```
+
+```json
+{"type":"matrix","matrix":[[1,1],[0,1]],"then":[[0,-1],[1,0]],"vector":[1,1]}
+```
+
+## forces
+The forces on one object: a block on a slope or floor, something hanging, or your own list
+
+Give the setting, not the forces: the app works out weight, the push of the surface, friction, the total and the acceleration, and gives sliders. setup is slope (angle, mass, mu, push up the slope), flat (mass, mu, push, pushAngle above level) or hanging (mass, ropes: one or two angles above level). mu is the friction coefficient, 0 to 1. g defaults to 9.8. For anything else give "forces" with sizes in newtons and angles in degrees (0 right, 90 up).
+
+```json
+{"type":"forces","setup":"slope","object":"block","angle":30,"mass":2,"mu":0.3}
+```
+
+```json
+{"type":"forces","setup":"flat","object":"crate","mass":10,"mu":0.3,"push":40}
+```
+
+```json
+{"type":"forces","setup":"hanging","object":"sign","mass":5,"ropes":[30,60]}
+```
+
+```json
+{"type":"forces","object":"plane","mass":1000,"forces":[{"name":"Lift","size":9800,"angle":90},{"name":"Weight","size":9800,"angle":270},{"name":"Thrust","size":5000,"angle":0},{"name":"Drag","size":2000,"angle":180}]}
+```

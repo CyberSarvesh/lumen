@@ -10452,3 +10452,42 @@ mark.find {
   input[type="range"] { height: 34px; background-size: 100% 4px; background-position: center; background-repeat: no-repeat; }
   input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
 }
+
+/* Drawings: a matrix moving the plane */
+.lumen-visual .mt-svg { overflow: hidden; border-radius: 10px; background: var(--canvas-bg); touch-action: pan-y; }
+.lumen-visual .mt-still { fill: none; stroke: var(--canvas-grid); stroke-width: 1; }
+.lumen-visual .mt-moved { fill: none; stroke: color-mix(in srgb, var(--canvas-curve) 45%, transparent); stroke-width: 1; }
+.lumen-visual .mt-axes { fill: none; stroke: var(--canvas-axis); stroke-width: 1.8; }
+.lumen-visual .mt-square { fill: color-mix(in srgb, var(--k3500) 26%, transparent); stroke: var(--k3500); stroke-width: 1.2; }
+.lumen-visual .mt-eigen { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-dasharray: 7 5; }
+.lumen-visual .mt-arrow { stroke-width: 3; }
+.lumen-visual .mt-head { stroke: none; }
+.lumen-visual .mt-ghost { opacity: 0.35; }
+.lumen-visual text.mt-name { stroke: var(--canvas-bg); stroke-width: 4px; paint-order: stroke; font: italic 600 17px var(--font-text); }
+.lumen-visual .mt-grip { fill: transparent; cursor: grab; touch-action: none; }
+.lumen-visual .mt-grip:hover, .lumen-visual .mt-grip:focus-visible { stroke: var(--text); stroke-width: 1.5; outline: none; }
+.mt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 0.6rem; color: var(--text-soft); font-size: 0.85rem; }
+.mt-table { display: inline-grid; grid-template-columns: auto auto; gap: 1px 14px; padding: 3px 10px; border: solid var(--text-soft); border-width: 0 1.5px; border-radius: 9px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.mt-slide { flex: 1 1 160px; }
+.lv-check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; }
+
+/* Drawings: the forces on one object */
+.lumen-visual .fo-hill { fill: color-mix(in srgb, var(--text-faint) 12%, transparent); }
+.lumen-visual .fo-ground { stroke: var(--canvas-axis); stroke-width: 2; }
+.lumen-visual .fo-rope { stroke: var(--text-faint); stroke-width: 2; }
+.lumen-visual .fo-block { fill: var(--surface-raised); stroke: var(--line-strong); stroke-width: 1.5; }
+.lumen-visual .fo-force line { stroke-width: 3.4; }
+.lumen-visual .fo-net { opacity: 0.38; }
+.lumen-visual .fo-net line { stroke-width: 8; }
+.lumen-visual .fo-net path { stroke-width: 6; stroke-linejoin: round; }
+.lumen-visual .fo-part line { stroke-width: 2; stroke-dasharray: 5 4; }
+.lumen-visual .fo-force path, .lumen-visual .fo-part path { stroke: none; }
+.lumen-visual .fo-force text, .lumen-visual .fo-part text { stroke: var(--canvas-bg); stroke-width: 4px; paint-order: stroke; font: 600 13px var(--font-ui); }
+.lumen-visual .fo-part text { font-weight: 500; font-size: 12px; }
+.lumen-visual .fo-middle { fill: var(--text); }
+.lumen-visual .fo-angle { fill: var(--text-soft); font: 500 13px var(--font-ui); }
+@media (max-width: 720px) {
+  .lumen-visual .fo-force text, .lumen-visual .fo-part text, .lumen-visual .fo-angle { font-size: 21px; }
+  .lumen-visual text.mt-name { font-size: 28px; }
+}
+.fo-key { display: inline-block; width: 26px; height: 9px; border-radius: 3px; background: var(--text); opacity: 0.3; }
