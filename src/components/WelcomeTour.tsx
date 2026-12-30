@@ -2,7 +2,7 @@
 // thing it explains. Shown once (lumen.toured); the palette can replay it.
 import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
-export const TOURED_KEY = "lumen.toured";
+import { TOURED_KEY } from "../lib/toured";
 
 interface Stop {
   target: string | null;

@@ -27,10 +27,10 @@ import { PluginRooms, type Picked } from "./components/PluginRooms";
 import { usePlugins } from "./components/usePlugins";
 import { PLUGIN_ICONS } from "./components/pluginIcons";
 import { MapView } from "./components/MapView";
-import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
+import type { SettingsSection } from "./components/SettingsModal";
 import { normalizeCheckCard } from "./lib/checkCard";
 import { TitleBar } from "./components/TitleBar";
-import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
+import type { PaletteAction } from "./components/CommandPalette";
 import type { CheckAnswer } from "./components/CheckCard";
 import { demoLesson } from "./lib/demoLesson";
 import { clearPreviewHistory, recordPreviewPoint } from "./lib/history";
@@ -59,14 +59,16 @@ const AddPlugin = lazy(() => import("./components/AddPlugin").then((m) => ({ def
 const MakePack = lazy(() => import("./components/MakePack").then((m) => ({ default: m.MakePack })));
 const FindSky = lazy(() => import("./components/FindSky").then((m) => ({ default: m.FindSky })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
-import { TOURED_KEY, WelcomeTour } from "./components/WelcomeTour";
-import { StartChooser } from "./components/StartChooser";
+const SettingsModal = later(() => import("./components/SettingsModal").then((m) => m.SettingsModal));
+const CommandPalette = later(() => import("./components/CommandPalette").then((m) => m.CommandPalette));
+const WelcomeTour = later(() => import("./components/WelcomeTour").then((m) => m.WelcomeTour));
+const StartChooser = later(() => import("./components/StartChooser").then((m) => m.StartChooser));
+const BringNotes = later(() => import("./components/BringNotes").then((m) => m.BringNotes));
+const MapDocument = later(() => import("./components/MapDocument").then((m) => m.MapDocument));
 import { darkSky, forgetDemo } from "./lib/demo";
 import { blocking, loadMySky, saveMySky, setLiveMixUps, skyOf, withMixUps } from "./lib/mixUps";
 import { mixUpsIn, type Level, type Placed } from "./lib/placement";
 import { applyTheme, CUSTOM_KEY, LAUNCH_KEY, modeOf, savedChoice, THEMES, themeOf, type Choice } from "./lib/themes";
-import { BringNotes } from "./components/BringNotes";
-import { MapDocument } from "./components/MapDocument";
 import { lessonName, lessonTitle } from "./lib/lessonTitle";
 import { leftOff, type LeftOff } from "./lib/leftOff";
 import { lastShadow } from "./lib/lift";
@@ -76,8 +78,9 @@ import type { MisconceptionNode } from "./types/lumen";
 import { explainTutorError } from "./lib/tutorError";
 import { replayActions } from "./lib/replay";
 import type { LessonSummary } from "./lib/tauri";
-import { failedDrawings, replacementFor, swapDrawing } from "./lib/fences";
-import { RedrawingContext } from "./components/Visual";
+import { TOURED_KEY } from "./lib/toured";
+import { RedrawingContext } from "./lib/redrawing";
+import { later } from "./lib/later";
 
 
 /**
@@ -999,10 +1002,13 @@ export const App: React.FC = () => {
     const id = lessonIdRef.current;
     if (!unchecked?.saved || isStreaming || !id) return;
     setUnchecked(null);
-    const failed = failedDrawings(turnsRef.current.find((t) => t.id === unchecked.id)?.text ?? "").slice(0, MAX_REDRAWS);
-    if (failed.length === 0) return;
-    setRedrawing(new Set(failed.map((f) => f.body)));
+    const text = turnsRef.current.find((t) => t.id === unchecked.id)?.text ?? "";
+    if (!text.includes("```")) return;
     void (async () => {
+      // The rules for every drawing are a good part of the code: fetched only now.
+      const { failedDrawings, replacementFor, swapDrawing } = await import("./lib/fences");
+      const failed = failedDrawings(text).slice(0, MAX_REDRAWS);
+      setRedrawing(new Set(failed.map((f) => f.body)));
       for (const f of failed) {
         try {
           const after = replacementFor(f, await api.redrawDrawing(f.body, f.error));

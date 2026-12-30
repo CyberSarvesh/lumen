@@ -32,10 +32,12 @@ import { HEAD_W, PHONE_W, SkyCanvas, type Lens, type MapLayout, type Shadow, typ
 import { Inspector } from "./Inspector";
 import { Composer } from "./Composer";
 import { GrowBar } from "./GrowBar";
-import { ShareSky } from "./ShareSky";
 import { SlidingThumb } from "./SlidingThumb";
 import { SubjectIcon } from "./SubjectIcon";
 import { SUBJECTS } from "../lib/subjects";
+import { later } from "../lib/later";
+
+const ShareSky = later(() => import("./ShareSky").then((m) => m.ShareSky));
 
 interface MapViewProps {
   graph: FullGraphResponse;

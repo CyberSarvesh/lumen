@@ -1,7 +1,7 @@
 // Draws a ```visual block: function plots, charts, vectors and diagrams, all
 // interactive. The spec language lives in lib/visual.ts.
 
-import React, { createContext, useContext, useMemo, useRef, useState } from "react";
+import React, { useContext, useMemo, useRef, useState } from "react";
 import { layoutDiagram, niceTicks, normalize, type ChartSpec, type DiagramSpec, type FunctionSpec, type VectorsSpec, type VisualSpec } from "../lib/visual";
 import type { Params } from "../lib/expr";
 
@@ -13,13 +13,11 @@ import { GridVisual } from "./GridVisual";
 import { FieldVisual } from "./FieldVisual";
 import { TrialsVisual } from "./TrialsVisual";
 import { StepsVisual } from "./StepsVisual";
+import { RedrawingContext } from "../lib/redrawing";
 import { CircuitVisual } from "./CircuitVisual";
 import { InViewContext, useOnScreen } from "./simKit";
 import { COLORS, W, fmt, X, Y, invX, Axes, Legend, svgPoint, type Frame } from "./visualKit";
 
-
-/** Sources of the broken drawings a model is correcting right now. */
-export const RedrawingContext = createContext<ReadonlySet<string>>(new Set());
 
 export const CantDraw: React.FC<{ source: string; error: string }> = ({ source, error }) =>
   useContext(RedrawingContext).has(source) ? (
