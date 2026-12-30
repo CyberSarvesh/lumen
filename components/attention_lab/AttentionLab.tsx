@@ -108,7 +108,7 @@ const AttentionLab: React.FC<ComponentProps> = (props) => {
           <label className="toggle-control">
             <input type="checkbox" checked={state.onlyBack} onChange={(e) => does("only_look_back", { on: e.target.checked })} /> Only look back, as a chatbot does
           </label>
-          <p className="at-foot">The sums are the real ones. The numbers behind each word were set by hand here; a real model learns thousands for each.</p>
+          <p className="kit-foot">The sums are the real ones. The numbers behind each word were set by hand here; a real model learns thousands for each.</p>
         </>
       }
     >

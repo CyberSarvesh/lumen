@@ -10291,6 +10291,8 @@ mark.find {
 
 /* Shared by the newer instruments (components/kit.tsx) */
 .kit-stage { padding: 14px 18px; background: var(--canvas-bg); }
+.kit-foot { flex: 1 1 100%; margin: 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
+.instrument .component-controls > .kit-readouts { flex-basis: 100%; }
 .kit-note { flex: 1 1 100%; margin: 0; color: var(--text); font-size: 14px; }
 
 /* Tiny network: warm dots are round and cool ones square, so colour is never all there is */
@@ -10335,7 +10337,18 @@ mark.find {
 .at-word.is-hidden { color: var(--text-faint); opacity: 0.6; }
 .at-say { min-height: 3em; margin: 0; color: var(--text-soft); font-size: 14.5px; line-height: 1.5; }
 .at-say strong { color: var(--text); font-weight: 600; }
-.at-foot { flex: 1 1 100%; margin: 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   .at-word { transition: none; }
 }
+
+/* Waves */
+.wv-svg { display: block; width: 100%; height: auto; }
+.wv-mid { stroke: var(--canvas-axis); stroke-dasharray: 3 5; }
+.wv-water { fill: color-mix(in srgb, var(--canvas-curve) 13%, transparent); }
+.wv-top { fill: none; stroke: var(--canvas-curve); stroke-width: 2.6; }
+.wv-part { fill: none; stroke: var(--text-faint); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.wv-part.is-second { stroke: var(--canvas-height); stroke-dasharray: 2 4; stroke-width: 1.8; }
+.wv-mark path { fill: var(--canvas-height); }
+.wv-mark text { fill: var(--text-soft); font: 500 12px var(--font-ui); }
+.wv-track { fill: none; stroke: var(--canvas-tangent); stroke-width: 1.3; opacity: 0.7; }
+.wv-cork rect { fill: var(--k2500); stroke: var(--canvas-bg); stroke-width: 1.5; }

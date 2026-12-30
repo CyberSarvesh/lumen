@@ -23,6 +23,8 @@ const flask = on("reaction_kinetics");
 const cell = on("cell_explorer");
 const words = on("next_word");
 const net = on("tiny_network");
+const waves = on("wave_lab");
+const oneWave = [waves("rewind"), waves("second_wave", { on: false }), waves("set_wave", { size: 0.3, length: 2 })];
 const sentence = on("attention_lab");
 const fromIt = [sentence("only_look_back", { on: false }), sentence("set_sentence", { sentence: "tired" }), sentence("show_look", { which: 2 })];
 
@@ -270,6 +272,36 @@ export const PREDICTIONS: readonly Prediction[] = [
     answer: "The keys",
     reveal: [sentence("look_from", { word: "are" })],
     why: "It goes by what fits, not by what is near: “are” needs more than one of something, and there is only one car. Far-off words are as easy to reach as close ones.",
+  },
+  {
+    id: "tops-on-tops",
+    on: "wave_lab",
+    setup: oneWave,
+    ask: "A second wave joins this one: the same size, going the same way, its tops on the first one's tops. How high do the tops get?",
+    options: ["Twice as high", "The same height: they share", "Four times as high"],
+    answer: "Twice as high",
+    reveal: [waves("second_wave", { on: true, shift: 0, opposite: false, size: 0.3 })],
+    why: "Where two waves meet, their heights simply add. Top on top gives twice the height, and dip on dip twice the depth.",
+  },
+  {
+    id: "dips-on-tops",
+    on: "wave_lab",
+    setup: [...oneWave, waves("second_wave", { on: true, shift: 0, opposite: false, size: 0.3 })],
+    ask: "Now the second wave slips back by half a wave, so its dips fall on the first one's tops. What is left?",
+    options: ["Waves half as high", "Nothing: flat water", "Waves twice as short"],
+    answer: "Nothing: flat water",
+    reveal: [waves("second_wave", { shift: 180 })],
+    why: "Up and down by the same amount add up to nothing, everywhere at once. Noise-cancelling headphones do this with sound.",
+  },
+  {
+    id: "head-on",
+    on: "wave_lab",
+    setup: [...oneWave, waves("play")],
+    ask: "The cork is bobbing. Now the same wave comes from the other side too, and they run through each other. What does this cork do?",
+    options: ["It bobs twice as high", "It gets pushed to one side", "It stops, while the water beside it keeps moving"],
+    answer: "It stops, while the water beside it keeps moving",
+    reveal: [waves("second_wave", { on: true, shift: 0, opposite: true, size: 0.3 })],
+    why: "At this spot the two always cancel. A quarter of a wave to either side they always build up. That is a standing wave, as on a guitar string, and the still spots are its nodes.",
   },
 ];
 

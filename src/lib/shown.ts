@@ -38,6 +38,14 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return args.which === 1 ? "showed the first look" : "showed the second look";
     case "only_look_back":
       return args.on === false ? "let words look ahead too" : "let words look only back";
+    case "set_wave":
+      return "changed the wave";
+    case "second_wave":
+      return args.on === false ? "took the second wave away" : args.on ? "added a second wave" : "shifted the second wave";
+    case "play":
+      return "set it going";
+    case "rewind":
+      return "went back to the start";
     case "set_start":
       return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
     case "step":
