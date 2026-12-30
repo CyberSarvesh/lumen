@@ -10370,3 +10370,19 @@ mark.find {
 @media (max-width: 720px) {
   .ch-last { min-height: 117px; max-height: 117px; }
 }
+
+/* Natural selection */
+.se-ground, .se-shades { display: block; width: 100%; height: auto; }
+.se-soil { transition: fill 0.6s ease; }
+.se-beetle { transition: opacity 0.25s ease; }
+.se-beetle g { stroke: rgba(0, 0, 0, 0.28); stroke-width: 0.8; }
+.se-beetle.is-caught { opacity: 0.12; }
+.se-first { fill: #fff; stroke: rgba(0, 0, 0, 0.55); stroke-width: 0.8; }
+.se-shades { margin-top: 12px; }
+.se-bar { stroke: var(--line-strong); }
+.se-axis { stroke: var(--canvas-axis); }
+.se-mark { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; }
+.se-text { fill: var(--text-soft); font: 500 12px var(--font-ui); }
+@media (prefers-reduced-motion: reduce) {
+  .se-soil, .se-beetle { transition: none; }
+}

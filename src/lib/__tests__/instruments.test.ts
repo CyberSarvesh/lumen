@@ -26,7 +26,7 @@ describe("the instruments menu", () => {
 
   it("keeps one that is in the lesson in sight", () => {
     const m = menu("cell", "biology", [], (id) => id === "projectile_lab");
-    expect(m.shown).toEqual(["cell_explorer", "projectile_lab"]);
+    expect(m.shown).toEqual(["cell_explorer", "selection_lab", "projectile_lab"]);
     expect(m.more).not.toContain("projectile_lab");
   });
 });

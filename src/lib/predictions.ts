@@ -26,6 +26,8 @@ const net = on("tiny_network");
 const waves = on("wave_lab");
 const oneWave = [waves("rewind"), waves("second_wave", { on: false }), waves("set_wave", { size: 0.3, length: 2 })];
 const luck = on("chance_lab");
+const life = on("selection_lab");
+const firstBeetles = [life("set_birds", { on: true }), life("set_ground", { shade: "light" }), life("set_variety", { on: true })];
 const sentence = on("attention_lab");
 const fromIt = [sentence("only_look_back", { on: false }), sentence("set_sentence", { sentence: "tired" }), sentence("show_look", { which: 2 })];
 
@@ -333,6 +335,36 @@ export const PREDICTIONS: readonly Prediction[] = [
     answer: "10",
     reveal: [luck("throw_it", { times: 1000 })],
     why: "Look how the line swings at first, and then settles near a half. Ten flips reach 60% heads in more than a third of tries. A thousand practically never do.",
+  },
+  {
+    id: "dark-ground",
+    on: "selection_lab",
+    setup: firstBeetles,
+    ask: "The ground turns dark. After 25 generations, what are the beetles like?",
+    options: ["Still mostly light", "Mostly dark", "Half light, half dark"],
+    answer: "Mostly dark",
+    reveal: [life("set_ground", { shade: "dark" }), life("pass_generations", { count: 25 })],
+    why: "Birds find the light ones first, so darker beetles leave more young, over and over. No single beetle changed its colour.",
+  },
+  {
+    id: "all-alike",
+    on: "selection_lab",
+    setup: [...firstBeetles, life("set_variety", { on: false }), life("set_ground", { shade: "dark" })],
+    ask: "Now every beetle is the same light brown, and the young are exact copies. The ground is dark and the birds are hungry. What happens in 25 generations?",
+    options: ["They stay the same light brown", "They darken, only more slowly", "They darken faster, as they need it more"],
+    answer: "They stay the same light brown",
+    reveal: [life("pass_generations", { count: 25 })],
+    why: "Birds can only choose between beetles that differ. With no differences there is nothing to choose, however much it would help to be dark.",
+  },
+  {
+    id: "no-birds",
+    on: "selection_lab",
+    setup: [...firstBeetles, life("set_birds", { on: false }), life("set_ground", { shade: "dark" })],
+    ask: "Dark ground again, and beetles that differ, but no birds. What happens in 25 generations?",
+    options: ["They turn dark, to match the ground", "They turn dark, but take longer", "They stay mostly light"],
+    answer: "They stay mostly light",
+    reveal: [life("pass_generations", { count: 25 })],
+    why: "Nothing picks out the light ones any more, so being dark is no help. The average wanders a little, by luck, and heads nowhere.",
   },
 ];
 

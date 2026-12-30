@@ -52,6 +52,16 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return args.times === 1 ? "threw it once" : `threw it ${Number(args.times).toLocaleString("en")} times`;
     case "clear_throws":
       return "started counting again";
+    case "set_ground":
+      return `made the ground ${args.shade === "middle" ? "an in-between brown" : String(args.shade)}`;
+    case "set_birds":
+      return args.on === false ? "took the birds away" : "brought in the birds";
+    case "set_variety":
+      return args.on === false ? "made the beetles all alike" : "let the beetles differ";
+    case "pass_generations":
+      return args.count === 1 ? "let one generation pass" : `let ${num(args.count)} generations pass`;
+    case "new_population":
+      return "started with the first beetles again";
     case "set_start":
       return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
     case "step":
