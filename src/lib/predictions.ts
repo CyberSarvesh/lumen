@@ -25,6 +25,7 @@ const words = on("next_word");
 const net = on("tiny_network");
 const waves = on("wave_lab");
 const oneWave = [waves("rewind"), waves("second_wave", { on: false }), waves("set_wave", { size: 0.3, length: 2 })];
+const luck = on("chance_lab");
 const sentence = on("attention_lab");
 const fromIt = [sentence("only_look_back", { on: false }), sentence("set_sentence", { sentence: "tired" }), sentence("show_look", { which: 2 })];
 
@@ -302,6 +303,36 @@ export const PREDICTIONS: readonly Prediction[] = [
     answer: "It stops, while the water beside it keeps moving",
     reveal: [waves("second_wave", { on: true, shift: 0, opposite: true, size: 0.3 })],
     why: "At this spot the two always cancel. A quarter of a wave to either side they always build up. That is a standing wave, as on a guitar string, and the still spots are its nodes.",
+  },
+  {
+    id: "after-five-heads",
+    on: "chance_lab",
+    setup: [luck("set_experiment", { kind: "coin" })],
+    ask: "The coin is about to be flipped 5,000 times. Look only at the flips that come right after five heads in a row. What are they?",
+    options: ["Mostly tails, to even things out", "Mostly heads, as it's on a roll", "About as many heads as tails"],
+    answer: "About as many heads as tails",
+    reveal: [luck("throw_it", { times: 5000 })],
+    why: "A coin has no memory, so five heads before it change nothing. The count at the bottom right shows it.",
+  },
+  {
+    id: "two-dice",
+    on: "chance_lab",
+    setup: [luck("set_experiment", { kind: "two_dice" })],
+    ask: "Two dice, added up, 2,000 times. Which total comes up most?",
+    options: ["7", "12", "They all come up about the same"],
+    answer: "7",
+    reveal: [luck("throw_it", { times: 2000 })],
+    why: "There are six ways to make 7, and only one way to make 12: two sixes. Every way is as likely as the others, so 7 comes up about six times as often.",
+  },
+  {
+    id: "a-small-try",
+    on: "chance_lab",
+    setup: [luck("set_experiment", { kind: "coin" })],
+    ask: "You win if 60% or more are heads. Would you rather flip 10 times, or 1,000?",
+    options: ["1,000: more chances to win", "10", "It makes no difference"],
+    answer: "10",
+    reveal: [luck("throw_it", { times: 1000 })],
+    why: "Look how the line swings at first, and then settles near a half. Ten flips reach 60% heads in more than a third of tries. A thousand practically never do.",
   },
 ];
 

@@ -46,6 +46,12 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return "set it going";
     case "rewind":
       return "went back to the start";
+    case "set_experiment":
+      return args.kind === "coin" ? "took out a coin" : args.kind === "die" ? "took out a die" : "took out two dice";
+    case "throw_it":
+      return args.times === 1 ? "threw it once" : `threw it ${Number(args.times).toLocaleString("en")} times`;
+    case "clear_throws":
+      return "started counting again";
     case "set_start":
       return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
     case "step":
