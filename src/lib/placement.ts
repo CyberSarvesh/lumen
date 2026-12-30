@@ -93,7 +93,14 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
     trap: "No: they photosynthesise instead",
     mixUp: "Plants photosynthesise instead of respiring.",
   },
-  { idea: "natural-selection", prompt: "Antibiotics are used a lot, and resistant bacteria become common. Why?", options: ["Each bacterium learned to resist", "The few that already resisted survived and multiplied", "The antibiotic grew weaker"], answer: "The few that already resisted survived and multiplied" },
+  {
+    idea: "natural-selection",
+    prompt: "Antibiotics are used a lot, and resistant bacteria become common. Why?",
+    options: ["Each bacterium learned to resist", "The few that already resisted survived and multiplied", "The antibiotic grew weaker"],
+    answer: "The few that already resisted survived and multiplied",
+    trap: "Each bacterium learned to resist",
+    mixUp: "Living things change because they need to.",
+  },
   // ai
   { idea: "loss-function", prompt: "When a model is trained, what does its loss measure?", options: ["How wrong its answers are", "How long training takes", "How big the model is"], answer: "How wrong its answers are" },
   {
