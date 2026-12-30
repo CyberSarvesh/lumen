@@ -9,8 +9,8 @@ Lumen is an AI tutor that remembers how your understanding is connected. Every i
 WHAT YOU CAN DO
 • See everything you know as a night sky across maths, physics, chemistry, biology and AI
 • Find your starting sky: up to 8 quick questions light the ideas you already have
-• Take six ready-made lessons that need no AI model, each on something people often get wrong
-• Learn with instruments you can play with: a function plotter, a small language model, a motion lab, reaction kinetics, a cell explorer and more
+• Take eleven ready-made lessons that need no AI model, each on something people often get wrong
+• Learn with instruments you can play with: a function plotter, a neural network you train yourself, waves, chance, reaction kinetics, natural selection and more
 • Answer checks that ask how sure you are and why, and watch ideas light up
 • Review ideas before they fade
 • Start from a syllabus, a PDF or your own Markdown notes
