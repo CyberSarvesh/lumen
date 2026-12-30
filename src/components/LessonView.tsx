@@ -696,7 +696,8 @@ const EmptyLesson: React.FC<{
   onReadyMade: (id: string) => void;
   hasModel: boolean;
 }> = ({ onSend, canTeach, focus, graph, onTeachIdea, analysis, onOpenConcept, last, onOpenLesson, onReadyMade, hasModel }) => {
-  const readyMade = LESSONS.filter((l) => (ideaOnMap(l, graph)?.mastery ?? 0) < LIT);
+  const isNew = (l: WrittenLesson) => (ideaOnMap(l, graph)?.mastery ?? 0) < LIT;
+  const readyMade = [...LESSONS.filter(isNew), ...LESSONS.filter((l) => !isNew(l))];
   const starts = useMemo(() => (graph && !focus ? suggestStarts(graph) : []), [graph, focus]);
   const [lead, ...others] = starts;
   const leadIdea = lead && analysis.byId.get(lead.conceptId);
@@ -768,11 +769,11 @@ const EmptyLesson: React.FC<{
           ))}
         </div>
       )}
-      {!focus && readyMade.length > 0 && (
+      {!focus && (
         <section className="ready-made">
           <h2>Ready-made lessons</h2>
           <p>{hasModel ? "Five minutes each, the same for everyone." : "Five minutes each. They need no AI model, so you can start now."}</p>
-          <ReadyMade lessons={readyMade} onPick={onReadyMade} />
+          <ReadyMade lessons={readyMade} lit={readyMade.filter((l) => !isNew(l))} onPick={onReadyMade} />
         </section>
       )}
     </div>
@@ -780,9 +781,10 @@ const EmptyLesson: React.FC<{
 };
 
 /** Ready-made lessons to pick from: a handful first, from different subjects, and the rest when asked. */
-const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; onPick: (id: string) => void }> = ({ lessons, onPick }) => {
+const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; lit?: readonly WrittenLesson[]; onPick: (id: string) => void }> = ({ lessons, lit = [], onPick }) => {
   const [all, setAll] = useState(false);
-  const shown = all ? lessons : spread(lessons, HANDFUL);
+  const fresh = lessons.filter((l) => !lit.includes(l));
+  const shown = all ? lessons : spread(fresh.length > 0 ? fresh : lessons, HANDFUL);
   return (
   <>
   <ul className="ready-list">
@@ -792,7 +794,7 @@ const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; onPick: (id: stri
           <SubjectIcon subject={l.subject} size={18} />
           <span>
             <strong>{l.title}</strong>
-            <small>{l.ideaName}</small>
+            <small>{lit.includes(l) ? `${l.ideaName}, already lit` : l.ideaName}</small>
           </span>
           <em>{l.minutes} min</em>
         </button>
