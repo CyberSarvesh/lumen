@@ -805,7 +805,9 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           if (!all.some((b) => b.c.subject === s.subject)) continue;
           const a = (s.start + s.end) / 2;
           const sx = origin.x + Math.cos(a) * (k * stretch() + 46);
-          const sy = origin.y + Math.sin(a) * (k + 46);
+          const up = origin.y + Math.sin(a) * (k + 46);
+          // Just under the toolbar rather than behind it; further up, it has been moved off the screen.
+          const sy = up > 20 && up < 98 ? 98 : up;
           // Near the edge of a phone the name slides in to stay whole; once its
           // spot is well off the screen (zoomed in), it goes with it.
           const half = ctx.measureText(s.label).width / 2 + 8;
@@ -1260,8 +1262,10 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
         return { id: b.c.id, x0: b.sx - q, y0: b.sy - q, x1: b.sx + q, y1: b.sy + q };
       });
       const taken: { x0: number; y0: number; x1: number; y1: number }[] = [...guideBoxes, ...obstacles.current];
+      // A name may not run under the panel on the left.
+      const edge = Math.max(6, (p.leftInset ?? 0) + 8);
       const hits = (bx: { x0: number; y0: number; x1: number; y1: number }, own: string) =>
-        bx.x0 < 6 ||
+        bx.x0 < edge ||
         bx.y0 < 6 ||
         bx.x1 > w - 6 ||
         bx.y1 > h - 6 ||

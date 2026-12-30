@@ -5132,11 +5132,23 @@ input[type="range"]:disabled {
 }
 
 .strip-line strong {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text);
   font-weight: 620;
+  text-overflow: ellipsis;
+}
+
+/* A phone has room for a second line, not for the whole of a long name in one. */
+@media (max-width: 720px) {
+  .strip-line {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
 }
 
 .strip-count {
+  flex: none;
   margin-left: auto;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
