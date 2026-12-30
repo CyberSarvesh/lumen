@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThemeVersion } from "../themeVersion";
-import { rangeFill } from "../rangeFill";
+import { rangeFill, settles } from "../rangeFill";
 import type { ComponentProps } from "../types";
 
 /** How long the point's trail takes to fade, in ms. */
@@ -479,6 +479,8 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
         <canvas
           ref={canvasRef}
           className="interactive-canvas"
+          role="img"
+          aria-label={`The curve of ${expr}. At x = ${x0.toFixed(2)} it is ${y0.toFixed(2)} high, with a slope of ${slope.toFixed(2)}. The Point slider moves along it.`}
           onPointerDown={(e) => {
             isDraggingRef.current = true;
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -510,6 +512,7 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
             min={X_MIN}
             max={X_MAX}
             step={0.05}
+            aria-label="Point, x"
             value={x0}
             style={rangeFill(x0, X_MIN, X_MAX)}
             onChange={(e) => {
@@ -517,13 +520,12 @@ export const FunctionPlotter: React.FC<ComponentProps> = ({
               setAnnotation(null);
               setX0(parseFloat(e.target.value));
             }}
-            onMouseUp={() =>
+            {...settles(() =>
               onEmitEvent(manifest.id, "point_moved", {
                 x0: Number(x0.toFixed(2)),
                 f_x0: Number(y0.toFixed(2)),
                 slope: Number(slope.toFixed(2)),
-              })
-            }
+              }))}
           />
         </div>
 

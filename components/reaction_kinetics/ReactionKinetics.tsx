@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import katex from "katex";
 import "katex/contrib/mhchem";
 import { useThemeVersion } from "../themeVersion";
-import { rangeFill } from "../rangeFill";
+import { rangeFill, settles } from "../rangeFill";
 import type { ComponentProps } from "../types";
 import {
   advance,
@@ -618,8 +618,8 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
       </div>
 
       <div className="rx-stage">
-        <canvas ref={boxRef} className="interactive-canvas rx-box" aria-label="Particles of A and B in the flask" />
-        <canvas ref={graphRef} className="interactive-canvas rx-graph" aria-label="Concentration of A and B over time, with the rate as the slope" />
+        <canvas ref={boxRef} className="interactive-canvas rx-box" role="img" aria-label="Particles of A and B in the flask" />
+        <canvas ref={graphRef} className="interactive-canvas rx-graph" role="img" aria-label="Concentration of A and B over time, with the rate as the slope" />
       </div>
 
       <div className="component-controls">
@@ -635,7 +635,7 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
             value={T}
             style={rangeFill(T, T_MIN, T_MAX)}
             onChange={(e) => setT(parseFloat(e.target.value))}
-            onMouseUp={() => changed({ temperature: condRef.current.T })}
+            {...settles(() => changed({ temperature: condRef.current.T }))}
             aria-label="Temperature in kelvin"
           />
         </div>
@@ -656,7 +656,7 @@ export const ReactionKinetics: React.FC<ComponentProps> = ({
               setPlaying(false);
               restart(v);
             }}
-            onMouseUp={() => changed({ startConcentration: a0Ref.current })}
+            {...settles(() => changed({ startConcentration: a0Ref.current }))}
             aria-label="Starting concentration of A"
           />
         </div>

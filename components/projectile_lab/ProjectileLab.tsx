@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "../types";
-import { rangeFill } from "../rangeFill";
+import { rangeFill, settles } from "../rangeFill";
 import { Graph, Scene } from "./drawing/Scene";
 import { act, asReplayed, at, flight, LIMITS, PLACES, start, type State } from "./model";
 
@@ -90,7 +90,7 @@ const ProjectileLab: React.FC<ComponentProps> = ({ manifest, pendingAction, onAc
         value={shot[key]}
         style={rangeFill(shot[key], LIMITS[key][0], LIMITS[key][1])}
         onChange={(e) => does("set_launch", { [key]: Number(e.target.value) })}
-        onMouseUp={() => onEmitEvent(manifest.id, "param_changed", { [key]: stateRef.current.shot[key] })}
+        {...settles(() => onEmitEvent(manifest.id, "param_changed", { [key]: stateRef.current.shot[key] }))}
         aria-label={`${label} in ${unit}`}
       />
     </div>

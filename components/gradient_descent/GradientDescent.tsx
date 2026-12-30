@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThemeVersion } from "../themeVersion";
-import { rangeFill } from "../rangeFill";
+import { rangeFill, settles } from "../rangeFill";
 import type { ComponentProps } from "../types";
 
 type Mode = "1d" | "2d";
@@ -499,6 +499,20 @@ export const GradientDescent: React.FC<ComponentProps> = ({
         <canvas
           ref={canvasRef}
           className="interactive-canvas"
+          role="application"
+          tabIndex={0}
+          aria-label={`The ball is at ${mode === "1d" ? current[0].toFixed(2) : `${current[0].toFixed(2)}, ${current[1].toFixed(2)}`}, with a loss of ${currentLoss.toFixed(2)}. Use the arrow keys to put it somewhere else.`}
+          onKeyDown={(e) => {
+            const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+            if (!by || (mode === "1d" && by[0] === 0)) return;
+            e.preventDefault();
+            setPlaying(false);
+            const edge = mode === "1d" ? 3.8 : 3.2;
+            const move = (v: number, d: number) => Math.max(-edge, Math.min(edge, v + d * 0.1));
+            const to: [number, number] = [move(current[0], by[0]), mode === "1d" ? startPos[1] : move(current[1], by[1])];
+            setStartPos(to);
+            setTrail([to]);
+          }}
           onClick={(e) => {
             const canvas = canvasRef.current;
             if (!canvas) return;
@@ -530,12 +544,12 @@ export const GradientDescent: React.FC<ComponentProps> = ({
             min={0.02}
             max={1.15}
             step={0.01}
+            aria-label="Learning rate"
             value={lr}
             style={rangeFill(lr, 0.02, 1.15)}
             onChange={(e) => setLr(parseFloat(e.target.value))}
-            onMouseUp={() =>
-              onEmitEvent(manifest.id, "param_changed", { learningRate: lr })
-            }
+            {...settles(() =>
+              onEmitEvent(manifest.id, "param_changed", { learningRate: lr }))}
           />
         </div>
 

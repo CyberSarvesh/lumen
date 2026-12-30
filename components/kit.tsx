@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { describeAction } from "@/lib/shown";
 import { subjectShort } from "@/lib/subjects";
-import { rangeFill } from "./rangeFill";
+import { rangeFill, settles } from "./rangeFill";
 import type { ComponentManifest, ComponentProps } from "./types";
 
 export type Args = Record<string, unknown>;
@@ -104,8 +104,7 @@ export const Slider: React.FC<{
       value={value}
       style={rangeFill(value, min, max)}
       onChange={(e) => onChange(Number(e.target.value))}
-      onPointerUp={onSettled}
-      onKeyUp={(e) => /^(Arrow|Page|Home|End)/.test(e.key) && onSettled?.()}
+      {...settles(onSettled)}
       aria-label={label}
       aria-valuetext={says}
     />

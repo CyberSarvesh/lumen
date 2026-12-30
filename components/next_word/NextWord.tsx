@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { rangeFill } from "../rangeFill";
+import { rangeFill, settles } from "../rangeFill";
 import type { ComponentProps } from "../types";
 import { chances, choose, END, ended, KNOWN, LONGEST, READ, T_MAX, T_MIN, toText, toWords, wasRead, write } from "./model";
 
@@ -250,7 +250,7 @@ const NextWord: React.FC<ComponentProps> = ({ manifest, pendingAction, onActionH
             value={temperature}
             style={rangeFill(temperature, T_MIN, T_MAX)}
             onChange={(e) => setTemperature(parseFloat(e.target.value))}
-            onMouseUp={() => onEmitEvent(manifest.id, "param_changed", { temperature: now.current.temperature })}
+            {...settles(() => onEmitEvent(manifest.id, "param_changed", { temperature: now.current.temperature }))}
             aria-label="Temperature"
           />
         </div>
