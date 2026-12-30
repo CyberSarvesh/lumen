@@ -19,6 +19,8 @@ export interface Bond {
 export interface Molecule {
   atoms: Atom[];
   bonds: Bond[];
+  /** It said which way round something is (@, / or \), which isn't drawn. */
+  handed: boolean;
 }
 
 /** Outer electrons, and the number of bonds each usually makes. */
@@ -137,8 +139,9 @@ export function parseSmiles(input: string): Molecule {
     const { outer, row, name } = ELEMENTS[atoms[k].el];
     if (row <= 2 && bonded > 4.5) throw bad(`${name} can't make ${bonded} bonds`);
     if (outer - atoms[k].charge < Math.floor(bonded) - 0.01) throw bad(`${name} doesn't have the electrons for ${bonded} bonds`);
+    if ((outer - atoms[k].charge - bonded) % 2 !== 0) throw new Error(`This leaves ${name} with an electron that has no partner, as in NO₂. The simple rule this drawing uses for shapes doesn't cover that, so it isn't drawn`);
   }
-  return { atoms, bonds };
+  return { atoms, bonds, handed: /[@/\\]/.test(s) };
 }
 
 /** "C2H6O": carbon, hydrogen, then the rest by the alphabet; with its charge. */

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useThemeVersion } from "@components/themeVersion";
 import type { Params } from "../lib/expr";
-import { cross, heights, project, size, slopes, type SurfaceSpec, type Turn, type V3 } from "../lib/space";
+import { cross, floorArrow, heights, project, size, slopes, type SurfaceSpec, type Turn, type V3 } from "../lib/space";
 import { niceTicks, prettyExpr } from "../lib/visual";
 import { useTurn } from "./turning";
 import { fmt, Range, W } from "./visualKit";
@@ -196,7 +196,8 @@ export const SurfaceVisual: React.FC<{ spec: SurfaceSpec }> = ({ spec }) => {
       stroke([at([p[0], p[1] - dy, here.z - here.s[1] * dy]), at([p[0], p[1] + dy, here.z + here.s[1] * dy])], v("--text"), 3.4);
       const n = Math.hypot(...here.s);
       if (n > 1e-6) {
-        const [gx, gy] = [(here.s[0] / n) * dx * 1.3, (here.s[1] / n) * dy * 1.3];
+        // One length for both ways, or it would point askew when x and y have different ranges.
+        const [gx, gy] = floorArrow(here.s, Math.min(dx, dy) * 1.3);
         arrow([p[0], p[1], floor], [p[0] + gx, p[1] + gy, floor], v("--k3500"), 3);
       }
       const [x, y] = at(base);

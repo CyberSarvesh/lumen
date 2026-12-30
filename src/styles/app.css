@@ -10489,6 +10489,7 @@ mark.find {
 @media (max-width: 720px) {
   .lumen-visual .fo-force text, .lumen-visual .fo-part text, .lumen-visual .fo-angle { font-size: 21px; }
   .lumen-visual text.mt-name { font-size: 28px; }
+  .lumen-visual .mt-grip { r: 38px; }
 }
 .fo-key { display: inline-block; width: 26px; height: 9px; border-radius: 3px; background: var(--text); opacity: 0.3; }
 

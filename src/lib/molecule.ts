@@ -363,6 +363,8 @@ export function polarity(b: Built): Polarity | null {
     sum = add(sum, unit(add(b.at[c], b.at[a], -1)), lean);
   }
   const s = size(sum);
+  // The bonds cancel, but electrons not in a bond can still pull one way, as in PH3.
+  if (s < 0.1 && b.centre && size(b.lone[b.centre.atom].reduce<V3>((t, l) => add(t, l), [0, 0, 0])) > 0.1) return null;
   return { dir: s > 1e-6 ? unit(sum) : [0, 0, 1], size: s < 0.03 ? 0 : s };
 }
 

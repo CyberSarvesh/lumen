@@ -108,6 +108,12 @@ export function slopes(f: NonNullable<SurfaceSpec["f"]>, x: number, y: number, e
   return [(f(x + h, y, env) - f(x - h, y, env)) / (2 * h), (f(x, y + h, env) - f(x, y - h, env)) / (2 * h)];
 }
 
+/** The gradient as an arrow of this length on the floor: straight along the slopes. */
+export function floorArrow([sx, sy]: [number, number], length: number): [number, number] {
+  const n = Math.hypot(sx, sy) || 1;
+  return [(sx / n) * length, (sy / n) * length];
+}
+
 /** The heights to show: all of them, or without the wildest few where the surface shoots off. */
 export function heights(values: number[]): [number, number] {
   const v = values.filter(Number.isFinite).sort((a, b) => a - b);

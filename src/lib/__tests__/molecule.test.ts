@@ -26,6 +26,12 @@ describe("reading SMILES", () => {
     for (const s of ["", "C(", "C1CC", "C)", "CXq", "C(C)(C)(C)(C)C", "[Na+].[Cl-]", "[Fe]", "FC(F)(F)(F)F"]) expect(() => parseSmiles(s), s).toThrow();
   });
 
+  it("refuses an electron without a partner, and says so when it leaves out which way round", () => {
+    for (const s of ["O=[N]=O", "[O-][N+]=O", "[N]=O", "[CH3]"]) expect(() => parseSmiles(s), s).toThrow("no partner");
+    expect(["C/C=C/C", "C/C=C\\C", "C[C@H](N)C(=O)O"].map((s) => parseSmiles(s).handed)).toEqual([true, true, true]);
+    expect(parseSmiles("CC=CC").handed).toBe(false);
+  });
+
   it("counts atoms however a formula is written", () => {
     expect(countAtoms("CH3CH2OH")).toEqual(new Map([["C", 2], ["H", 6], ["O", 1]]));
     expect(countAtoms("Ca(OH)2")).toEqual(new Map([["Ca", 1], ["O", 2], ["H", 2]]));
@@ -109,7 +115,7 @@ describe("shapes", () => {
 
 describe("which way the electrons lean", () => {
   it("knows polar from not", () => {
-    for (const s of ["O=C=O", "C", "FB(F)F", "FS(F)(F)(F)(F)F", "ClC(Cl)(Cl)Cl", "F[Xe](F)(F)F", "N#N"]) expect(polarity(made(s))!.size, s).toBe(0);
+    for (const s of ["O=C=O", "C", "F[Xe]F", "FB(F)F", "FS(F)(F)(F)(F)F", "ClC(Cl)(Cl)Cl", "F[Xe](F)(F)F", "N#N"]) expect(polarity(made(s))!.size, s).toBe(0);
     for (const s of ["O", "N", "Cl", "F", "O=S=O", "ClC(Cl)Cl", "C=O"]) expect(polarity(made(s))!.size, s).toBeGreaterThan(0.3);
     // In water, towards the oxygen.
     const w = made("O");
@@ -117,7 +123,7 @@ describe("which way the electrons lean", () => {
   });
 
   it("doesn't judge what it can't", () => {
-    for (const s of ["CCO", "[O-][O+]=O", "[NH4+]", "[C-]#[O+]"]) expect(polarity(made(s)), s).toBeNull();
+    for (const s of ["P", "CCO", "[O-][O+]=O", "[NH4+]", "[C-]#[O+]"]) expect(polarity(made(s)), s).toBeNull();
   });
 });
 

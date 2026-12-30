@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cross, dot, heights, project, size, slopes, type SurfaceSpec, type V3 } from "../space";
+import { cross, dot, floorArrow, heights, project, size, slopes, type SurfaceSpec, type V3 } from "../space";
 import { normalize } from "../visual";
 
 const read = (v: object): SurfaceSpec => {
@@ -52,6 +52,12 @@ describe("3D graphs", () => {
     const [dx, dy] = slopes(s.f!, 1, 2, {});
     expect(dx).toBeCloseTo(8, 5);
     expect(dy).toBeCloseTo(3, 5);
+  });
+
+  it("points the gradient's arrow the way the slopes say, whatever the ranges", () => {
+    const [x, y] = floorArrow([3, 4], 10);
+    expect([x, y]).toEqual([6, 8]);
+    expect(y / x).toBeCloseTo(4 / 3);
   });
 
   it("trims a pole, and leaves a bowl its rim", () => {

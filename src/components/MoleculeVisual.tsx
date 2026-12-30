@@ -145,7 +145,7 @@ export const MoleculeVisual: React.FC<{ spec: MoleculeSpec }> = ({ spec }) => {
           {about} {polar}
         </p>
       )}
-      <p className="lv-note">Drag to turn it. The shape is worked out from the electron pairs, so lengths and angles are close, not exact.</p>
+      <p className="lv-note">Drag to turn it. The shape is worked out from the electron pairs, so lengths and angles are close, not exact.{spec.built.handed && " It doesn't tell cis from trans, or left-handed from right-handed."}</p>
     </>
   );
 };
