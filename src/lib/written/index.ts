@@ -3,6 +3,7 @@ import type { FullGraphResponse, TutorTurn } from "../../types/lumen";
 import { conceptId } from "../growMap";
 import { balance } from "./balance";
 import { freefall } from "./freefall";
+import { moreTraining } from "./moreTraining";
 import { nextWord } from "./nextWord";
 import { plantsBreathe } from "./plantsBreathe";
 import { slope } from "./slope";
@@ -11,7 +12,7 @@ import type { Say, WrittenLesson } from "./types";
 
 export type { Say, Show, Step, WrittenLesson } from "./types";
 
-export const LESSONS: readonly WrittenLesson[] = [slope, freefall, nextWord, stepSize, balance, plantsBreathe];
+export const LESSONS: readonly WrittenLesson[] = [slope, freefall, nextWord, stepSize, moreTraining, balance, plantsBreathe];
 
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 export const lessonFor = (idea: string) => LESSONS.find((l) => l.idea === idea);

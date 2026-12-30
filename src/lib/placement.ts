@@ -80,7 +80,14 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
   { idea: "natural-selection", prompt: "Antibiotics are used a lot, and resistant bacteria become common. Why?", options: ["Each bacterium learned to resist", "The few that already resisted survived and multiplied", "The antibiotic grew weaker"], answer: "The few that already resisted survived and multiplied" },
   // ai
   { idea: "loss-function", prompt: "When a model is trained, what does its loss measure?", options: ["How wrong its answers are", "How long training takes", "How big the model is"], answer: "How wrong its answers are" },
-  { idea: "overfitting", prompt: "A model gets every training example right, and does badly on new ones. What happened?", options: ["It needs to train for longer", "It is too simple", "It memorised the examples"], answer: "It memorised the examples" },
+  {
+    idea: "overfitting",
+    prompt: "A model gets every training example right, and does badly on new ones. What happened?",
+    options: ["It needs to train for longer", "It is too simple", "It memorised the examples"],
+    answer: "It memorised the examples",
+    trap: "It needs to train for longer",
+    mixUp: "The longer a model trains, the better it gets.",
+  },
   { idea: "neural-network", prompt: "What changes inside a neural network while it learns?", options: ["The number of its layers", "The weights on its connections", "The data it is shown"], answer: "The weights on its connections" },
   { idea: "gradient-descent", prompt: "Which way does gradient descent step?", options: ["Against the gradient: downhill", "Along the gradient: uphill", "In a random direction"], answer: "Against the gradient: downhill" },
   {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { dotsFor, guess, LAYOUTS, learn, MOST_NEURONS, MOST_PASSES, newNet, wrong } from "@components/tiny_network/model";
 
+import { act, start } from "@components/tiny_network/state";
+import { moreTraining } from "../written/moreTraining";
+
 const after = (layout: (typeof LAYOUTS)[number], neurons: number, passes: number) => {
   const { seen, unseen } = dotsFor(layout);
   const net = learn(newNet(neurons), seen, passes);
@@ -57,5 +60,31 @@ describe("the tiny network", () => {
     const net = newNet(3);
     expect(learn(net, [], 100)).toBe(net);
     expect(wrong(net, [])).toBe(0);
+  });
+});
+
+describe("what the lesson says about it", () => {
+  it("holds", () => {
+    const does = (s: ReturnType<typeof start>, action: string, args = {}) => act(s, action, args, true);
+    const begun = moreTraining.steps[0].show!.reduce((s, a) => does(s, a.action, a.args), start());
+    const at = (s: typeof begun) => s.history.at(-1)!;
+    expect(at(begun).passes).toBe(20);
+    expect(Math.round(at(begun).unseen! * 100)).toBe(19);
+    const long = does(begun, "train", { passes: 400 });
+    expect(at(long).seen).toBe(0);
+    expect(at(long).unseen).toBeGreaterThan(0.28);
+    expect(at(long).unseen).toBeLessThan(0.32);
+    // With no neurons: the same at every length of training, once it has begun.
+    const plain = does(does(long, "set_neurons", { count: 0 }), "train", { passes: 420 });
+    expect(Math.round(at(plain).unseen! * 100)).toBe(19);
+    for (const h of plain.history.filter((x) => x.passes > 100)) {
+      expect(h.unseen).toBeLessThan(0.21);
+      expect(h.seen).toBeGreaterThan(0);
+    }
+    // "About one in seven": counted over all the dots.
+    const all = [...begun.dots, ...begun.unseen];
+    const odd = all.filter((d) => (d.y > 0.6 * d.x ? 1 : 0) !== d.kind).length / all.length;
+    expect(odd).toBeGreaterThan(0.11);
+    expect(odd).toBeLessThan(0.18);
   });
 });
