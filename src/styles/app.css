@@ -10405,13 +10405,13 @@ mark.find {
 .ch-line { fill: none; stroke: var(--canvas-curve); stroke-width: 2.4; stroke-linejoin: round; }
 .ch-now { fill: var(--canvas-curve); }
 .ch-bar { fill: color-mix(in srgb, var(--canvas-curve) 70%, transparent); }
-.ch-last { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; min-height: 57px; max-height: 57px; margin: 0 0 12px; padding: 1px; overflow: hidden; list-style: none; }
+.ch-last { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; min-height: 64px; max-height: 64px; margin: -3px -3px 9px; padding: 4px; overflow: hidden; list-style: none; }
 .ch-last li { display: grid; place-items: center; width: 25px; height: 25px; border: 1.5px solid var(--line-strong); border-radius: 50%; color: var(--text-soft); font-size: 12px; font-weight: 600; }
 .ch-last .is-heads { border-color: var(--k2500); background: var(--k2500); color: var(--bg); }
 .ch-last .is-die { border-radius: 6px; color: var(--text); }
 .ch-last .is-after { outline: 2px solid var(--text); outline-offset: 1px; }
 @media (max-width: 720px) {
-  .ch-last { min-height: 117px; max-height: 117px; }
+  .ch-last { min-height: 124px; max-height: 124px; }
 }
 
 /* Natural selection */
