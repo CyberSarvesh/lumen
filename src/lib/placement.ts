@@ -53,6 +53,14 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
   { idea: "newtons-second-law", prompt: "You push two trolleys equally hard. One is twice as heavy. How does it speed up?", options: ["Half as quickly", "Just as quickly", "Twice as quickly"], answer: "Half as quickly" },
   { idea: "conservation-of-energy", prompt: "A ball rolls down a smooth hill, with no friction. What happens to its energy?", options: ["It gains energy", "It loses energy", "Energy of height becomes energy of motion"], answer: "Energy of height becomes energy of motion" },
   { idea: "momentum", prompt: "Which has more momentum?", options: ["A 1 kg ball at 10 m/s", "A 5 kg ball at 4 m/s", "They have the same"], answer: "A 5 kg ball at 4 m/s" },
+  {
+    idea: "harmonic-oscillator",
+    prompt: "A cork floats on a lake with no wind. Waves from a boat pass under it. What does it do?",
+    options: ["It rides along with the waves", "It bobs up and down, about where it is", "It drifts towards the boat"],
+    answer: "It bobs up and down, about where it is",
+    trap: "It rides along with the waves",
+    mixUp: "A wave carries the water along with it.",
+  },
   // chemistry
   { idea: "atom", prompt: "What decides which element an atom is?", options: ["How many neutrons it has", "How many protons it has", "How heavy it is"], answer: "How many protons it has" },
   { idea: "chemical-bonding", prompt: "Sodium and chlorine make table salt. What holds it together?", options: ["Sodium gives an electron to chlorine, and opposite charges attract", "They share all their electrons equally", "Their nuclei join together"], answer: "Sodium gives an electron to chlorine, and opposite charges attract" },
