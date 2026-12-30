@@ -81,7 +81,7 @@ Launch a ball, change its speed, angle, height and gravity, and watch the two pa
 
 **Predict what happens**, under each one, asks for your guess before it runs. A guess is only for you: it is never graded, and never changes your map.
 
-**And it can draw almost anything else.** Inside a reply or a note, the tutor can put any of 17 kinds of live drawing: graphs, geometry, simulations, circuits, fields, algorithms step by step, and these four. It only says *what* to draw. Lumen works out the numbers itself: the angles, slopes, forces and eigenvectors.
+**And it can draw almost anything else.** Inside a reply or a note, the tutor can put any of 17 kinds of live drawing: graphs, geometry, simulations, circuits, fields, algorithms step by step, and these four. It only says *what* to draw. Lumen works out the numbers itself: the angles, slopes, forces and eigenvectors. **[Turn them and play with them in your browser](https://lumen.sarveshmohite.me/#draw)**, with no key.
 
 | A molecule to turn | A 3D graph, with its slopes |
 |:---:|:---:|
