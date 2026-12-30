@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { registeredComponents } from "@components/index";
 import type { FullGraphResponse, TutorTurn } from "../../types/lumen";
 import { isSubject } from "../subjects";
-import { forTutor, ideaOnMap, inWritten, lessonAskedFor, LESSONS, pastIt, reply, verdictOn, withIdeas, type Show } from "../written";
+import { forTutor, ideaOnMap, inWritten, lessonAskedFor, LESSONS, pastIt, reply, spread, verdictOn, withIdeas, type Show } from "../written";
 
 const sample = (JSON.parse(readFileSync("public/demo/lumen-demo.json", "utf8")) as { graph: FullGraphResponse }).graph;
 const empty: FullGraphResponse = { concepts: [], edges: [], misconceptions: [], sessions: [], store_path: "" };
@@ -55,6 +55,16 @@ describe.each(LESSONS.map((l) => [l.id, l] as const))("the lesson %s", (_id, l) 
       expect(spec, `${s.on} ${s.action}`).toBeTruthy();
       for (const a of Object.keys(s.args ?? {})) expect(Object.keys(spec!.args)).toContain(a);
     }
+  });
+});
+
+describe("the first few to pick from", () => {
+  it("come from every subject before any comes twice", () => {
+    const five = spread(LESSONS, 5);
+    expect(new Set(five.map((l) => l.subject)).size).toBe(5);
+    expect(five[0]).toBe(LESSONS[0]);
+    expect(new Set(spread(LESSONS, 99)).size).toBe(LESSONS.length);
+    expect(spread([], 3)).toEqual([]);
   });
 });
 

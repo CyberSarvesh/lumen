@@ -23,7 +23,7 @@ import { reportUrl } from "../lib/report";
 import { api } from "../lib/tauri";
 import { keepOffer, keepRequest } from "../lib/keep";
 import { suggestStarts, type Start } from "../lib/starts";
-import { ideaOnMap, inWritten, LESSONS, pastIt, type WrittenLesson } from "../lib/written";
+import { ideaOnMap, inWritten, LESSONS, pastIt, spread, type WrittenLesson } from "../lib/written";
 import { REPO } from "./DemoNote";
 import { groupByDay } from "../lib/lessonDays";
 import { ArrowRight, BookmarkPlus, BookOpen, Check as CheckIcon, FileText, Sunrise } from "lucide-react";
@@ -779,10 +779,14 @@ const EmptyLesson: React.FC<{
   );
 };
 
-/** Ready-made lessons to pick from. */
-const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; onPick: (id: string) => void }> = ({ lessons, onPick }) => (
+/** Ready-made lessons to pick from: a handful first, from different subjects, and the rest when asked. */
+const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; onPick: (id: string) => void }> = ({ lessons, onPick }) => {
+  const [all, setAll] = useState(false);
+  const shown = all ? lessons : spread(lessons, HANDFUL);
+  return (
+  <>
   <ul className="ready-list">
-    {lessons.map((l) => (
+    {shown.map((l) => (
       <li key={l.id}>
         <button type="button" onClick={() => onPick(l.id)}>
           <SubjectIcon subject={l.subject} size={18} />
@@ -795,7 +799,15 @@ const ReadyMade: React.FC<{ lessons: readonly WrittenLesson[]; onPick: (id: stri
       </li>
     ))}
   </ul>
-);
+  {shown.length < lessons.length && (
+    <button type="button" className="link-btn ready-more" onClick={() => setAll(true)}>
+      Show all {lessons.length}
+    </button>
+  )}
+  </>
+  );
+};
+const HANDFUL = 5;
 
 /** After the last question of a ready-made lesson: again, if it needs it, and where to go now. */
 const WrittenEnd: React.FC<{
@@ -821,7 +833,7 @@ const WrittenEnd: React.FC<{
       {others.length > 0 && (
         <>
           <h2>Another one?</h2>
-          <ReadyMade lessons={others.slice(0, 3)} onPick={onReadyMade} />
+          <ReadyMade lessons={spread(others, 3)} onPick={onReadyMade} />
         </>
       )}
       {!hasModel && (

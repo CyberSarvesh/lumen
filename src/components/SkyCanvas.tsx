@@ -811,9 +811,12 @@ export const SkyCanvas = forwardRef<SkyHandle, SkyCanvasProps>(function SkyCanva
           const half = ctx.measureText(s.label).width / 2 + 8;
           const w = size.current.w;
           const inside = w <= PHONE_W && sx > -half && sx < w + half;
-          ctx.fillText(s.label, inside ? clamp(sx, half, w - half) : sx, sy);
-          const tw = ctx.measureText(s.label).width;
-          if (p.layout === "radiant") guideBoxes.push({ x0: sx - tw / 2 - 4, y0: sy - 10, x1: sx + tw / 2 + 4, y1: sy + 10 });
+          const lx = inside ? clamp(sx, half, w - half) : sx;
+          // Slid in like that it can land on stars: look up and down for the nearest clear place.
+          const clear = (y: number) => !all.some((b) => Math.abs(b.sx - lx) < half + 6 && Math.abs(b.sy - y) < 20) && !guideBoxes.some((q) => lx - half < q.x1 && lx + half > q.x0 && y - 10 < q.y1 && y + 10 > q.y0);
+          const ly = lx === sx ? sy : (Array.from({ length: 25 }, (_, i) => sy + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 12).find(clear) ?? sy);
+          ctx.fillText(s.label, lx, ly);
+          if (p.layout === "radiant") guideBoxes.push({ x0: lx - half + 4, y0: ly - 10, x1: lx + half - 4, y1: ly + 10 });
         }
       }
       if (W.ladder > 0.05) {

@@ -21,6 +21,18 @@ export const LESSONS: readonly WrittenLesson[] = [slope, isTailsDue, freefall, c
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 export const lessonFor = (idea: string) => LESSONS.find((l) => l.idea === idea);
 
+/** `n` of these, taking a different subject each time while there is one. */
+export function spread(lessons: readonly WrittenLesson[], n: number): WrittenLesson[] {
+  const left = [...lessons];
+  const out: WrittenLesson[] = [];
+  while (out.length < n && left.length) {
+    const had = (l: WrittenLesson) => out.filter((o) => o.subject === l.subject).length;
+    const least = Math.min(...left.map(had));
+    out.push(...left.splice(left.findIndex((l) => had(l) === least), 1));
+  }
+  return out;
+}
+
 /** The ready-made lesson on the page and where it has got to. Once it has ended and the talk goes on, it is a lesson like any other. */
 export const inWritten = (turns: TutorTurn[]) => {
   const at = turns.filter((t) => t.written).at(-1)?.written;
