@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chances, choose, END, ended, LONGEST, READ, toText, toWords, wasRead, write } from "@components/next_word/model";
 import { manifest } from "@components/next_word/manifest";
 import { nextWord } from "../written/nextWord";
+import { soundsSure } from "../written/soundsSure";
 import { PREDICTIONS } from "../predictions";
 
 const finish = (text: string, t = 0, random: () => number = () => 0) => write(toWords(text), LONGEST, t, random);
@@ -72,5 +73,15 @@ describe("what the lesson and the guesses say about it", () => {
     expect(nextWord.steps[0].right.text).toContain(`${READ.length} short sentences`);
     expect(PREDICTIONS.find((p) => p.id === "all-the-way-down")!.answer).toBe("Only one");
     expect(chances(toWords("The old sailor"), 0).filter((c) => c.p > 0)).toHaveLength(1);
+  });
+
+  it("holds in the lesson on sounding sure", () => {
+    expect(toText(finish("The capital of Japan is"))).toBe("The capital of Japan is Tokyo.");
+    expect(READ.join(" ")).not.toContain("Brazil");
+    const c = chances(toWords("The capital of Brazil is"));
+    expect(c[0].p).toBeLessThan(0.25);
+    // Asked five times, the same word each time happens less than once in a hundred.
+    expect(c.reduce((a, x) => a + x.p ** 5, 0)).toBeLessThan(0.01);
+    expect(soundsSure.steps[1].right.text).toContain("82%");
   });
 });

@@ -7,12 +7,13 @@ import { moreTraining } from "./moreTraining";
 import { nextWord } from "./nextWord";
 import { plantsBreathe } from "./plantsBreathe";
 import { slope } from "./slope";
+import { soundsSure } from "./soundsSure";
 import { stepSize } from "./stepSize";
 import type { Say, WrittenLesson } from "./types";
 
 export type { Say, Show, Step, WrittenLesson } from "./types";
 
-export const LESSONS: readonly WrittenLesson[] = [slope, freefall, nextWord, stepSize, moreTraining, balance, plantsBreathe];
+export const LESSONS: readonly WrittenLesson[] = [slope, freefall, nextWord, soundsSure, stepSize, moreTraining, balance, plantsBreathe];
 
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 export const lessonFor = (idea: string) => LESSONS.find((l) => l.idea === idea);
@@ -55,7 +56,8 @@ export function forTutor(turns: TutorTurn[]): string {
 export function lessonAskedFor(text: string): WrittenLesson | undefined {
   const m = text.trim().match(/^(?:teach me|help me fix my misconception about) (.+?)(?: \(`([\w-]+)`\))?(?:[.:]|$)/i);
   if (!m) return undefined;
-  return m[2] ? lessonFor(m[2]) : LESSONS.find((l) => l.ideaName.toLowerCase() === m[1].toLowerCase());
+  // On a map that began empty, an idea's id comes from its name and may not be ours.
+  return (m[2] && lessonFor(m[2])) || LESSONS.find((l) => l.ideaName.toLowerCase() === m[1].toLowerCase());
 }
 
 /** Its idea on this map: by id, or by name for one the learner brought. */

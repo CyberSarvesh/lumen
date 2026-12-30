@@ -98,6 +98,14 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
     trap: "It looks it up in a store of facts",
     mixUp: "A chatbot looks its answers up in a store of facts.",
   },
+  {
+    idea: "hallucination",
+    prompt: "A chatbot gives you an exact date, with no “maybe”. What does that tell you?",
+    options: ["It has checked the date", "Nothing about whether it's right", "It is reading it from a page"],
+    answer: "Nothing about whether it's right",
+    trap: "It has checked the date",
+    mixUp: "If a chatbot sounds sure, its answer is right.",
+  },
   { idea: "ai-bias", prompt: "A program that picks job applicants learned from past hiring, which was unfair. What will it probably do?", options: ["Be fair, because it is a computer", "Pick at random", "Repeat the unfairness"], answer: "Repeat the unfairness" },
   {
     idea: "learning-rate",

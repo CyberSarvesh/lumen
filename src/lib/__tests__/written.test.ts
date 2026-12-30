@@ -17,7 +17,9 @@ describe.each(LESSONS.map((l) => [l.id, l] as const))("the lesson %s", (_id, l) 
 
   it("brings its idea to an empty map, linked and in order", () => {
     const g = withIdeas(empty, l);
-    expect(ideaOnMap(l, g)?.id).toBe(l.idea);
+    const idea = ideaOnMap(l, g)!;
+    expect(idea.name).toBe(l.ideaName);
+    expect(lessonAskedFor(`Teach me ${idea.name} (\`${idea.id}\`).`)?.id).toBe(l.id);
     expect(g.concepts).toHaveLength(l.ideas.length);
     // Each rests only on ideas listed before it, so nothing goes in a circle or missing.
     l.ideas.forEach((i, n) => {
