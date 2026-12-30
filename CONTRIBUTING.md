@@ -20,7 +20,7 @@ Before you write any code, comment on the issue asking for it to be assigned to 
 | Test the tutor on an answer | [`data/grading/said.json`](docs/grading.md) | to know the subject. No code |
 | Fix or add ideas in a subject | `data/packs/*.cypher`, `data/seed.cypher` | to know the subject |
 | **Write a ready-made lesson** | [one file of text and questions](docs/ready-made-lessons.md) | to know the topic, and copy a file |
-| Add an instrument | a new folder in `components/` | TypeScript and React |
+| Add an instrument | [three files in a new folder](docs/build-an-instrument.md) | TypeScript and React |
 | Change the app | `src/`, `src-tauri/` | TypeScript, or Rust |
 
 A wrong fact or a wrong "you need this before that" is a real bug. Please report it even if you do not want to fix it.
@@ -73,16 +73,15 @@ MATCH (a:Concept {id: 'biological-molecules'}), (b:Concept {id: 'enzymes'}) CREA
 
 An instrument is part of the app and the tutor can drive it. If you want a game, a tool or a room of your own, a [plugin](plugins/README.md) is much easier.
 
-A folder in `components/` is picked up automatically. `components/projectile_lab/` is a good one to copy:
+**[Build an instrument](docs/build-an-instrument.md)** makes a small one from start to finish. In short: a folder in `components/` is picked up automatically, and `components/wave_lab/` is a good one to copy:
 
 | File | What it holds |
 |---|---|
 | `manifest.ts` | the name, the subject, the ideas it teaches, and the actions the tutor may take |
 | `model.ts` | the science and the rules, as plain functions |
-| `ProjectileLab.tsx` | the controls and state |
-| `drawing/` | the pictures |
+| `WaveLab.tsx` | the controls and the picture; bigger pictures go in `drawing/` |
 
-Keep **one** `.tsx` file directly in the folder, since that is the one loaded; put others in `drawing/`. Test the model (see `src/lib/__tests__/projectileLab.test.ts`), use theme colours so it reads in light and dark, and say in the instrument what it simplifies.
+Keep **one** `.tsx` file directly in the folder, since that is the one loaded; put others in `drawing/`. Test the model (see `src/lib/__tests__/waves.test.ts`), use theme colours so it reads in light and dark, and say in the instrument what it simplifies.
 
 ## No API key? Simulating is fine
 
