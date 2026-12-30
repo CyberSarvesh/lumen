@@ -196,7 +196,7 @@ async fn talk_it_out(client: &reqwest::Client, key: &str, model: &str, concept: 
     // The Gemini key works on this address too, and it takes the same model and tools.
     let provider = keychain::find("custom")?;
     let mut made = Made::default();
-    for _ in 0..6 {
+    for _ in 0..12 {
         let mut body = openai_body(provider.id, model, &system, &talk, &tools, false);
         body["stream_options"] = json!({ "include_usage": true });
         made.asked += 1;

@@ -2,7 +2,7 @@
 //! request of its own (see `ask`).
 
 use super::ask::{one_answer, Room};
-use super::prompt::DRAWING;
+use super::drawing;
 use anyhow::{anyhow, Result};
 use serde_json::Value;
 use std::time::Duration;
@@ -11,9 +11,10 @@ const ROOM: Room = Room { patience: Duration::from_secs(60), tokens: 8192 };
 /// Longer than any drawing worth correcting.
 const MAX_SOURCE: usize = 12_000;
 
-fn instructions() -> String {
+fn instructions(source: &str) -> String {
     format!(
-        "You correct drawings for a learning app. A drawing is one JSON object, and the app could not read the one you are given. Reply with only the corrected drawing, in one fenced `visual` block: valid JSON, double quotes, plain numbers. Keep what it was meant to show; if it was cut short, finish it simply. These are the kinds the app can draw:\n{DRAWING}"
+        "You correct drawings for a learning app. A drawing is one JSON object, and the app could not read the one you are given. Reply with only the corrected drawing, in one fenced `visual` block: valid JSON, double quotes, plain numbers. Keep what it was meant to show; if it was cut short, finish it simply. This is how the app's drawings are written:\n{}",
+        drawing::for_correcting(source)
     )
 }
 
@@ -22,7 +23,7 @@ pub async fn redraw(source: &str, error: &str) -> Result<String> {
         return Err(anyhow!("This drawing is too long to correct."));
     }
     let ask = format!("The problem: {error}\n\nThe drawing:\n{source}");
-    one_answer(&instructions(), ask, ROOM).await
+    one_answer(&instructions(source), ask, ROOM).await
 }
 
 /// `text` with the drawing `before` replaced: only where it opens a fence, so
@@ -63,7 +64,7 @@ mod tests {
     #[test]
     fn a_correction_is_asked_for_without_tools() {
         let ask = [ChatMessage { role: "user".into(), content: json!("fix") }];
-        let system = instructions();
+        let system = instructions("{");
         for body in [
             openai_body("openai", "m", &system, &ask, &[], false),
             anthropic_body("m", &system, "fix", 10),

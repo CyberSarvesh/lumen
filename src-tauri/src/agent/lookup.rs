@@ -313,7 +313,7 @@ mod tests {
         let open: Vec<&str> = names.into_iter().filter(|n| !shut_after(n)).collect();
         // A new tool that writes belongs in `shut_after`; one that doesn't, here.
         assert_eq!(open, ["get_subgraph", "learning_path", "find_bridges", "find_similar_ideas", "blocking_misconceptions", "suggest_next",
-            "vault_list", "vault_read", "vault_suggest_edit", "open_component", "close_component", "arrange_layout", "ask_check_question", TOOL]);
+            "vault_list", "vault_read", "vault_suggest_edit", "open_component", "close_component", "arrange_layout", "ask_check_question", crate::agent::drawing::TOOL, TOOL]);
     }
 
     #[test]

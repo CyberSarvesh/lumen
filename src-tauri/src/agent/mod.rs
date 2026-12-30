@@ -1,5 +1,6 @@
 pub mod ask;
 pub mod assessor;
+pub mod drawing;
 pub mod embed;
 pub mod keychain;
 pub mod lookup;
@@ -44,7 +45,7 @@ fn tool_category(name: &str) -> &'static str {
     } else if matches!(
         name,
         "open_component" | "close_component" | "arrange_layout" | "ask_check_question"
-            | "vault_list" | "vault_read" | "vault_create_note" | "vault_suggest_edit" | lookup::TOOL
+            | "vault_list" | "vault_read" | "vault_create_note" | "vault_suggest_edit" | lookup::TOOL | drawing::TOOL
     ) {
         "workspace"
     } else {
@@ -306,6 +307,7 @@ pub fn build_tool_definitions(manifests: &[ComponentManifest]) -> Vec<JsonValue>
                 "required": ["concept_id", "kind", "prompt"]
             }
         }),
+        drawing::definition(),
         lookup::definition(),
     ];
 
@@ -579,6 +581,7 @@ pub(crate) fn run_tool(
                 json!({ "status": "waiting_for_learner", "suggestion_id": s.id, "note": "The learner will accept or reject this; do not assume it was applied." })
             })
         }
+        drawing::TOOL => drawing::look_up(input),
         "open_component" => {
             let cid = input.get("component_id").and_then(|v| v.as_str()).unwrap_or("");
             tell("agent:workspace_action", json!({ "action": "open", "component_id": cid }));
