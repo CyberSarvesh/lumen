@@ -170,3 +170,20 @@ Give the setting, not the forces: the app works out weight, the push of the surf
 ```json
 {"type":"forces","object":"plane","mass":1000,"forces":[{"name":"Lift","size":9800,"angle":90},{"name":"Weight","size":9800,"angle":270},{"name":"Thrust","size":5000,"angle":0},{"name":"Drag","size":2000,"angle":180}]}
 ```
+
+## surface
+A 3D graph to turn: z from x and y, arrows in space, or a curve through it
+
+"z" is a formula in x and y. "point" puts a dot on it with the slope along x, the slope along y and the gradient, all worked out by the app; the learner can move it. In place of z you can give "vectors":[[1,2,0],[0,1,3]] ("cross": true adds their cross product), or "curve":{"x":"cos(t)","y":"sin(t)","z":"t/4"} with "t":[0,12].
+
+```json
+{"type":"surface","z":"x^2-y^2","x":[-2,2],"y":[-2,2],"point":[1,0.5]}
+```
+
+```json
+{"type":"surface","z":"a*exp(-x^2-y^2)","sliders":[{"name":"a","min":0.5,"max":3,"value":2}]}
+```
+
+```json
+{"type":"surface","vectors":[{"to":[1,2,0],"label":"a"},{"to":[0,1,3],"label":"b"}],"cross":true}
+```

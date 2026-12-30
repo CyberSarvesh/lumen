@@ -16,6 +16,7 @@ import { normalizeField, type FieldSpec } from "./field";
 import { normalizeGrid, type GridSpec } from "./grid";
 import { normalizeParticles, type ParticleSpec } from "./particles";
 import { normalizeForces, type ForcesSpec } from "./forces";
+import { normalizeSurface, type SurfaceSpec } from "./space";
 import { normalizeMatrix, type MatrixSpec } from "./matrix";
 import { normalizeGeometry, normalizeParametric, type GeometrySpec, type ParametricSpec } from "./shapes";
 
@@ -72,7 +73,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec | FieldSpec | TrialsSpec | StepsSpec | CircuitSpec | MatrixSpec | ForcesSpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec | FieldSpec | TrialsSpec | StepsSpec | CircuitSpec | MatrixSpec | ForcesSpec | SurfaceSpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -107,7 +108,7 @@ export const VISUAL_TYPES = new Set([
   "geometry", "geometric", "circuit", "schematic", "steps", "algorithm", "stepbystep", "trials",
   "random", "experiment", "montecarlo", "field", "vectorfield", "slopefield", "electric", "grid",
   "cells", "automaton", "particles", "gas", "simulation", "sim", "simulate", "animation", "vectors",
-  "vector", "diagram", "flow", "flowchart", "matrix", "transformation", "forces", "freebody",
+  "vector", "diagram", "flow", "flowchart", "matrix", "transformation", "forces", "freebody", "surface", "3d", "space",
 ]);
 
 /**
@@ -119,6 +120,7 @@ export function inferType(raw: Loose): string {
   if (has("parts") && has("nodes")) return "circuit";
   if (has("matrix")) return "matrix";
   if (has("forces", "setup")) return "forces";
+  if (has("z")) return "surface";
   if (has("vars", "rules", "rates", "equations", "state")) return "simulation";
   if (has("curves")) return "parametric";
   if (has("charges", "fx", "u")) return "field";
@@ -164,7 +166,11 @@ export function normalize(input: string | unknown, hint = ""): Normalized {
       case "function":
       case "plot":
       case "graph":
-        return { ok: true, spec: fn(raw, title) };
+        return { ok: true, spec: flatOrNot(raw, title) };
+      case "surface":
+      case "3d":
+      case "space":
+        return { ok: true, spec: normalizeSurface(raw, title, sliders(raw)) };
       case "chart":
       case "line":
       case "bar":
@@ -221,16 +227,32 @@ export function normalize(input: string | unknown, hint = ""): Normalized {
       case "flowchart":
         return { ok: true, spec: diagram(raw, title) };
       default:
-        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar", "geometry", "particles", "grid", "field", "trials", "steps", "circuit", "matrix" or "forces".` };
+        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar", "geometry", "particles", "grid", "field", "trials", "steps", "circuit", "matrix", "forces" or "surface".` };
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
 }
 
-function fn(raw: Loose, title?: string): FunctionSpec {
-  const variable = /^[a-z]$/.test(str(raw.variable)) ? str(raw.variable) : "x";
-  const sliders: Slider[] = (Array.isArray(raw.sliders) ? raw.sliders : Array.isArray(raw.params) ? raw.params : [])
+/** A formula in x and y is often sent as a flat graph: it is a surface. */
+function flatOrNot(raw: Loose, title?: string): FunctionSpec | SurfaceSpec {
+  try {
+    return fn(raw, title);
+  } catch (e) {
+    if (/Unknown name "y"/.test((e as Error).message)) {
+      try {
+        // The y range meant heights there, not the other way along the floor.
+        return normalizeSurface({ ...raw, y: undefined, yRange: undefined }, title, sliders(raw));
+      } catch {
+        // Not that either: what was wrong first is the thing to say.
+      }
+    }
+    throw e;
+  }
+}
+
+function sliders(raw: Loose): Slider[] {
+  return (Array.isArray(raw.sliders) ? raw.sliders : Array.isArray(raw.params) ? raw.params : [])
     .slice(0, LIMITS.sliders)
     .filter(isObj)
     .map((s) => {
@@ -242,7 +264,12 @@ function fn(raw: Loose, title?: string): FunctionSpec {
       const value = Math.min(hi, Math.max(lo, num(s.value) ?? (lo + hi) / 2));
       return { name, min: lo, max: hi, value, step: num(s.step) ?? (hi - lo) / 100, label: str(s.label, name) };
     });
-  const names = sliders.map((s) => s.name);
+}
+
+function fn(raw: Loose, title?: string): FunctionSpec {
+  const variable = /^[a-z]$/.test(str(raw.variable)) ? str(raw.variable) : "x";
+  const knobs = sliders(raw);
+  const names = knobs.map((s) => s.name);
   const list = raw.functions ?? raw.fns ?? raw.expr ?? raw.expressions ?? raw.f;
   const items = (Array.isArray(list) ? list : list !== undefined ? [list] : []).slice(0, LIMITS.functions);
   if (items.length === 0) throw new Error('A function visual needs "functions", e.g. ["x^2", "2x"]');
@@ -278,7 +305,7 @@ function fn(raw: Loose, title?: string): FunctionSpec {
     points,
     tangent: tangent === null ? null : Math.min(x[1], Math.max(x[0], tangent)),
     shade,
-    sliders,
+    sliders: knobs,
     xLabel: str(raw.xLabel, variable),
     yLabel: str(raw.yLabel, "y"),
   };

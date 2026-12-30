@@ -10491,3 +10491,8 @@ mark.find {
   .lumen-visual text.mt-name { font-size: 28px; }
 }
 .fo-key { display: inline-block; width: 26px; height: 9px; border-radius: 3px; background: var(--text); opacity: 0.3; }
+
+/* Drawings you can turn: 3D graphs and molecules */
+.sf-canvas { display: block; width: 100%; border-radius: 10px; background: var(--canvas-bg); cursor: grab; touch-action: pan-y; }
+.sf-canvas:active { cursor: grabbing; }
+.sf-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
