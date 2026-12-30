@@ -40,6 +40,11 @@ describe("what cheap models tend to write", () => {
     expect(s.type === "steps" && s.frames.map((f) => f.values)).toEqual([[7, 3], [3, 7], [3, 7]]);
   });
 
+  it("takes a curve given by r for a polar one", () => {
+    const s = spec({ type: "parametric", curves: [{ r: "cos(3*t)", theta: [0, 6.28] }] });
+    expect(s.type === "parametric" && s.polar && s.curves[0].x(0)).toBe(1);
+  });
+
   it("reads names like F_push", () => {
     const s = spec({ type: "simulation", vars: { x: 0, v_x: 0 }, rules: { x: "v_x", v_x: "F_push/m" }, params: [{ name: "F_push", min: 0, max: 50, value: 40 }, { name: "m", min: 1, max: 20, value: 10 }], draw: [{ shape: "circle", x: "x", y: 0, r: 1 }] });
     expect(s.type).toBe("simulation");

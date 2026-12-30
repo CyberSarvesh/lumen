@@ -83,6 +83,9 @@ export function normalizeParametric(raw: Loose, title: string | undefined, polar
       throw new Error(`Can't read "${src}": ${(e as Error).message}`);
     }
   };
+  // Sent as x and y, but written with r: it is a polar curve.
+  const first = Array.isArray(raw.curves) ? raw.curves[0] : undefined;
+  if (!polar && isObj(first) && first.r !== undefined && first.x === undefined) polar = true;
   const list = Array.isArray(raw.curves) ? raw.curves : raw.functions !== undefined ? (Array.isArray(raw.functions) ? raw.functions : [raw.functions]) : raw.x !== undefined && raw.y !== undefined && !polar ? [{ x: raw.x, y: raw.y }] : [];
   const curves = list.slice(0, LIMITS.curves).map((c, i) => {
     if (polar) {

@@ -66,6 +66,10 @@ Shapes: circle (x,y,r), line and arrow (x1,y1,x2,y2), spring (x1,y1,x2,y2,coils)
 Choose "view" so the whole motion fits. Names are letters, digits and _, and never t, e, pi or a function name. For second-order laws use two vars (position and velocity). Pick sensible numbers so it looks right at 1x speed.
 
 ```json
+{"type":"simulation","title":"Pendulum","view":{"x":[-2.2,2.2],"y":[-2.4,0.4]},"vars":{"a":0.8,"w":0},"rules":{"a":"w","w":"-9.8/L*sin(a)"},"params":[{"name":"L","min":0.5,"max":2,"value":1.5,"label":"length"}],"draw":[{"shape":"line","x1":0,"y1":0,"x2":"L*sin(a)","y2":"-L*cos(a)"},{"shape":"circle","x":"L*sin(a)","y":"-L*cos(a)","r":0.15}]}
+```
+
+```json
 {"type":"simulation","title":"Thrown ball","axes":true,"view":{"x":[0,45],"y":[-1,22]},"vars":{"x":0,"y":0,"vx":"v*cos(a)","vy":"v*sin(a)"},"rules":{"x":"vx","y":"vy","vy":"-g"},"params":[{"name":"v","min":5,"max":30,"value":20,"label":"speed"},{"name":"a","min":0.1,"max":1.5,"value":0.8,"label":"angle"},{"name":"g","min":2,"max":20,"value":9.8}],"stopWhen":"-y","draw":[{"shape":"circle","x":"x","y":"y","r":0.6,"trail":true,"color":"orange"}],"plot":["y","vy"]}
 ```
 

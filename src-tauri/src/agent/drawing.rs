@@ -1,8 +1,8 @@
 //! What a model is told about drawing. Every kind has a section in
 //! `data/drawings.md`. The tutor always sees one line on each and a short example.
-//! The rest, and the kinds too long for an example, it looks up with `how_to_draw`,
-//! so a new kind costs two lines in every request instead of a page. Looking
-//! everything up was tried: each look-up is another request, and cheap models did worse.
+//! The finer points it looks up with `how_to_draw`, so a new kind costs two lines in
+//! every request instead of a page. Looking everything up was tried: each look-up is
+//! another request, and cheap models skipped it and guessed.
 
 use serde_json::{json, Value};
 use std::sync::OnceLock;
@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 const GUIDE: &str = include_str!("../../../data/drawings.md");
 pub const TOOL: &str = "how_to_draw";
 /// An example no longer than this is shown in every request.
-const SHORT: usize = 250;
+const SHORT: usize = 400;
 
 pub struct Kind {
     pub id: String,
@@ -90,7 +90,7 @@ pub fn definition() -> Value {
     let ids: Vec<&str> = kinds().iter().map(|k| k.id.as_str()).collect();
     json!({
         "name": TOOL,
-        "description": "How to write a kind of drawing, with examples to copy. Needed for simulation and circuit. Not needed for a type whose example is already in your instructions, unless you want something that example does not show. It only reads; draw afterwards, in your reply.",
+        "description": "How to write a kind of drawing, with examples to copy. Not needed when the example already in your instructions is enough: use it for a type that has none there, or for something its example does not show. It only reads; draw afterwards, in your reply.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -138,8 +138,8 @@ mod tests {
             assert!(s.contains(&format!("`{}`: {}", k.id, k.when)));
             assert_eq!(s.contains(&k.examples[0].to_string()), k.examples[0].to_string().len() <= SHORT, "{}", k.id);
         }
-        assert_eq!(s.matches("Look up how").count(), 2, "only simulation and circuit are too long to show");
-        assert!(s.len() < 5000, "{} letters in every request", s.len());
+        assert_eq!(s.matches("Look up how").count(), 0, "cheap models skip the look-up, so every kind needs a short example first");
+        assert!(s.len() < 6000, "{} letters in every request", s.len());
     }
 
     #[test]

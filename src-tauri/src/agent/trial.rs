@@ -127,7 +127,7 @@ pub fn judge(case: &Said, made: Made) -> Row {
     let mastery_ok = match case.verdict.as_str() {
         "right" => made.change > 0.0,
         // Neither a reward for getting it nor a punishment for trying.
-        "partly" => (-0.1..=0.15).contains(&made.change),
+        "partly" => (-0.1 - 1e-9..=0.15 + 1e-9).contains(&made.change),
         _ => made.change <= 0.0,
     };
     let mix_up = match (&case.mix_up, made.mix_ups.is_empty()) {
