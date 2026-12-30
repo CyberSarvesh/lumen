@@ -43,16 +43,20 @@ With Gemini (`gemini-3.5-flash`), one run each.
 
 ## How well it draws
 
-A separate check, on 30 December 2026: 20 plain requests for a picture, such as "Draw the forces on a 2 kg block on a 30 degree slope". Each reply is read by the same code that draws it on your screen. Before and after are the same requests. The new version could draw four more kinds of thing, and eight of the 20 requests ask for those.
+A separate check, on 30 December 2026: plain requests for a picture, such as "Draw the electric field between a positive and a negative charge". Each reply is read by the same code that draws it on your screen. The new version can draw four more kinds of thing, and eight of the first 20 requests ask for those.
 
-| Drawn, readable, and the right kind | Before | After |
-|---|---|---|
-| `gemini-3.5-flash` | 12 of 20 | **20 of 20** |
-| `gemini-3.5-flash-lite`, a cheaper model, two runs after | 12 of 20 | **19 and 20 of 20** |
+| Readable, and the right kind of drawing | Before | After | 12 fresh requests |
+|---|---|---|---|
+| `gemini-3.5-flash` | 12 of 20 | 20 of 20 | **12 of 12** |
+| `gemini-3.5-flash-lite`, a cheaper model | 12 of 20 | 19 and 20 of 20 (two runs) | **11 of 12** |
 
-The one miss was a polar curve written in a way Lumen couldn't read. It can now, which we haven't counted here. We also ran the answers above again with this version: 22 of 23 mix-ups found and none invented. The other one was recorded in different words from the ones we look for.
+**The last column is the one to trust.** The model is given short examples of every kind of drawing, and several of the first 20 requests turned out to be nearly the same as an example, so it could pass by copying. We wrote the fresh ones after the guide was finished, to match no example, and ran each model on them once.
 
-We wrote these requests ourselves, and they are plain ones. Whether a drawing suits the lesson is something only a person can judge. The requests are in [`draw.json`](../data/grading/draw.json).
+The right kind of drawing can still be wrong inside. We read all the fresh ones. The better model drew what was asked 12 times out of 12. The cheaper one did 9 times: once it garbled its reply, once it left the pull out of a sled being pulled, and once it forgot which number to search for.
+
+We also ran the answers above again with this version. 22 of 23 mix-ups were found and none invented; the other was recorded in different words from the ones we look for. 45 of 46 moves were right, and the other was a rounding slip in the check itself, at its limit of 15 points.
+
+We wrote these requests ourselves, and they are plain ones. Whether a drawing suits the lesson is something only a person can judge. They are all in [`draw.json`](../data/grading/draw.json).
 
 ## When it gets you wrong
 

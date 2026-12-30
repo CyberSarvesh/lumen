@@ -1,5 +1,5 @@
 {
-  "about": "Plain requests for a picture. `kinds` are the ways of drawing that suit it. Run with `lumen-cli draw-check`, then read the replies with `node scripts/check-drawings.mjs`.",
+  "about": "Plain requests for a picture. `kinds` are the ways of drawing that suit it. The `fresh` ones were written after the guide (data/drawings.md) was finished and match none of its examples: never change the guide to suit them, or they stop counting. Run with `lumen-cli draw-check`, then read the replies with `node scripts/check-drawings.mjs`.",
   "requests": [
     { "id": "sine", "concept": "function", "ask": "Draw me the graph of 2 sin(x), with a slider for how tall it is.", "kinds": ["function"] },
     { "id": "planets", "concept": "position", "ask": "Show me a bar chart of how many moons Earth, Mars, Jupiter and Saturn have.", "kinds": ["chart"] },
@@ -20,6 +20,18 @@
     { "id": "shear", "concept": "linear-transformation", "ask": "Show me what the matrix with rows 1 1 and 0 1 does to the plane.", "kinds": ["matrix"] },
     { "id": "eigen", "concept": "eigenvalues", "ask": "Show me the eigenvectors of the matrix with rows 2 1 and 1 2 in a picture.", "kinds": ["matrix"] },
     { "id": "incline", "concept": "force", "ask": "Draw the forces on a 2 kg block on a 30 degree slope with some friction.", "kinds": ["forces"] },
-    { "id": "push", "concept": "newtons-second-law", "ask": "Show the forces on a 10 kg box I push along the floor with 40 newtons, with friction.", "kinds": ["forces"] }
+    { "id": "push", "concept": "newtons-second-law", "ask": "Show the forces on a 10 kg box I push along the floor with 40 newtons, with friction.", "kinds": ["forces"] },
+    { "id": "chloromethane", "concept": "chemical-bonding", "ask": "Show me the shape of a chloromethane molecule.", "kinds": ["molecule"], "fresh": true },
+    { "id": "propanoic", "concept": "biological-molecules", "ask": "Draw propanoic acid in 3D.", "kinds": ["molecule"], "fresh": true },
+    { "id": "ripple", "concept": "partial-derivative", "ask": "Draw z = y sin(x) in 3D, with x from 0 to 6 and y from -1 to 1.", "kinds": ["surface"], "fresh": true },
+    { "id": "steepest", "concept": "gradient-vector", "ask": "On z = x*y, which way is steepest up from the point (2, -1)? Show me on the graph.", "kinds": ["surface"], "fresh": true },
+    { "id": "turnflip", "concept": "matrix-multiplication", "ask": "Show me what a quarter turn followed by a reflection in the x-axis does to the plane.", "kinds": ["matrix"], "fresh": true },
+    { "id": "squash", "concept": "linear-transformation", "ask": "What does the matrix with rows 3 0 and 0 0.5 do to areas? Show me.", "kinds": ["matrix"], "fresh": true },
+    { "id": "lamp", "concept": "force", "ask": "A 3 kg lamp hangs from the ceiling by two ropes, at 40 and 70 degrees. Draw the forces on it.", "kinds": ["forces"], "fresh": true },
+    { "id": "sled", "concept": "newtons-second-law", "ask": "I pull a 25 kg sled with 60 newtons, by a rope 35 degrees above level, over snow with a little friction. Show the forces.", "kinds": ["forces"], "fresh": true },
+    { "id": "spring", "concept": "harmonic-oscillator", "ask": "Show me a weight bouncing up and down on a spring.", "kinds": ["simulation"], "fresh": true },
+    { "id": "search", "concept": "function", "ask": "Show me step by step how binary search finds 23 in 2, 5, 8, 12, 16, 23, 38.", "kinds": ["steps"], "fresh": true },
+    { "id": "charging", "concept": "electric-field", "ask": "Draw a battery charging a capacitor through a resistor.", "kinds": ["circuit"], "fresh": true },
+    { "id": "shoes", "concept": "linear-regression", "ask": "Make up shoe sizes and heights for eight people and show them as dots on a chart.", "kinds": ["chart"], "fresh": true }
   ]
 }
