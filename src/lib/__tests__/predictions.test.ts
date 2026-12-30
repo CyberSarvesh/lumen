@@ -3,6 +3,7 @@ import { registeredComponents } from "@components/index";
 import { flight } from "@components/projectile_lab/model";
 import { equilibriumMix } from "@components/reaction_kinetics/model";
 import { partsIn } from "@components/cell_explorer/model";
+import { dotsFor, learn, newNet, wrong } from "@components/tiny_network/model";
 import { PREDICTIONS, predictionsFor } from "../predictions";
 
 const answer = (id: string) => PREDICTIONS.find((p) => p.id === id)!.answer;
@@ -60,5 +61,13 @@ describe("predictions", () => {
 
   it("is right about the cell", () => {
     expect(partsIn("plant").filter((p) => p.cells.length === 1)).toHaveLength(3);
+  });
+
+  it("is right about the network", () => {
+    const go = (layout: "ring" | "corners" | "messy", neurons: number, passes: number) => wrong(learn(newNet(neurons), dotsFor(layout).seen, passes), dotsFor(layout).unseen);
+    expect(go("ring", 0, 400)).toBeGreaterThan(0.25);
+    expect(go("corners", 8, 400)).toBeLessThan(0.05);
+    expect(Math.round(go("messy", 8, 20) * 100)).toBe(19);
+    expect(go("messy", 8, 420)).toBeGreaterThan(0.27);
   });
 });

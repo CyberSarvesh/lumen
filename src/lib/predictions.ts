@@ -22,6 +22,7 @@ const lab = on("projectile_lab");
 const flask = on("reaction_kinetics");
 const cell = on("cell_explorer");
 const words = on("next_word");
+const net = on("tiny_network");
 
 const freshFlask = [flask("set_temperature", { kelvin: 320 }), flask("set_catalyst", { on: false }), flask("set_reversible", { on: true }), flask("set_start", { concentration: 1 })];
 const bowl = [ball("set_mode", { mode: "1d" }), ball("set_surface", { surface: "quadratic" })];
@@ -207,6 +208,36 @@ export const PREDICTIONS: readonly Prediction[] = [
     answer: "Only one",
     reveal: [words("set_temperature", { value: 0 })],
     why: "At 0 it always takes the word at the top, so the same start gives the same sentence every time.",
+  },
+  {
+    id: "no-neurons",
+    on: "tiny_network",
+    setup: [net("place_dots", { layout: "ring" }), net("set_neurons", { count: 0 })],
+    ask: "The warm dots sit in the middle, with cool ones all round. With no neurons in between, it trains for a long time. What happens?",
+    options: ["It learns to draw a ring, slowly", "It never gets there", "It gets there, but only on new dots"],
+    answer: "It never gets there",
+    reveal: [net("train", { passes: 400 })],
+    why: "Without neurons it can only weigh left against right and up against down, and that always gives a straight line. No straight line goes round a ring, however long it trains.",
+  },
+  {
+    id: "eight-neurons",
+    on: "tiny_network",
+    setup: [net("place_dots", { layout: "corners" }), net("set_neurons", { count: 8 })],
+    ask: "Now it has 8 neurons, and warm dots in two opposite corners. Nobody tells it what a corner is. Can it still sort them?",
+    options: ["Yes, it bends its line to fit", "No, it has to be told the rule", "Only half of them"],
+    answer: "Yes, it bends its line to fit",
+    reveal: [net("train", { passes: 400 })],
+    why: "Each neuron adds one bend. Training turns the bends, a little at a time, until together they go round the dots. The rule was never written down for it.",
+  },
+  {
+    id: "too-long-on-messy",
+    on: "tiny_network",
+    setup: [net("place_dots", { layout: "messy" }), net("set_neurons", { count: 8 }), net("train", { passes: 20 })],
+    ask: "Some of these dots have the wrong colour by accident. After 20 passes it gets 19% of new dots wrong. What about after 400 more?",
+    options: ["Fewer wrong", "About the same", "More wrong"],
+    answer: "More wrong",
+    reveal: [net("train", { passes: 400 })],
+    why: "It gets every one of its own dots right, by bending round the ones with the wrong colour too. New dots don't have those accidents in the same places.",
   },
 ];
 

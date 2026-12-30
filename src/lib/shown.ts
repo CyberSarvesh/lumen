@@ -20,6 +20,16 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return args.count === 1 ? "let it write one word" : "let it write";
     case "show_read":
       return args.on === false ? "hid what it read" : "showed what it read";
+    case "place_dots":
+      return args.layout === "sides" ? "put down dots on two sides" : args.layout === "messy" ? "put down messy dots" : `put down ${args.layout === "ring" ? "a ring of" : "corners of"} dots`;
+    case "set_neurons":
+      return args.count === 0 ? "took its neurons away" : `gave it ${num(args.count)} ${args.count === 1 ? "neuron" : "neurons"}`;
+    case "train":
+      return `trained it for ${num(args.passes) || "some"} passes`;
+    case "forget":
+      return "started it again, untrained";
+    case "show_new_dots":
+      return args.on === false ? "hid the new dots" : "showed the dots it never saw";
     case "set_start":
       return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
     case "step":

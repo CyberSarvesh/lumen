@@ -10288,3 +10288,40 @@ mark.find {
     opacity: 0;
   }
 }
+
+/* Shared by the newer instruments (components/kit.tsx) */
+.kit-stage { padding: 14px 18px; background: var(--canvas-bg); }
+.kit-note { flex: 1 1 100%; margin: 0; color: var(--text); font-size: 14px; }
+
+/* Tiny network: warm dots are round and cool ones square, so colour is never all there is */
+.tn-stage { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.tn-field { position: relative; aspect-ratio: 1; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; }
+.tn-field canvas, .tn-field svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.tn-field svg { cursor: crosshair; touch-action: manipulation; }
+.tn-field svg:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 12px; }
+.tn-edge { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-linecap: round; opacity: 0.75; }
+.tn-dot { stroke: var(--canvas-bg); stroke-width: 1.2; }
+.tn-dot.is-warm { fill: var(--k2500); }
+.tn-dot.is-cool { fill: var(--canvas-height); }
+.tn-dot.is-wrong { stroke: var(--text); stroke-width: 1.6; }
+.tn-new { fill: none; stroke-width: 0.9; }
+.tn-new.is-warm { stroke: var(--k2500); }
+.tn-new.is-cool { stroke: var(--canvas-height); }
+.tn-aim { stroke: var(--text); stroke-width: 1.4; fill: none; }
+.tn-key { display: inline-block; width: 9px; height: 9px; margin-right: 3px; }
+.tn-key.is-warm { border-radius: 50%; background: var(--k2500); }
+.tn-key.is-cool { border-radius: 2px; background: var(--canvas-height); }
+.tn-marks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 10px; }
+.tn-marks dt { color: var(--text-soft); font-size: 13px; line-height: 1.4; }
+.tn-marks dd { margin: 2px 0 0; font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tn-stroke { display: inline-block; width: 14px; height: 0; margin-right: 3px; border-top: 2.4px solid var(--canvas-curve); vertical-align: middle; }
+.is-new .tn-stroke { border-top: 2.4px dashed var(--k3500); }
+.tn-scores { display: block; width: 100%; height: auto; }
+.tn-grid { stroke: var(--canvas-grid); }
+.tn-text { fill: var(--text-faint); font: 500 11px var(--font-ui); }
+.tn-line { fill: none; stroke: var(--canvas-curve); stroke-width: 2; stroke-linejoin: round; }
+.tn-line.is-new { stroke: var(--k3500); stroke-dasharray: 5 3; }
+.tn-say { min-height: 1.5em; margin: 6px 0 0; color: var(--text-soft); font-size: 13.5px; }
+@media (max-width: 720px) {
+  .tn-stage { grid-template-columns: 1fr; }
+}

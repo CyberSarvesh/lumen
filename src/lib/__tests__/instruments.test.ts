@@ -15,8 +15,8 @@ describe("the instruments menu", () => {
 
   it("puts the one made for the idea first, then those for what it rests on", () => {
     const m = menu("gradient-descent", "ai", ["derivative"]);
-    expect(m.shown).toEqual(["gradient_descent", "function_plotter", "next_word"]);
-    expect(m.more).toHaveLength(allManifests.length - 3);
+    expect(m.shown).toEqual(["gradient_descent", "function_plotter", "next_word", "tiny_network"]);
+    expect(m.more).toHaveLength(allManifests.length - 4);
   });
 
   it("goes by subject for an idea no instrument was made for", () => {
