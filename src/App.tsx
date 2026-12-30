@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Puzzle, Settings, Share2, Sparkles, Users } from "lucide-react";
+import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Puzzle, Settings, Shapes, Share2, Sparkles, Users } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { allManifests, componentById, titlesOf } from "@components/index";
@@ -59,6 +59,9 @@ const AddPlugin = lazy(() => import("./components/AddPlugin").then((m) => ({ def
 const MakePack = lazy(() => import("./components/MakePack").then((m) => ({ default: m.MakePack })));
 const FindSky = lazy(() => import("./components/FindSky").then((m) => ({ default: m.FindSky })));
 const ReviewMode = lazy(() => import("./components/ReviewMode").then((m) => ({ default: m.ReviewMode })));
+/** A link to the page of drawings, which reads the rest of it (lib/gallery.ts). */
+const isDrawingLink = (hash: string) => /^#draw(\/|$)/.test(hash);
+const Gallery = later(() => import("./components/Gallery").then((m) => m.Gallery));
 const SettingsModal = later(() => import("./components/SettingsModal").then((m) => m.SettingsModal));
 const CommandPalette = later(() => import("./components/CommandPalette").then((m) => m.CommandPalette));
 const WelcomeTour = later(() => import("./components/WelcomeTour").then((m) => m.WelcomeTour));
@@ -203,6 +206,19 @@ export const App: React.FC = () => {
   const askAbout = useCallback((quick: boolean) => void darkSky().then((graph) => setFindingSky({ graph, quick }), (e) => console.error("Could not begin:", e)), []);
   const findSky = useCallback(() => askAbout(false), [askAbout]);
   const firstStar = useCallback(() => askAbout(true), [askAbout]);
+  /** "See what it can draw". In the browser a link can open it: #draw/molecule/water. */
+  const [drawings, setDrawings] = useState<string | null>(() => (!desktop && isDrawingLink(window.location.hash) ? window.location.hash : null));
+  const showDrawings = useCallback(() => setDrawings("#draw"), []);
+  const closeDrawings = useCallback(() => {
+    if (!desktop) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setDrawings(null);
+  }, [desktop]);
+  useEffect(() => {
+    if (desktop) return;
+    const onHash = () => isDrawingLink(window.location.hash) && setDrawings(window.location.hash);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [desktop]);
   const [theirs, setTheirs] = useState<boolean | null>(null);
   useEffect(() => {
     if (!startingOver) return setTheirs(null);
@@ -1356,6 +1372,7 @@ export const App: React.FC = () => {
           setView("notes");
         },
       },
+      { id: "drawings", group: "Do", icon: <Shapes {...ICON} />, label: "See what Lumen can draw", run: showDrawings },
       { id: "review", group: "Do", icon: <Flame {...ICON} />, label: "Review what's fading", run: () => setShowReview(true) },
       ...(hasMap
         ? (canGrow ? (["grow", "share"] as const) : (["share"] as const)).map((what) => ({
@@ -1474,6 +1491,7 @@ export const App: React.FC = () => {
               pack={pack}
               onPickPack={switchPack}
               onFindSky={findSky}
+              onDrawings={showDrawings}
               onStartBlank={startBlank}
               demoTutor={demoTutor}
               onDemoTutor={(on) => {
@@ -1532,6 +1550,7 @@ export const App: React.FC = () => {
                 demoNote && pack === "seeded"
                   ? {
                       onFirst: firstStar,
+                      onDrawings: showDrawings,
                       onClose: () => {
                         localStorage.setItem(DEMO_NOTE_KEY, "off");
                         setDemoNote(false);
@@ -1578,6 +1597,7 @@ export const App: React.FC = () => {
               demoTutor={!desktop && demoTutor}
               hasModel={desktop && apiKeyStatus.configured}
               onReadyMade={(id) => void startWritten(id)}
+              onDrawings={showDrawings}
               onShow={(shows) =>
                 setActions((q) => [
                   ...q,
@@ -1714,6 +1734,8 @@ export const App: React.FC = () => {
           }}
         />
       )}
+
+      {drawings && <Gallery link={drawings} demo={!desktop} onClose={closeDrawings} />}
 
       {findingSky && (
         <Suspense fallback={null}>

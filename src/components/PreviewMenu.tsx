@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Download, Eraser, Github, MessagesSquare, Sparkles } from "lucide-react";
+import { Check, Download, Eraser, Github, MessagesSquare, Shapes, Sparkles } from "lucide-react";
 import { api } from "../lib/tauri";
 import { REPO } from "./DemoNote";
 import { MY_PACK, PACKS, type PackId } from "../lib/demoPacks";
@@ -10,6 +10,7 @@ interface PreviewMenuProps {
   onPickPack: (id: PackId) => void;
   /** Answer a few questions and get a map of your own. */
   onFindSky: () => void;
+  onDrawings: () => void;
   /** Empty the map and delete what the preview saved in this browser. */
   onStartBlank: () => void;
   /** The scripted tutor that answers in the lesson without the desktop app. */
@@ -22,7 +23,7 @@ interface PreviewMenuProps {
  * rail: which demo dataset to run on, the scripted demo tutor, and starting over from
  * an empty map. Never shown in the desktop app.
  */
-export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onFindSky, onStartBlank, demoTutor, onDemoTutor }) => {
+export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onFindSky, onDrawings, onStartBlank, demoTutor, onDemoTutor }) => {
   const [open, setOpen] = useState(false);
   // Starting from blank deletes saved work, so it asks first, in place.
   const [confirming, setConfirming] = useState(false);
@@ -165,6 +166,17 @@ export const PreviewMenu: React.FC<PreviewMenuProps> = ({ pack, onPickPack, onFi
               >
                 <Sparkles size={15} strokeWidth={1.6} aria-hidden="true" />
                 <span>{loadMySky() ? "Find my starting sky again" : "Find my starting sky"}</span>
+              </button>
+              <button
+                type="button"
+                className="preview-action"
+                onClick={() => {
+                  close(false);
+                  onDrawings();
+                }}
+              >
+                <Shapes size={15} strokeWidth={1.6} aria-hidden="true" />
+                <span>See what it can draw</span>
               </button>
               <button
                 type="button"

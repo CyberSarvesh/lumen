@@ -78,6 +78,7 @@ interface LessonViewProps {
   hasModel: boolean;
   /** Begin a ready-made lesson. */
   onReadyMade: (id: string) => void;
+  onDrawings: () => void;
   /** Do something on an instrument for the learner, without a word about it. */
   onShow: (shows: Show[]) => void;
   /** Go on to its next question. */
@@ -277,6 +278,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
               last={props.lessons?.find((l) => l.session_id !== props.lessonId)}
               onOpenLesson={props.onOpenLesson}
               onReadyMade={props.onReadyMade}
+              onDrawings={props.onDrawings}
               hasModel={props.hasModel}
             />
           )}
@@ -694,8 +696,9 @@ const EmptyLesson: React.FC<{
   last?: LessonSummary;
   onOpenLesson?: (id: string) => void;
   onReadyMade: (id: string) => void;
+  onDrawings: () => void;
   hasModel: boolean;
-}> = ({ onSend, canTeach, focus, graph, onTeachIdea, analysis, onOpenConcept, last, onOpenLesson, onReadyMade, hasModel }) => {
+}> = ({ onSend, canTeach, focus, graph, onTeachIdea, analysis, onOpenConcept, last, onOpenLesson, onReadyMade, onDrawings, hasModel }) => {
   const isNew = (l: WrittenLesson) => (ideaOnMap(l, graph)?.mastery ?? 0) < LIT;
   const readyMade = [...LESSONS.filter(isNew), ...LESSONS.filter((l) => !isNew(l))];
   const starts = useMemo(() => (graph && !focus ? suggestStarts(graph) : []), [graph, focus]);
@@ -774,6 +777,12 @@ const EmptyLesson: React.FC<{
           <h2>Ready-made lessons</h2>
           <p>{hasModel ? "Five minutes each, the same for everyone." : "Five minutes each. They need no AI model, so you can start now."}</p>
           <ReadyMade lessons={readyMade} lit={readyMade.filter((l) => !isNew(l))} onPick={onReadyMade} />
+          <p className="ready-draw">
+            <button type="button" className="link-btn" onClick={onDrawings}>
+              See what Lumen can draw
+            </button>{" "}
+            Molecules, 3D graphs, circuits and more, to turn and play with.
+          </p>
         </section>
       )}
     </div>

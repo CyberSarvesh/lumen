@@ -10446,7 +10446,7 @@ mark.find {
   .btn-sm, .btn-ghost-sm, .btn-primary-sm, .chip-btn, .find-sky .btn, .start-card, .start-choice { min-height: 44px; }
   .toggle-control { min-height: 44px; }
   .maya .rail-icon { width: 44px; height: 44px; margin: -8px -8px -8px auto; }
-  .lens, .composer-chip, .predict-open, .rail-preview { min-height: 42px; }
+  .lens, .composer-chip, .predict-open, .rail-preview, .lv-sim-btn { min-height: 42px; }
   .composer-send { width: 44px; height: 44px; }
   /* The line stays thin; the place to touch is tall. */
   input[type="range"] { height: 34px; background-size: 100% 4px; background-position: center; background-repeat: no-repeat; }
@@ -10508,3 +10508,32 @@ mark.find {
 .lumen-visual .mo-lean text { fill: var(--accent); font: 650 16px var(--font-ui); text-anchor: middle; }
 .lumen-visual .mo-name { margin: 0.5rem 0 0; font-size: 0.98rem; }
 .lumen-visual .mo-name span { margin-left: 10px; color: var(--text-faint); font-size: 0.8rem; }
+
+/* See what it can draw */
+.gallery { position: fixed; inset: 0; z-index: 85; overflow: auto; background: var(--bg-deep); outline: none; animation: chover-in 300ms var(--ease) both; }
+.gallery-in { display: grid; grid-template: auto minmax(0, 1fr) auto / 210px minmax(0, 720px); gap: 22px 36px; justify-content: center; min-height: 100%; padding: 34px 28px 24px; }
+.gallery header { display: flex; grid-column: 1 / -1; justify-content: space-between; gap: 20px; }
+.gallery h2 { margin: 0 0 8px; font-family: var(--font-text); font-size: 34px; font-weight: 440; letter-spacing: -0.02em; line-height: 1.15; }
+.gallery header p { max-width: 640px; margin: 0; color: var(--text-soft); line-height: 1.55; }
+.gallery-kinds { display: grid; align-content: start; gap: 4px; }
+.gallery-kinds button { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 13px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-soft); font-size: 14.5px; text-align: left; white-space: nowrap; cursor: pointer; }
+.gallery-kinds button:hover { color: var(--text); background: var(--surface); }
+.gallery-kinds [aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); color: var(--text); }
+.gallery-ask { margin: 18px 0 12px; font-family: var(--font-text); font-size: 23px; line-height: 1.35; }
+.gallery .lumen-visual { margin: 0; }
+.gallery-about { margin: 12px 0 0; color: var(--text-soft); }
+.gallery-own { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.gallery-own label { color: var(--text-soft); font-size: 14px; }
+.gallery-own input { flex: 1 1 180px; min-width: 0; height: 38px; font-family: var(--font-ui); }
+.gallery-wrong { flex: 1 1 100%; margin: 0; color: var(--k2500); font-size: 14px; }
+.gallery footer { display: flex; flex-wrap: wrap; grid-column: 2; gap: 10px; }
+.gallery footer .btn-primary { margin-left: auto; }
+.ready-draw { margin-top: 16px; }
+@media (max-width: 860px) {
+  .gallery-in { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 16px; padding: 18px 16px 24px; }
+  .gallery h2 { font-size: 27px; }
+  .gallery-kinds { display: flex; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; }
+  .gallery-kinds button { flex: none; min-height: 44px; border-color: var(--line-strong); }
+  .gallery footer { grid-column: 1; }
+  .gallery footer .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+}
