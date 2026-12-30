@@ -10496,3 +10496,14 @@ mark.find {
 .sf-canvas { display: block; width: 100%; border-radius: 10px; background: var(--canvas-bg); cursor: grab; touch-action: pan-y; }
 .sf-canvas:active { cursor: grabbing; }
 .sf-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lumen-visual .mo-bond { stroke: var(--text-faint); stroke-linecap: round; }
+.lumen-visual .mo-ball { stroke: rgba(0, 0, 0, 0.45); stroke-width: 1.2; }
+.lumen-visual .mo-shine { fill: #ffffff; opacity: 0.34; }
+.lumen-visual text.mo-letter { font-family: var(--font-ui); font-weight: 650; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.lumen-visual .mo-pair ellipse { fill: var(--k3500); opacity: 0.22; }
+.lumen-visual .mo-pair circle { fill: var(--k3500); }
+.lumen-visual .mo-lean line { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 7 5; }
+.lumen-visual .mo-lean circle { fill: var(--accent); }
+.lumen-visual .mo-lean text { fill: var(--accent); font: 650 16px var(--font-ui); text-anchor: middle; }
+.lumen-visual .mo-name { margin: 0.5rem 0 0; font-size: 0.98rem; }
+.lumen-visual .mo-name span { margin-left: 10px; color: var(--text-faint); font-size: 0.8rem; }

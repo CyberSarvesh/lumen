@@ -16,6 +16,7 @@ import { normalizeField, type FieldSpec } from "./field";
 import { normalizeGrid, type GridSpec } from "./grid";
 import { normalizeParticles, type ParticleSpec } from "./particles";
 import { normalizeForces, type ForcesSpec } from "./forces";
+import { normalizeMolecule, type MoleculeSpec } from "./molecule";
 import { normalizeSurface, type SurfaceSpec } from "./space";
 import { normalizeMatrix, type MatrixSpec } from "./matrix";
 import { normalizeGeometry, normalizeParametric, type GeometrySpec, type ParametricSpec } from "./shapes";
@@ -73,7 +74,7 @@ export interface DiagramSpec {
   direction: "right" | "down";
 }
 
-export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec | FieldSpec | TrialsSpec | StepsSpec | CircuitSpec | MatrixSpec | ForcesSpec | SurfaceSpec;
+export type VisualSpec = FunctionSpec | ChartSpec | VectorsSpec | DiagramSpec | SimSpec | ParametricSpec | GeometrySpec | ParticleSpec | GridSpec | FieldSpec | TrialsSpec | StepsSpec | CircuitSpec | MatrixSpec | ForcesSpec | SurfaceSpec | MoleculeSpec;
 export type Normalized = { ok: true; spec: VisualSpec } | { ok: false; error: string };
 
 type Loose = Record<string, unknown>;
@@ -108,7 +109,7 @@ export const VISUAL_TYPES = new Set([
   "geometry", "geometric", "circuit", "schematic", "steps", "algorithm", "stepbystep", "trials",
   "random", "experiment", "montecarlo", "field", "vectorfield", "slopefield", "electric", "grid",
   "cells", "automaton", "particles", "gas", "simulation", "sim", "simulate", "animation", "vectors",
-  "vector", "diagram", "flow", "flowchart", "matrix", "transformation", "forces", "freebody", "surface", "3d", "space",
+  "vector", "diagram", "flow", "flowchart", "matrix", "transformation", "forces", "freebody", "surface", "3d", "space", "molecule",
 ]);
 
 /**
@@ -121,6 +122,7 @@ export function inferType(raw: Loose): string {
   if (has("matrix")) return "matrix";
   if (has("forces", "setup")) return "forces";
   if (has("z")) return "surface";
+  if (has("smiles")) return "molecule";
   if (has("vars", "rules", "rates", "equations", "state")) return "simulation";
   if (has("curves")) return "parametric";
   if (has("charges", "fx", "u")) return "field";
@@ -167,6 +169,8 @@ export function normalize(input: string | unknown, hint = ""): Normalized {
       case "plot":
       case "graph":
         return { ok: true, spec: flatOrNot(raw, title) };
+      case "molecule":
+        return { ok: true, spec: normalizeMolecule(raw, title) };
       case "surface":
       case "3d":
       case "space":
@@ -227,7 +231,7 @@ export function normalize(input: string | unknown, hint = ""): Normalized {
       case "flowchart":
         return { ok: true, spec: diagram(raw, title) };
       default:
-        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar", "geometry", "particles", "grid", "field", "trials", "steps", "circuit", "matrix", "forces" or "surface".` };
+        return { ok: false, error: `Unknown visual type "${type}". Use "function", "chart", "vectors", "diagram", "simulation", "parametric", "polar", "geometry", "particles", "grid", "field", "trials", "steps", "circuit", "matrix", "forces", "surface" or "molecule".` };
     }
   } catch (e) {
     return { ok: false, error: (e as Error).message };

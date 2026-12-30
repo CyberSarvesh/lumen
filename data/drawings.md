@@ -187,3 +187,16 @@ A 3D graph to turn: z from x and y, arrows in space, or a curve through it
 ```json
 {"type":"surface","vectors":[{"to":[1,2,0],"label":"a"},{"to":[0,1,3],"label":"b"}],"cross":true}
 ```
+
+## molecule
+A molecule as balls and sticks to turn, with its shape, angles, lone pairs and polarity
+
+Give "smiles", its one-line notation, with "formula" and "name" so a slip is caught. The app adds the hydrogens and works out the shape, the angles and the polarity itself: never give coordinates. "smiles" can be left out for common ones such as water, ethanol, benzene, glucose or caffeine. Up to 30 atoms besides hydrogen, no metals. A salt such as NaCl is not a molecule: draw it with particles or a diagram.
+
+```json
+{"type":"molecule","name":"ethanol","smiles":"CCO","formula":"C2H6O"}
+```
+
+```json
+{"type":"molecule","name":"ammonia","smiles":"N","formula":"NH3"}
+```

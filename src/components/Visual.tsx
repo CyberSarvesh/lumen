@@ -16,6 +16,7 @@ import { StepsVisual } from "./StepsVisual";
 import { RedrawingContext } from "../lib/redrawing";
 import { CircuitVisual } from "./CircuitVisual";
 import { ForcesVisual } from "./ForcesVisual";
+import { MoleculeVisual } from "./MoleculeVisual";
 import { SurfaceVisual } from "./SurfaceVisual";
 import { MatrixVisual } from "./MatrixVisual";
 import { InViewContext, useOnScreen } from "./simKit";
@@ -69,6 +70,8 @@ const Drawn: React.FC<{ spec: VisualSpec }> = ({ spec: s }) => {
         <ForcesVisual spec={s} />
       ) : s.type === "surface" ? (
         <SurfaceVisual spec={s} />
+      ) : s.type === "molecule" ? (
+        <MoleculeVisual spec={s} />
       ) : s.type === "steps" ? (
         <StepsVisual spec={s} />
       ) : s.type === "trials" ? (
