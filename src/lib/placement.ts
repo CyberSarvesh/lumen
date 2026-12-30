@@ -142,6 +142,15 @@ export const QUESTIONS: readonly PlacementQuestion[] = [
   },
 ];
 
+/** The one asked first of someone who has only just arrived: no subject to know, and most people have a feeling about it. */
+export const FIRST = {
+  question: QUESTIONS.find((q) => q.idea === "probability")!,
+  right: "A coin has no memory, so the five heads before it change nothing. That's **Probability**, and it's your first light.",
+  guessed: "A good guess: a coin has no memory, so the five heads before it change nothing. That's **Probability**. It glows a little now, and a lesson can light it fully.",
+  wrong: "Many people feel that. But a coin has no memory, so the five heads before it change nothing: it's even, every time. That's **Probability**, and there's a five-minute lesson on it.",
+  unsure: "A coin has no memory, so the five heads before it change nothing: it's even, every time. That's **Probability**, and there's a five-minute lesson on it.",
+};
+
 const isRight = (p: Placed) => p.said === p.question.answer;
 
 /** Ideas the answers already speak for, one way or the other. */

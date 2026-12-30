@@ -5,19 +5,19 @@ import { api } from "../lib/tauri";
 export const REPO = "https://github.com/CyberSarvesh/lumen";
 
 /** What the browser demo is, for someone who followed a link to it. */
-export const DemoNote: React.FC<{ onMixUp?: () => void; onFind: () => void; phone: boolean; onClose: () => void }> = ({ onMixUp, onFind, phone, onClose }) => (
+export const DemoNote: React.FC<{ onMixUp?: () => void; onFirst: () => void; phone: boolean; onClose: () => void }> = ({ onMixUp, onFirst, phone, onClose }) => (
   <div className="maya is-demo" role="note">
     <p>
       <strong>This is a demo of Lumen.</strong> Maya is a made-up learner, and the tutor's replies are scripted.
     </p>
+    <button type="button" className="btn btn-sm btn-primary" onClick={onFirst}>
+      Light your first star
+    </button>
     {onMixUp && (
-      <button type="button" className="btn btn-sm btn-primary" onClick={onMixUp}>
+      <button type="button" className="btn btn-sm" onClick={onMixUp}>
         See her mix-up
       </button>
     )}
-    <button type="button" className="btn btn-sm" onClick={onFind}>
-      Find my own sky
-    </button>
     <button type="button" className="btn btn-sm" onClick={() => void api.openExternal(phone ? REPO : `${REPO}/releases/latest`)}>
       {phone ? "About Lumen" : "Get the app"}
     </button>

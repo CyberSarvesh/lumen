@@ -20,6 +20,8 @@ interface StartChooserProps {
   onOpenPack: () => void;
   /** A few questions that light a first map. */
   onFindSky: () => void;
+  /** One of them, at once. */
+  onFirstStar: () => void;
   /** An empty map, at the list of lessons that need no model. */
   onReadyMade: () => Promise<void>;
   hasModel: boolean;
@@ -27,7 +29,7 @@ interface StartChooserProps {
 
 type Step = "sure" | "cards" | "learn" | "bring";
 
-export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLook, onLearn, onClose, onBringNotes, onMapDocument, onOpenPack, onFindSky, onReadyMade, hasModel }) => {
+export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLook, onLearn, onClose, onBringNotes, onMapDocument, onOpenPack, onFindSky, onFirstStar, onReadyMade, hasModel }) => {
   const [step, setStep] = useState<Step>(again ? "sure" : "cards");
   const [stuckOn, setStuckOn] = useState("");
   const [busy, setBusy] = useState(false);
@@ -93,6 +95,14 @@ export const StartChooser: React.FC<StartChooserProps> = ({ again, theirs, onLoo
           </>
         )}
 
+        {step === "cards" && !again && (
+          <button type="button" className="start-first" disabled={busy} onClick={onFirstStar}>
+            <span className="start-first-star" aria-hidden="true" />
+            <span>
+              <strong>Light your first star</strong> One question, about 30 seconds. Nothing to set up.
+            </span>
+          </button>
+        )}
         {step === "cards" && (
           <div className="start-row-cards">
             <button type="button" className="start-card" disabled={busy} onClick={() => run(onLook)}>

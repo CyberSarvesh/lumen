@@ -196,8 +196,10 @@ export const App: React.FC = () => {
   const [startState, setStartState] = useState<StartState | null>(desktop ? null : "sample");
   const [startingOver, setStartingOver] = useState(false);
   /** "Find my starting sky": every idea, dark, while its questions are asked. */
-  const [findingSky, setFindingSky] = useState<FullGraphResponse | null>(null);
-  const findSky = useCallback(() => void darkSky().then(setFindingSky, (e) => console.error("Could not begin:", e)), []);
+  const [findingSky, setFindingSky] = useState<{ graph: FullGraphResponse; quick: boolean } | null>(null);
+  const askAbout = useCallback((quick: boolean) => void darkSky().then((graph) => setFindingSky({ graph, quick }), (e) => console.error("Could not begin:", e)), []);
+  const findSky = useCallback(() => askAbout(false), [askAbout]);
+  const firstStar = useCallback(() => askAbout(true), [askAbout]);
   const [theirs, setTheirs] = useState<boolean | null>(null);
   useEffect(() => {
     if (!startingOver) return setTheirs(null);
@@ -1523,7 +1525,7 @@ export const App: React.FC = () => {
               demo={
                 demoNote && pack === "seeded"
                   ? {
-                      onFind: findSky,
+                      onFirst: firstStar,
                       onClose: () => {
                         localStorage.setItem(DEMO_NOTE_KEY, "off");
                         setDemoNote(false);
@@ -1699,6 +1701,7 @@ export const App: React.FC = () => {
           hasModel={apiKeyStatus.configured}
           onOpenPack={() => setOpeningPack("fresh")}
           onFindSky={findSky}
+          onFirstStar={firstStar}
           onReadyMade={async () => {
             await begin("blank");
             setView("lesson");
@@ -1708,7 +1711,7 @@ export const App: React.FC = () => {
 
       {findingSky && (
         <Suspense fallback={null}>
-          <FindSky graph={findingSky} replaces={!desktop && !!loadMySky()} onDone={beginFrom} onClose={() => setFindingSky(null)} />
+          <FindSky graph={findingSky.graph} quick={findingSky.quick} replaces={!desktop && !!loadMySky()} onDone={beginFrom} onClose={() => setFindingSky(null)} />
         </Suspense>
       )}
 

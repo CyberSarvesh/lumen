@@ -4,7 +4,7 @@ import type { FullGraphResponse } from "../../types/lumen";
 import { analyse, LIT, walk } from "../graphMath";
 import { SUBJECT_IDS } from "../subjects";
 import { LESSONS } from "../written";
-import { darkMap, HOW_MANY, levelsFrom, mixUpsIn, nextQuestion, QUESTIONS, summary, type Placed } from "../placement";
+import { darkMap, FIRST, HOW_MANY, levelsFrom, mixUpsIn, nextQuestion, QUESTIONS, summary, type Placed } from "../placement";
 
 const g = darkMap((JSON.parse(readFileSync("public/demo/lumen-demo.json", "utf8")) as { graph: FullGraphResponse }).graph);
 const a = analyse(g.concepts, g.edges);
@@ -89,5 +89,18 @@ describe("what the answers light", () => {
     const none = summary(g, levelsFrom(a, run((i) => said(i, null))));
     expect(none.lit).toBe(0);
     expect(none.ready).toHaveLength(3);
+  });
+});
+
+describe("the first question of all", () => {
+  it("lights one star when right, and marks a mix-up when not", () => {
+    const { question } = FIRST;
+    const lit = (said: string | null) => levelsFrom(a, [{ question, said, sure: true }]).filter((l) => l.mastery >= LIT).map((l) => l.id);
+    expect(lit(question.answer)).toContain("probability");
+    expect(lit(question.trap!)).toEqual([]);
+    expect(mixUpsIn([{ question, said: question.trap!, sure: true }])).toHaveLength(1);
+    // The rest go on from there without asking it again.
+    expect(nextQuestion(a, [{ question, said: null, sure: false }], SUBJECT_IDS)!.idea).not.toBe("probability");
+    expect(FIRST.right).toContain(a.byId.get(question.idea)!.name);
   });
 });

@@ -6,12 +6,12 @@ import type { FullGraphResponse } from "../types/lumen";
 import { analyse, LIT } from "../lib/graphMath";
 import { layoutConcepts, masteryColor } from "../lib/light";
 import { RichMarkdown } from "../lib/markdown";
-import { darkMap, HOW_MANY, levelsFrom, mixUpsIn, nextQuestion, summary, type Level, type Placed } from "../lib/placement";
+import { darkMap, FIRST, HOW_MANY, levelsFrom, mixUpsIn, nextQuestion, summary, type Level, type Placed } from "../lib/placement";
 import { SUBJECTS } from "../lib/subjects";
 import { SubjectIcon } from "./SubjectIcon";
 
 /** The whole map, small: what has been lit so far. */
-const LittleSky: React.FC<{ graph: FullGraphResponse; levels: Level[]; shadows: Set<string> }> = ({ graph, levels, shadows }) => {
+const LittleSky: React.FC<{ graph: FullGraphResponse; levels: Level[]; shadows: Set<string>; named?: string }> = ({ graph, levels, shadows, named }) => {
   const placed = useMemo(() => layoutConcepts(graph.concepts, graph.edges), [graph]);
   const at = new Map(levels.map((l) => [l.id, l.mastery]));
   return (
@@ -27,11 +27,16 @@ const LittleSky: React.FC<{ graph: FullGraphResponse; levels: Level[]; shadows: 
         const m = at.get(n.concept.id) ?? 0;
         const r = 0.013 + 0.012 * n.concept.importance;
         // From the outside in, so light runs down from what was answered.
-        const delay = `${(placed.maxDepth - n.depth) * 70}ms`;
+        const delay = named ? "0ms" : `${(placed.maxDepth - n.depth) * 70}ms`;
         return (
           <g key={n.concept.id} style={{ transitionDelay: delay }}>
             <circle cx={n.x} cy={n.y} r={r * 3.4} className="little-glow" style={{ fill: masteryColor(m), opacity: m > 0.2 ? m * 0.32 : 0, transitionDelay: delay }} />
             <circle cx={n.x} cy={n.y} r={r} style={{ fill: masteryColor(m), opacity: 0.45 + m * 0.55, transitionDelay: delay }} />
+            {named === n.concept.id && (
+              <text className="little-name" x={n.x} y={n.y - 0.075} textAnchor="middle">
+                {n.concept.name}
+              </text>
+            )}
             {shadows.has(n.concept.id) && <circle cx={n.x} cy={n.y} r={r * 2.1} className="little-shadow" />}
           </g>
         );
@@ -45,12 +50,16 @@ export const FindSky: React.FC<{
   graph: FullGraphResponse;
   /** There is one from before, and this will take its place. */
   replaces?: boolean;
+  /** One question at once, with nothing to choose first; the rest only if they want it. */
+  quick?: boolean;
   onDone: (levels: Level[], answers: Placed[]) => Promise<void>;
   onClose: () => void;
-}> = ({ graph, replaces, onDone, onClose }) => {
+}> = ({ graph, replaces, quick, onDone, onClose }) => {
   const a = useMemo(() => analyse(graph.concepts, graph.edges), [graph]);
   const [subjects, setSubjects] = useState<string[]>(SUBJECTS.map((s) => s.id));
-  const [begun, setBegun] = useState(false);
+  const [begun, setBegun] = useState(!!quick);
+  /** After the one question: stop for a look, go on with the others, or be done. */
+  const [after, setAfter] = useState<"look" | "more" | "done">(quick ? "look" : "more");
   const [so, setSo] = useState<Placed[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,19 +78,23 @@ export const FindSky: React.FC<{
 
   const levels = useMemo(() => levelsFrom(a, so), [a, so]);
   const mixUps = useMemo(() => mixUpsIn(so), [so]);
-  const question = begun ? nextQuestion(a, so, subjects) : null;
+  const first = quick && a.byId.has(FIRST.question.idea) ? FIRST : null;
+  const pausing = !!first && so.length === 1 && after === "look";
+  const question = !begun || after === "done" ? null : first && so.length === 0 ? first.question : nextQuestion(a, so, subjects);
   const name = (id: string) => a.byId.get(id)?.name ?? id;
   const say = (said: string | null, sure: boolean) => {
     setSo((s) => [...s, { question: question!, said, sure }]);
     setPicked(null);
   };
 
+  const got = pausing ? (so[0].said === null ? "unsure" : so[0].said !== first!.question.answer ? "wrong" : so[0].sure ? "right" : "guessed") : null;
+
   return (
     <div className="find-sky" role="dialog" aria-modal="true" aria-labelledby="find-sky-title">
       <button type="button" className="icon-btn find-sky-close" onClick={onClose} disabled={busy} aria-label="Close">
         <X size={18} />
       </button>
-      <LittleSky graph={graph} levels={levels} shadows={new Set(mixUps.map((q) => q.idea))} />
+      <LittleSky graph={graph} levels={levels} shadows={new Set(mixUps.map((q) => q.idea))} named={pausing ? first!.question.idea : undefined} />
       <div className="find-sky-side">
         {!begun ? (
           <>
@@ -104,10 +117,24 @@ export const FindSky: React.FC<{
               Start
             </button>
           </>
+        ) : pausing ? (
+          <div className="find-sky-question">
+            <h2 id="find-sky-title">{got === "right" ? "Your first star" : got === "guessed" ? "A first glimmer" : "A star to light"}</h2>
+            <RichMarkdown content={first![got!]} />
+            <p>Seven more like that show Lumen the rest of your sky.</p>
+            <div className="find-sky-do">
+              <button type="button" className="btn btn-primary" autoFocus onClick={() => setAfter("more")}>
+                Go on
+              </button>
+              <button type="button" className="btn" onClick={() => setAfter("done")}>
+                That's enough for now
+              </button>
+            </div>
+          </div>
         ) : question ? (
           <div key={question.idea} className="find-sky-question">
             <p className="find-sky-label">
-              Question {so.length + 1} of up to {HOW_MANY}
+              {first && so.length === 0 ? "One question, to light your first star" : `Question ${so.length + 1} of up to ${HOW_MANY}`}
             </p>
             <div className="find-sky-prompt" id="find-sky-title">
               <RichMarkdown content={question.prompt} />
@@ -175,11 +202,13 @@ const Found: React.FC<{ graph: FullGraphResponse; levels: Level[]; mixUps: strin
   const { lit, of, ready } = useMemo(() => summary(darkMap(graph), levels), [graph, levels]);
   return (
     <>
-      <h2 id="find-sky-title">{lit === 0 ? "A clear, dark sky" : `${lit} of ${of} ideas are lit`}</h2>
+      <h2 id="find-sky-title">{lit === 0 ? "A clear, dark sky" : `${lit} of ${of} ideas ${lit === 1 ? "is" : "are"} lit`}</h2>
       <p>
         {lit === 0
           ? "Every star here is one you can light. That's a fine place to begin."
-          : "Knowing one idea says a lot about the ones beneath it, so those are lit too. Your lessons will correct anything this got wrong."}
+          : lit === 1
+            ? "It's a start, and every lesson lights more. Lumen will correct anything this got wrong."
+            : "Knowing one idea says a lot about the ones beneath it, so those are lit too. Your lessons will correct anything this got wrong."}
       </p>
       {mixUps.length > 0 && (
         <p className="find-sky-mix">

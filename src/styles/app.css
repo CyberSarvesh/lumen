@@ -8550,6 +8550,12 @@ mark.find {
   filter: blur(0.012px);
 }
 
+.little-sky .little-name {
+  fill: var(--text);
+  font: 500 0.062px var(--font-text);
+  animation: fade 600ms var(--ease) 300ms both;
+}
+
 .little-sky .little-shadow {
   fill: none;
   stroke: var(--shadow);
@@ -8739,6 +8745,12 @@ mark.find {
 .start-last-action {
   margin-left: auto;
 }
+
+/* One question before any of the three ways to begin. */
+.start-first { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: var(--accent-soft); color: var(--text-soft); font-size: 14.5px; line-height: 1.45; text-align: left; cursor: pointer; }
+.start-first:hover:not(:disabled) { border-color: var(--accent); }
+.start-first strong { display: block; color: var(--text); font-size: 16px; font-weight: 560; }
+.start-first-star { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--k5000); box-shadow: 0 0 18px 5px var(--accent-glow); }
 
 /* Whose map this is, until they have read it. */
 .maya {
