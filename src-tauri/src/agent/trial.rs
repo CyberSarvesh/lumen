@@ -20,6 +20,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 const SAID: &str = include_str!("../../../data/grading/said.json");
+const DRAW: &str = include_str!("../../../data/grading/draw.json");
 const CARDS: &str = include_str!("../../../data/grading/cards.json");
 const GEMINI: &str = "https://generativelanguage.googleapis.com/v1beta/openai";
 
@@ -88,6 +89,8 @@ pub struct Made {
     pub reply: String,
     /// Requests sent to the model.
     pub asked: usize,
+    /// Tokens the model had to read, over all of them.
+    pub read: u64,
 }
 
 /// How the mix-up on the map compares with the one that is really there.
@@ -172,20 +175,30 @@ pub fn run_cards() -> Result<Vec<(Card, &'static str, bool)>> {
 
 /// One answer, said to the tutor.
 async fn say_it(client: &reqwest::Client, key: &str, model: &str, case: &Said) -> Result<Made> {
-    let store = fresh_map()?;
-    let system = build_system_prompt(&store, Some(&case.concept), &[], &Default::default(), &[]);
-    let tools = build_tool_definitions(&[]);
-    let turn = |role: &str, content: JsonValue| ChatMessage { role: role.into(), content };
-    let mut talk = vec![
+    let talk = vec![
         turn("user", json!(format!("Ask me one question about {}.", case.concept.replace('-', " ")))),
         turn("assistant", json!(case.question)),
         turn("user", json!(case.answer)),
     ];
+    talk_it_out(client, key, model, &case.concept, talk, true).await
+}
+
+fn turn(role: &str, content: JsonValue) -> ChatMessage {
+    ChatMessage { role: role.into(), content }
+}
+
+/// The tutor's side of a talk, tools and all, until it has said its piece (or, with
+/// `stop_at_card`, until it puts a question on the screen: the judging is over by then).
+async fn talk_it_out(client: &reqwest::Client, key: &str, model: &str, concept: &str, mut talk: Vec<ChatMessage>, stop_at_card: bool) -> Result<Made> {
+    let store = fresh_map()?;
+    let system = build_system_prompt(&store, Some(concept), &[], &Default::default(), &[]);
+    let tools = build_tool_definitions(&[]);
     // The Gemini key works on this address too, and it takes the same model and tools.
     let provider = keychain::find("custom")?;
     let mut made = Made::default();
     for _ in 0..6 {
-        let body = openai_body(provider.id, model, &system, &talk, &tools, false);
+        let mut body = openai_body(provider.id, model, &system, &talk, &tools, false);
+        body["stream_options"] = json!({ "include_usage": true });
         made.asked += 1;
         let mut waits = 0;
         let reply = loop {
@@ -199,6 +212,7 @@ async fn say_it(client: &reqwest::Client, key: &str, model: &str, case: &Said) -
             }
         };
         made.reply.push_str(&reply.text);
+        made.read += reply.usage.as_ref().and_then(|u| u["prompt_tokens"].as_u64()).unwrap_or(0);
         let calls = reply.tool_calls();
         if calls.is_empty() {
             return Ok(made);
@@ -235,8 +249,7 @@ async fn say_it(client: &reqwest::Client, key: &str, model: &str, case: &Said) -
             }
             results.push(json!({ "type": "tool_result", "tool_use_id": id, "name": name, "content": out.to_string() }));
         }
-        // A question on the screen ends the judging: what follows is only words.
-        if calls.iter().any(|(_, name, _)| name == "ask_check_question") {
+        if stop_at_card && calls.iter().any(|(_, name, _)| name == "ask_check_question") {
             return Ok(made);
         }
         talk.push(turn("assistant", json!(blocks)));
@@ -281,6 +294,49 @@ pub async fn run_said(model: &str, only: &[String], told: impl Fn(&Row)) -> Resu
     Ok(rows)
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct Request {
+    pub id: String,
+    pub concept: String,
+    pub ask: String,
+    /// The kinds of drawing that suit it.
+    pub kinds: Vec<String>,
+}
+
+pub fn requests() -> Vec<Request> {
+    #[derive(Deserialize)]
+    struct Asked {
+        requests: Vec<Request>,
+    }
+    serde_json::from_str::<Asked>(DRAW).expect("data/grading/draw.json").requests
+}
+
+/// Ask the tutor for pictures. Whether they can be drawn is for the screen's own
+/// reader to say: scripts/check-drawings.mjs.
+pub async fn run_draw(model: &str, only: &[String], told: impl Fn(&str)) -> Result<Vec<JsonValue>> {
+    let key = keychain::key_for(keychain::find("gemini")?).ok_or_else(|| anyhow!("Add a Gemini key in Settings, or set GEMINI_API_KEY."))?;
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(120)).build()?;
+    let asked: Vec<Request> = requests().into_iter().filter(|r| only.is_empty() || only.contains(&r.id)).collect();
+    let mut out: Vec<(usize, JsonValue)> = futures_util::stream::iter(asked.iter().enumerate())
+        .map(|(n, r)| {
+            let (client, key, told) = (&client, &key, &told);
+            async move {
+                let made = talk_it_out(client, key, model, &r.concept, vec![turn("user", json!(r.ask))], false).await;
+                told(&r.id);
+                let v = match made {
+                    Ok(m) => json!({ "id": r.id, "kinds": r.kinds, "reply": m.reply, "used": m.used, "asked": m.asked, "read": m.read }),
+                    Err(e) => json!({ "id": r.id, "kinds": r.kinds, "failed": e.to_string() }),
+                };
+                (n, v)
+            }
+        })
+        .buffer_unordered(4)
+        .collect()
+        .await;
+    out.sort_by_key(|(n, _)| *n);
+    Ok(out.into_iter().map(|(_, v)| v).collect())
+}
+
 /// The numbers worth knowing, in a few lines.
 pub fn summary(rows: &[Row]) -> String {
     let n = |f: &dyn Fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count();
@@ -321,6 +377,9 @@ mod tests {
             if let Some(m) = &c.mix_up {
                 assert!(matches(&c.says, m), "{}: its own words don't match \"{m}\"", c.id);
             }
+        }
+        for r in requests() {
+            assert!(ids.contains(&r.concept), "{}: no idea called {}", r.id, r.concept);
         }
         for c in cards() {
             assert!(ids.contains(&c.concept), "{}: no idea called {}", c.id, c.concept);

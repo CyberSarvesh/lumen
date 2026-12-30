@@ -1,0 +1,25 @@
+{
+  "about": "Plain requests for a picture. `kinds` are the ways of drawing that suit it. Run with `lumen-cli draw-check`, then read the replies with `node scripts/check-drawings.mjs`.",
+  "requests": [
+    { "id": "sine", "concept": "function", "ask": "Draw me the graph of 2 sin(x), with a slider for how tall it is.", "kinds": ["function"] },
+    { "id": "planets", "concept": "position", "ask": "Show me a bar chart of how many moons Earth, Mars, Jupiter and Saturn have.", "kinds": ["chart"] },
+    { "id": "watercycle", "concept": "diffusion", "ask": "Draw the water cycle as a simple flow diagram.", "kinds": ["diagram"] },
+    { "id": "pendulum", "concept": "harmonic-oscillator", "ask": "Show me a pendulum swinging, with a slider for its length.", "kinds": ["simulation"] },
+    { "id": "gas", "concept": "ideal-gas-law", "ask": "Show gas particles bouncing in a box, and let me change the temperature.", "kinds": ["particles", "simulation"] },
+    { "id": "dipole", "concept": "electric-field", "ask": "Draw the electric field between a positive and a negative charge.", "kinds": ["field"] },
+    { "id": "circuit", "concept": "electric-field", "ask": "Draw a circuit with a 9 volt battery, a switch, a resistor and a bulb.", "kinds": ["circuit"] },
+    { "id": "sorting", "concept": "function", "ask": "Show me step by step how quicksort sorts 7, 3, 9, 1, 5.", "kinds": ["steps"] },
+    { "id": "dice", "concept": "probability", "ask": "Let me throw two dice many times and see which totals come up.", "kinds": ["trials"] },
+    { "id": "triangle", "concept": "slope", "ask": "Draw a triangle whose corners I can drag, with its angles shown.", "kinds": ["geometry"] },
+    { "id": "rose", "concept": "function", "ask": "Draw the polar curve r = cos(3 theta).", "kinds": ["parametric"] },
+    { "id": "epidemic", "concept": "population-growth", "ask": "Show a disease spreading across a grid of people.", "kinds": ["grid", "simulation"] },
+    { "id": "water", "concept": "chemical-bonding", "ask": "Draw a water molecule and show me its shape.", "kinds": ["molecule"] },
+    { "id": "ethanol", "concept": "biological-molecules", "ask": "Show me what ethanol looks like as a molecule.", "kinds": ["molecule"] },
+    { "id": "saddle", "concept": "partial-derivative", "ask": "Draw the surface z = x^2 - y^2 in 3D so I can turn it round.", "kinds": ["surface"] },
+    { "id": "bowl", "concept": "gradient-vector", "ask": "Show me the gradient of f(x, y) = x^2 + y^2 at the point (1, 1), on the surface itself.", "kinds": ["surface"] },
+    { "id": "shear", "concept": "linear-transformation", "ask": "Show me what the matrix with rows 1 1 and 0 1 does to the plane.", "kinds": ["matrix"] },
+    { "id": "eigen", "concept": "eigenvalues", "ask": "Show me the eigenvectors of the matrix with rows 2 1 and 1 2 in a picture.", "kinds": ["matrix"] },
+    { "id": "incline", "concept": "force", "ask": "Draw the forces on a 2 kg block on a 30 degree slope with some friction.", "kinds": ["forces"] },
+    { "id": "push", "concept": "newtons-second-law", "ask": "Show the forces on a 10 kg box I push along the floor with 40 newtons, with friction.", "kinds": ["forces"] }
+  ]
+}

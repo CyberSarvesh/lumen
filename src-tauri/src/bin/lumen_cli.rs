@@ -98,6 +98,18 @@ fn main() -> Result<()> {
                 println!("Wrote {out}");
             }
         }
+        "draw-check" => {
+            // Plain requests for a picture, put to the tutor. Never touches your map.
+            use lumen_lib::agent::{keychain, trial};
+            let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
+            let model = after("--model").unwrap_or_else(|| keychain::find("gemini").map(|p| p.default_model.to_string()).unwrap_or_default());
+            let only: Vec<String> = after("--only").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
+            let out = after("--out").unwrap_or_else(|| "drawings.json".into());
+            let rt = tokio::runtime::Runtime::new()?;
+            let made = rt.block_on(trial::run_draw(&model, &only, |id| println!("  {id}")))?;
+            std::fs::write(&out, serde_json::to_string_pretty(&serde_json::json!({ "model": model, "made": made }))?)?;
+            println!("Wrote {out}. Now: node scripts/check-drawings.mjs {out}");
+        }
         "export-demo" => {
             // Seed an in-memory store (never touches data/learner.rl) and dump what the
             // UI reads, so the frontend can run in a plain browser for design work and demos.
