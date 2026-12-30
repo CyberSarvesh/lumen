@@ -30,6 +30,14 @@ export function describeAction(action: string, args: Record<string, unknown>): s
       return "started it again, untrained";
     case "show_new_dots":
       return args.on === false ? "hid the new dots" : "showed the dots it never saw";
+    case "set_sentence":
+      return "changed the sentence";
+    case "look_from":
+      return `looked from “${String(args.word ?? "")}”`;
+    case "show_look":
+      return args.which === 1 ? "showed the first look" : "showed the second look";
+    case "only_look_back":
+      return args.on === false ? "let words look ahead too" : "let words look only back";
     case "set_start":
       return typeof args.x === "number" ? `put the ball at ${num(args.x)}` : "started again";
     case "step":

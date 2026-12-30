@@ -23,6 +23,8 @@ const flask = on("reaction_kinetics");
 const cell = on("cell_explorer");
 const words = on("next_word");
 const net = on("tiny_network");
+const sentence = on("attention_lab");
+const fromIt = [sentence("only_look_back", { on: false }), sentence("set_sentence", { sentence: "tired" }), sentence("show_look", { which: 2 })];
 
 const freshFlask = [flask("set_temperature", { kelvin: 320 }), flask("set_catalyst", { on: false }), flask("set_reversible", { on: true }), flask("set_start", { concentration: 1 })];
 const bowl = [ball("set_mode", { mode: "1d" }), ball("set_surface", { surface: "quadratic" })];
@@ -238,6 +240,36 @@ export const PREDICTIONS: readonly Prediction[] = [
     answer: "More wrong",
     reveal: [net("train", { passes: 400 })],
     why: "It gets every one of its own dots right, by bending round the ones with the wrong colour too. New dots don't have those accidents in the same places.",
+  },
+  {
+    id: "tired-or-flat",
+    on: "attention_lab",
+    setup: fromIt,
+    ask: "“It” looks at the dog, because the dog is the one that can be tired. The last word changes to “flat”, and nothing else. Where does “it” look now?",
+    options: ["Still at the dog", "At the ball", "At both the same"],
+    answer: "At the ball",
+    reveal: [sentence("set_sentence", { sentence: "flat" })],
+    why: "First “it” finds the word that describes it. Knowing it is something flat, it looks again, and a ball fits that better than a dog.",
+  },
+  {
+    id: "looking-back",
+    on: "attention_lab",
+    setup: fromIt,
+    ask: "A chatbot reads from left to right, so a word can't see what comes after it. What happens to “it” then?",
+    options: ["Nothing: it still finds the dog", "It looks at no word at all", "It can't tell the dog from the ball"],
+    answer: "It can't tell the dog from the ball",
+    reveal: [sentence("only_look_back", { on: true })],
+    why: "“Tired” comes later, so there is nothing yet to say which one is meant. The dog and the ball get about the same. A chatbot settles it at the word “tired”, which can look back at both.",
+  },
+  {
+    id: "past-the-nearest",
+    on: "attention_lab",
+    setup: [sentence("only_look_back", { on: false }), sentence("set_sentence", { sentence: "keys" }), sentence("look_from", { word: "The" })],
+    ask: "“Are” has to match the word it belongs to. The car is the nearest thing before it, and the keys are further back. Which does “are” look at most?",
+    options: ["The keys", "The car", "Both the same"],
+    answer: "The keys",
+    reveal: [sentence("look_from", { word: "are" })],
+    why: "It goes by what fits, not by what is near: “are” needs more than one of something, and there is only one car. Far-off words are as easy to reach as close ones.",
   },
 ];
 
