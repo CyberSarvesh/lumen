@@ -22,4 +22,11 @@ describe("lessonName", () => {
     expect(lessonName(quiz, undefined, concepts)).toBe("Function");
     expect(lessonName(asked("Quiz me"), undefined, concepts)).toBe("Quiz me");
   });
+
+  it("goes by the instruments opened when nothing has been asked", () => {
+    const bench = [{ id: "bench-wave_lab-1", role: "assistant", text: "", tools: [], timestamp: "" } as TutorTurn];
+    expect(lessonName(bench, undefined, [], ["Waves"])).toBe("Waves");
+    expect(lessonName(bench, undefined, [], ["Waves", "Motion Lab", "Chance"])).toBe("Waves and Motion Lab");
+    expect(lessonName(asked("why is the sky blue"), undefined, [], ["Waves"])).toBe("Why is the sky blue");
+  });
 });

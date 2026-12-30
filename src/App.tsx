@@ -1,7 +1,7 @@
 import { BookOpen, FilePlus, FileText, Flame, FolderInput, NotebookPen, Orbit, Package, PackageOpen, Palette, Play, Plus, Puzzle, Settings, Share2, Sparkles, Users } from "lucide-react";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { allManifests, componentById } from "@components/index";
+import { allManifests, componentById, titlesOf } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import { canReplay, growthOf } from "./lib/growth";
 import { api, isTauriRuntime, onTauriEvent } from "./lib/tauri";
@@ -455,7 +455,7 @@ export const App: React.FC = () => {
         const list = await api.listLessons();
         setLessons(list);
         if (saved?.turns && viewRef.current !== "lesson") {
-          setResume(leftOff(saved.turns, list.find((l) => l.session_id === lesson.session_id)?.title || lessonTitle(saved.turns)));
+          setResume(leftOff(saved.turns, list.find((l) => l.session_id === lesson.session_id)?.title || lessonName(saved.turns, undefined, [], titlesOf(saved.anchors ?? {}))));
         }
       } catch (err) {
         console.error("Startup failed:", err);
@@ -467,7 +467,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!desktop || !lessonId || isStreaming || turns.length === 0) return;
     api
-      .saveLesson(lessonId, lessonName(turns, focus?.name ?? path?.target_name, graph?.concepts ?? []), { sessionId: lessonId, turns, anchors, focusId, path })
+      .saveLesson(lessonId, lessonName(turns, focus?.name ?? path?.target_name, graph?.concepts ?? [], titlesOf(anchors)), { sessionId: lessonId, turns, anchors, focusId, path })
       .then(() => api.listLessons())
       .then(setLessons)
       .catch((err) => console.error("Could not save the lesson:", err));

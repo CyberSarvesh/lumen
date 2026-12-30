@@ -5,7 +5,7 @@ import { describeAction } from "../lib/shown";
 import { askingToLookUp } from "../lib/lookup";
 import { LookUpAsk, LookUpSources } from "./LookUp";
 import { lessonName } from "../lib/lessonTitle";
-import { componentById } from "@components/index";
+import { componentById, titlesOf } from "@components/index";
 import type { PendingComponentAction } from "@components/types";
 import type {
   AssessorOutcome,
@@ -130,7 +130,7 @@ export const LessonView: React.FC<LessonViewProps> = (props) => {
     lastLen.current = len;
   }, [turns]);
 
-  const title = turns.length > 0 || focus || path ? lessonName(turns, focus?.name ?? path?.target_name, props.concepts) : "What next?";
+  const title = turns.length > 0 || focus || path ? lessonName(turns, focus?.name ?? path?.target_name, props.concepts, titlesOf(props.instrumentAnchors)) : "What next?";
   const analysis = useMemo(
     () => analyse(props.graph?.concepts ?? props.concepts, props.graph?.edges ?? []),
     [props.graph, props.concepts]

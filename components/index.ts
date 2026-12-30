@@ -32,3 +32,6 @@ export const componentById: Record<string, RegisteredComponent> = Object.fromEnt
 );
 
 export const allManifests: ComponentManifest[] = registeredComponents.map((c) => c.manifest);
+
+/** The titles of the instruments in a lesson, which keeps them by id, in the order they were opened. */
+export const titlesOf = (inLesson: Record<string, unknown>): string[] => Object.keys(inLesson).flatMap((id) => componentById[id]?.manifest.title ?? []);

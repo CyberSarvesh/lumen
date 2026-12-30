@@ -16,10 +16,14 @@ export function lessonTitle(turns: TutorTurn[]): string {
 
 /**
  * The name of a lesson: the idea it is working towards, else the one it quizzed
- * on, else what was asked. The heading and the list both use this.
+ * on, else what was asked, else the instruments opened in it. The heading and the list both use this.
  */
-export function lessonName(turns: TutorTurn[], goal: string | undefined, concepts: { id: string; name: string }[]): string {
+export function lessonName(turns: TutorTurn[], goal: string | undefined, concepts: { id: string; name: string }[], instruments: string[] = []): string {
   if (goal) return goal;
   const quizzed = turns.find((t) => t.checkCard)?.checkCard?.concept_id;
-  return concepts.find((c) => c.id === quizzed)?.name ?? lessonTitle(turns);
+  const known = concepts.find((c) => c.id === quizzed)?.name;
+  if (known) return known;
+  // Nothing asked yet, only something to play with.
+  if (instruments.length > 0 && !turns.some((t) => t.role === "user" && t.text.trim())) return instruments.slice(0, 2).join(" and ");
+  return lessonTitle(turns);
 }
