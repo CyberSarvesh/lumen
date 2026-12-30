@@ -56,7 +56,7 @@ function tokenize(src: string, variable: string, params: readonly string[]): Tok
       out.push({ t: "num", v: parseFloat(m[0]) });
       i += m[0].length;
     } else if (/[a-zA-Zπ]/.test(c)) {
-      const m = s.slice(i).match(/^(π|[a-zA-Z][a-zA-Z0-9]*)/)!;
+      const m = s.slice(i).match(/^(π|[a-zA-Z][a-zA-Z0-9_]*)/)!;
       let word = m[0];
       // Split run-together names: "xsin" -> x, sin; "2pix" -> pi, x.
       while (word.length) {
@@ -92,7 +92,7 @@ export function parseExprWith(
 ): (x: number, env?: Params) => number {
   if (src.length > 400) throw new Error("Expression is too long");
   for (const name of params)
-    if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name) || name === variable || name in FUNCS || name in CONSTS)
+    if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(name) || name === variable || name in FUNCS || name in CONSTS)
       throw new Error(`"${name}" can't be a parameter name`);
   const toks = tokenize(src, variable, params);
   let p = 0;

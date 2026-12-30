@@ -60,12 +60,16 @@ export function normalizeSteps(raw: Loose, title?: string): StepsSpec {
     const list = Array.isArray(raw.frames) ? raw.frames : [];
     if (list.length === 0) throw new Error('Custom steps need "frames": [{"note": "…", "values": [3, 1, 2]}]');
     if (list.length > STEP_LIMITS.frames) throw new Error(`Too many frames (the most is ${STEP_LIMITS.frames})`);
+    // A frame without its own numbers keeps the ones before it, or the ones given once for all.
+    let row = !graphIn && Array.isArray(raw.values) ? raw.values.slice(0, 60) : undefined;
     const frames = list.map((f, i) => {
       if (!isObj(f)) throw new Error(`Frame ${i + 1} should be an object like {"note": "…", "values": [1, 2]}`);
       const fr: StepFrame = { note: str(f.note ?? f.text ?? f.label) };
-      if (Array.isArray(f.values)) {
-        if (f.values.length > 60) throw new Error(`Frame ${i + 1} has too many values (the most is 60)`);
-        fr.values = f.values.map((v) => num(v) ?? 0);
+      if (!graphIn && Array.isArray(f.values)) row = f.values;
+      const values = Array.isArray(f.values) ? f.values : row;
+      if (values) {
+        if (values.length > 60) throw new Error(`Frame ${i + 1} has too many values (the most is 60)`);
+        fr.values = values.map((v) => num(v) ?? 0);
         const m = f.marks ?? f.mark ?? f.highlight;
         fr.marks = {};
         if (Array.isArray(m)) for (const idx of m) fr.marks[Number(idx)] = "compare";

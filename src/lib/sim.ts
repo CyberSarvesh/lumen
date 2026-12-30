@@ -80,7 +80,7 @@ const range2 = (v: unknown, d: [number, number]): [number, number] => {
 };
 
 export const SIM_LIMITS = { vars: 12, derived: 12, params: 6, shapes: 40, plot: 4, steps: 400, totalSteps: 400000 };
-const NAME = /^[a-zA-Z][a-zA-Z0-9]*$/;
+const NAME = /^[a-zA-Z][a-zA-Z0-9_]*$/;
 const RESERVED = new Set(["e", "pi", "tau", "sin", "cos", "tan", "asin", "acos", "atan", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "exp", "ln", "log", "log10", "log2", "sqrt", "abs", "floor", "ceil", "round", "sign", "sigmoid", "relu"]);
 const COLOR = /^(#[0-9a-f]{3,8}|blue|orange|teal|violet|gold|red|green|white|gray)$/i;
 
@@ -113,7 +113,7 @@ export function normalizeSim(raw: Loose, title?: string): SimSpec {
   const derivedIn = isObj(raw.derived) ? raw.derived : {};
   const derivedNames = Object.keys(derivedIn).slice(0, SIM_LIMITS.derived);
   const all = [...params.map((p) => p.name), ...varNames, ...derivedNames];
-  for (const n of all) if (!NAME.test(n) || n === "t") throw new Error(`"${n}" can't be a name here (use letters and digits, and not "t", which is time)`);
+  for (const n of all) if (!NAME.test(n) || n === "t") throw new Error(`"${n}" can't be a name here (use letters, digits and _, and not "t", which is time)`);
   for (const n of all)
     if (RESERVED.has(n.toLowerCase())) throw new Error(`"${n}" is a maths word (a function or constant). Pick another name, e.g. "${n}1" or a longer one.`);
   if (new Set(all).size !== all.length) throw new Error("Each name in params, vars and derived must be different");
