@@ -31,3 +31,4 @@ body:
       label: Before you share it
       options:
         - label: I made it, or may share it, and it can be published under the MIT license.
+        - label: I have read and agree to the [Lumen CLA](https://github.com/CyberSarvesh/lumen/blob/main/CLA.md), version 1. Needed if you paste the file here.

@@ -120,7 +120,7 @@ If your plugin doesn't start, open the file in a browser and look at its console
 
 A person reads every plugin before it ships with Lumen, so keep the code readable: no minified scripts. Check that it works with the keyboard, with an empty map, and in a light theme. A test opens every file in this folder and names anything that doesn't fit.
 
-By sharing a plugin here you agree to publish it under the project's [MIT license](../LICENSE). Pictures and sounds in it must be yours, or free to use that way.
+Plugins shared here are published under the project's [MIT license](../LICENSE). You keep your copyright, and we ask you to agree to a short [contributor agreement](../CLA.md) first. Pictures and sounds in it must be yours, or free to use that way.
 
 ## This will grow
 

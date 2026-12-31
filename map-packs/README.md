@@ -24,7 +24,7 @@ The file holds the ideas you ticked, their descriptions, the links between them,
 
 If that is a lot, paste the contents of the file into the issue instead and say so. Someone will add it for you.
 
-By sharing a pack here you agree to publish it under the project's [MIT license](../LICENSE).
+Packs shared here are published under the project's [MIT license](../LICENSE). You keep your copyright, and we ask you to agree to a short [contributor agreement](../CLA.md) first.
 
 ### What makes a good pack
 

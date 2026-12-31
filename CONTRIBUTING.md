@@ -143,9 +143,19 @@ A new pull request starts with [a template](.github/pull_request_template.md). H
 > **Screenshots:** light and dark theme, attached.
 >
 > **Limits:** one gene at a time.
+>
+> **Agreement:** I have read and agree to the Lumen CLA, version 1.
 
 To try something as a new user would, set `LUMEN_HOME` to an empty folder and `LUMEN_KEYCHAIN` to any word. That copy sees none of your own map, keys or settings.
 
 Never put an API key in code, an issue or a screenshot.
 
-By contributing you agree that your work is released under the [MIT licence](LICENSE).
+## Who owns what you make
+
+You do. Lumen has a short [contributor agreement](CLA.md) (a CLA), and your work can be merged once you agree to it. You keep your copyright and release your work under the [MIT license](LICENSE), like the rest of Lumen. You also let Sarvesh Mohite, who runs the project, use it in any way, including in paid versions or under a different license.
+
+To agree, write this in your pull request:
+
+> I have read and agree to the Lumen CLA, version 1.
+
+If you are not old enough to make a binding agreement where you live, ask a parent or guardian to read it and agree for you.

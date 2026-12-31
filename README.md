@@ -356,7 +356,7 @@ Add one in Settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>), or set the environment varia
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Contributors keep their copyright and agree to a short [contributor agreement](CLA.md).
 
 <div align="center">
 <br>

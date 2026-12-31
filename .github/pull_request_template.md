@@ -18,5 +18,8 @@ Closes #  (the issue assigned to you)
 **Limits:**
 <!-- What it does not do, or what you could not test. -->
 
+**Agreement:**
+<!-- Read CLA.md: you keep your copyright. If you agree, write: I have read and agree to the Lumen CLA, version 1. -->
+
 - [ ] `npm test`, `npm run build` and `npm run test:rust` pass, or I say above which I could not run
 - [ ] No API keys, and nothing from my own `data/learner.rl`, `vault/` or `notebooks/`
